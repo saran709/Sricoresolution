@@ -1,60 +1,70 @@
-import React, { useEffect, useState } from 'react';
-import { collection, onSnapshot, updateDoc, doc, serverTimestamp, query, orderBy } from 'firebase/firestore';
+import React, { useEffect, useMemo, useState } from 'react';
+import { collection, onSnapshot, updateDoc, doc, serverTimestamp, query, orderBy, limit } from 'firebase/firestore';
 import { db } from '../../lib/firebase';
 import { LeaveRequest, User } from '../../types';
-import { Calendar, CheckCircle2, XCircle, Clock, Search, FileText, ShieldAlert } from 'lucide-react';
+import { Calendar, CheckCircle2, XCircle, Clock, ShieldAlert } from 'lucide-react';
 import { useAuth } from '../../contexts/AuthContext';
 import { logActivity } from '../../lib/activityLogger';
 import { ShimmerTableRows } from '../../components/ui/DashboardSuspense';
+import { useAdminUsers } from '../../hooks/useDashboardQueries';
 
 export default function Leaves() {
   const { currentUser } = useAuth();
+  const { data: cachedUsers = [] } = useAdminUsers();
   const [leaves, setLeaves] = useState<LeaveRequest[]>([]);
-  const [users, setUsers] = useState<Record<string, User>>({});
   const [loading, setLoading] = useState(true);
   const [statusFilter, setStatusFilter] = useState<'all' | 'pending' | 'approved' | 'rejected'>('all');
   const [updatingId, setUpdatingId] = useState<string | null>(null);
   const [feedback, setFeedback] = useState<{ message: string; type: 'success' | 'error' } | null>(null);
 
+  const users = useMemo(() => {
+    const userMap: Record<string, User> = {};
+    cachedUsers.forEach((u) => {
+      if (u.id) userMap[u.id] = u;
+      if (u.uid) userMap[u.uid] = u;
+    });
+    return userMap;
+  }, [cachedUsers]);
+
   useEffect(() => {
     setLoading(true);
+    let fallbackUnsub: (() => void) | null = null;
 
-    // 1. Live stream leave requests
-    const qLeaves = query(collection(db, 'leaveRequests'), orderBy('createdAt', 'desc'));
+    const qLeaves = query(collection(db, 'leaveRequests'), orderBy('createdAt', 'desc'), limit(200));
     const unsubLeaves = onSnapshot(qLeaves, (snapshot) => {
       const items: LeaveRequest[] = snapshot.docs.map(d => ({ id: d.id, ...d.data() } as LeaveRequest));
       setLeaves(items);
       setLoading(false);
-    }, (err) => {
+    }, () => {
       // Fallback if orderBy index is compiling
-      const fallbackUnsub = onSnapshot(collection(db, 'leaveRequests'), (snap) => {
+      fallbackUnsub = onSnapshot(query(collection(db, 'leaveRequests'), limit(200)), (snap) => {
         const items: LeaveRequest[] = snap.docs.map(d => ({ id: d.id, ...d.data() } as LeaveRequest));
         setLeaves(items);
         setLoading(false);
       });
-      return () => fallbackUnsub();
-    });
-
-    // 2. Live stream users to resolve applicant names
-    const unsubUsers = onSnapshot(collection(db, 'users'), (snapshot) => {
-      const userMap: Record<string, User> = {};
-      snapshot.forEach(d => {
-        userMap[d.id] = { id: d.id, ...d.data() } as User;
-      });
-      setUsers(userMap);
-    }, (err) => {
-      console.warn("Could not stream users in leaves:", err);
     });
 
     return () => {
       unsubLeaves();
-      unsubUsers();
+      if (fallbackUnsub) fallbackUnsub();
     };
   }, []);
 
   const handleUpdateStatus = async (leave: LeaveRequest, status: 'approved' | 'rejected') => {
     if (!leave.id) return;
+    const previousLeaves = leaves;
     setUpdatingId(leave.id);
+
+    // Optimistically update status in UI immediately
+    setLeaves((prev) =>
+      prev.map((item) => (item.id === leave.id ? { ...item, status } : item))
+    );
+    setFeedback({ 
+      message: `Leave request for ${leave.userName || 'Employee'} marked as ${status.toUpperCase()}!`, 
+      type: 'success' 
+    });
+    setTimeout(() => setFeedback(null), 4000);
+
     try {
       await updateDoc(doc(db, 'leaveRequests', leave.id), {
         status,
@@ -64,16 +74,11 @@ export default function Leaves() {
       });
 
       if (currentUser) {
-        await logActivity('EVALUATE_LEAVE', currentUser.uid, leave.id, 'user', `Marked leave request as ${status}`);
+        void logActivity('EVALUATE_LEAVE', currentUser.uid, leave.id, 'user', `Marked leave request as ${status}`);
       }
-
-      setFeedback({ 
-        message: `Leave request for ${leave.userName || 'Employee'} marked as ${status.toUpperCase()}!`, 
-        type: 'success' 
-      });
-      setTimeout(() => setFeedback(null), 4000);
     } catch (err: any) {
       console.error("Failed to evaluate leave:", err);
+      setLeaves(previousLeaves);
       setFeedback({ message: err?.message || "Failed to update leave status.", type: 'error' });
     } finally {
       setUpdatingId(null);

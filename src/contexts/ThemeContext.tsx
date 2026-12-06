@@ -20,7 +20,7 @@ function getInitialThemeMode(): ThemeMode {
   if (typeof window === 'undefined') return 'light';
   try {
     const saved = localStorage.getItem(STORAGE_KEY) as ThemeMode | null;
-    if (saved === 'dark' || saved === 'light') {
+    if (saved === 'dark' || saved === 'light' || saved === 'system') {
       return saved;
     }
   } catch {
@@ -102,10 +102,10 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
     setThemeMode(nextMode);
   }, [resolvedTheme, setThemeMode]);
 
-  const basePrimary = settings?.theme?.primary || '#d97706';
-  const baseHover = settings?.theme?.primaryHover || '#b45309';
-  const basePrimaryLight = settings?.theme?.primaryLight || '#fffbeb';
-  const baseAccent = settings?.theme?.accent || '#f59e0b';
+  const basePrimary = settings?.theme?.primary || '#F5B800';
+  const baseHover = settings?.theme?.primaryHover || '#DCA500';
+  const basePrimaryLight = settings?.theme?.primaryLight || '#FFF7DB';
+  const baseAccent = settings?.theme?.accent || '#F5B800';
   const lastAppliedSignatureRef = useRef<string>('');
 
   // Dynamically update CSS variables and class on document root only when values actually change
@@ -116,91 +116,96 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
     }
 
     const root = document.documentElement;
-    const isDefaultLight =
-      !isDark &&
-      basePrimary === '#d97706' &&
-      baseHover === '#b45309' &&
-      basePrimaryLight === '#fffbeb' &&
-      baseAccent === '#f59e0b';
-
-    const rgb = hexToRgb(basePrimary) || { r: 217, g: 119, b: 6 };
+    const rgb = hexToRgb(basePrimary) || { r: 245, g: 184, b: 0 };
     const metaThemeColor = document.querySelector('meta[name="theme-color"]');
 
-    const frameId = requestAnimationFrame(() => {
-      lastAppliedSignatureRef.current = signature;
+    lastAppliedSignatureRef.current = signature;
 
-      if (isDark) {
-        root.classList.add('dark');
-        root.setAttribute('data-theme', 'dark');
-        root.style.colorScheme = 'dark';
-      } else {
-        root.classList.remove('dark');
-        root.setAttribute('data-theme', 'light');
-        root.style.colorScheme = 'light';
-      }
+    if (isDark) {
+      root.classList.add('dark');
+      root.setAttribute('data-theme', 'dark');
+      root.style.colorScheme = 'dark';
+    } else {
+      root.classList.remove('dark');
+      root.setAttribute('data-theme', 'light');
+      root.style.colorScheme = 'light';
+    }
 
-      if (metaThemeColor) {
-        metaThemeColor.setAttribute('content', isDark ? '#090d16' : '#d97706');
-      }
+    if (metaThemeColor) {
+      metaThemeColor.setAttribute('content', isDark ? '#0B1220' : '#FFFFFF');
+    }
 
-      // Skip overwriting root CSS custom properties if default light CSS tokens in index.css already match
-      if (isDefaultLight && !root.style.getPropertyValue('--theme-primary')) {
-        return;
-      }
+    if (isDark) {
+      // DARK THEME — PREMIUM MIDNIGHT
+      const darkPrimary =
+        basePrimary.toUpperCase() === '#F5B800' ? '#F5B800' : lightenHex(basePrimary, 12);
+      const darkHover =
+        basePrimary.toUpperCase() === '#F5B800' ? '#FFCA28' : lightenHex(basePrimary, 20);
+      const darkLightTint = `rgba(${rgb.r}, ${rgb.g}, ${rgb.b}, 0.16)`;
+      const darkAccent =
+        baseAccent.toUpperCase() === '#F5B800' ? '#F5B800' : lightenHex(baseAccent, 10);
 
-      if (isDark) {
-        const darkPrimary = basePrimary === '#d97706' ? '#f59e0b' : lightenHex(basePrimary, 12);
-        const darkHover = basePrimary === '#d97706' ? '#fbbf24' : lightenHex(basePrimary, 20);
-        const darkLightTint = `rgba(${rgb.r}, ${rgb.g}, ${rgb.b}, 0.18)`;
-        const darkAccent = baseAccent === '#f59e0b' ? '#fbbf24' : lightenHex(baseAccent, 10);
+      root.style.setProperty('--theme-primary', darkPrimary);
+      root.style.setProperty('--theme-primary-hover', darkHover);
+      root.style.setProperty('--theme-primary-light', darkLightTint);
+      root.style.setProperty('--theme-accent', darkAccent);
+      root.style.setProperty('--brand-accent', darkAccent);
+      root.style.setProperty('--theme-ring', `rgba(${rgb.r}, ${rgb.g}, ${rgb.b}, 0.45)`);
 
-        root.style.setProperty('--theme-primary', darkPrimary);
-        root.style.setProperty('--theme-primary-hover', darkHover);
-        root.style.setProperty('--theme-primary-light', darkLightTint);
-        root.style.setProperty('--theme-accent', darkAccent);
-        root.style.setProperty('--theme-ring', `rgba(${rgb.r}, ${rgb.g}, ${rgb.b}, 0.45)`);
+      root.style.setProperty('--bg-main', '#0B1220');
+      root.style.setProperty('--bg-page', '#0B1220');
+      root.style.setProperty('--bg-secondary', '#111C2E');
+      root.style.setProperty('--bg-light', '#111C2E');
+      root.style.setProperty('--bg-surface-subtle', '#111C2E');
+      root.style.setProperty('--bg-card', '#19283D');
+      root.style.setProperty('--bg-surface', '#19283D');
+      root.style.setProperty('--bg-surface-elevated', '#24344A');
+      root.style.setProperty('--bg-input', '#111C2E');
+      root.style.setProperty('--bg-navbar', '#0B1220');
+      root.style.setProperty('--bg-sidebar', '#080E19');
+      root.style.setProperty('--bg-hover', '#24344A');
 
-        root.style.setProperty('--bg-page', '#090d16');
-        root.style.setProperty('--bg-surface', '#0f172a');
-        root.style.setProperty('--bg-surface-elevated', '#1e293b');
-        root.style.setProperty('--bg-surface-subtle', '#111c30');
-        root.style.setProperty('--bg-card', '#0f172a');
-        root.style.setProperty('--bg-input', '#1a2438');
+      root.style.setProperty('--text-primary', '#F8FAFC');
+      root.style.setProperty('--text-secondary', '#AAB7C8');
+      root.style.setProperty('--text-muted', '#AAB7C8');
+      root.style.setProperty('--text-inverse', '#101828');
 
-        root.style.setProperty('--text-primary', '#f8fafc');
-        root.style.setProperty('--text-secondary', '#cbd5e1');
-        root.style.setProperty('--text-muted', '#94a3b8');
-        root.style.setProperty('--text-inverse', '#0f172a');
+      root.style.setProperty('--border-color', '#263449');
+      root.style.setProperty('--border-default', '#263449');
+      root.style.setProperty('--border-subtle', '#19283D');
+      root.style.setProperty('--border-strong', '#334663');
+    } else {
+      // LIGHT THEME — PREMIUM CORPORATE
+      root.style.setProperty('--theme-primary', basePrimary);
+      root.style.setProperty('--theme-primary-hover', baseHover);
+      root.style.setProperty('--theme-primary-light', basePrimaryLight);
+      root.style.setProperty('--theme-accent', baseAccent);
+      root.style.setProperty('--brand-accent', baseAccent);
+      root.style.setProperty('--theme-ring', `rgba(${rgb.r}, ${rgb.g}, ${rgb.b}, 0.35)`);
 
-        root.style.setProperty('--border-subtle', '#1e293b');
-        root.style.setProperty('--border-default', '#223049');
-        root.style.setProperty('--border-strong', '#334155');
-      } else {
-        root.style.setProperty('--theme-primary', basePrimary);
-        root.style.setProperty('--theme-primary-hover', baseHover);
-        root.style.setProperty('--theme-primary-light', basePrimaryLight);
-        root.style.setProperty('--theme-accent', baseAccent);
-        root.style.setProperty('--theme-ring', `rgba(${rgb.r}, ${rgb.g}, ${rgb.b}, 0.25)`);
+      root.style.setProperty('--bg-main', '#FFFFFF');
+      root.style.setProperty('--bg-page', '#FFFFFF');
+      root.style.setProperty('--bg-secondary', '#F3F5F8');
+      root.style.setProperty('--bg-light', '#F3F5F8');
+      root.style.setProperty('--bg-surface-subtle', '#F3F5F8');
+      root.style.setProperty('--bg-card', '#FFFFFF');
+      root.style.setProperty('--bg-surface', '#FFFFFF');
+      root.style.setProperty('--bg-surface-elevated', '#FFFFFF');
+      root.style.setProperty('--bg-input', '#FFFFFF');
+      root.style.setProperty('--bg-navbar', '#FFFFFF');
+      root.style.setProperty('--bg-sidebar', '#101828');
+      root.style.setProperty('--bg-hover', '#FFF7DB');
 
-        root.style.setProperty('--bg-page', '#ffffff');
-        root.style.setProperty('--bg-surface', '#ffffff');
-        root.style.setProperty('--bg-surface-elevated', '#ffffff');
-        root.style.setProperty('--bg-surface-subtle', '#f8fafc');
-        root.style.setProperty('--bg-card', '#ffffff');
-        root.style.setProperty('--bg-input', '#ffffff');
+      root.style.setProperty('--text-primary', '#101828');
+      root.style.setProperty('--text-secondary', '#667085');
+      root.style.setProperty('--text-muted', '#667085');
+      root.style.setProperty('--text-inverse', '#FFFFFF');
 
-        root.style.setProperty('--text-primary', '#0f172a');
-        root.style.setProperty('--text-secondary', '#334155');
-        root.style.setProperty('--text-muted', '#64748b');
-        root.style.setProperty('--text-inverse', '#ffffff');
-
-        root.style.setProperty('--border-subtle', '#f1f5f9');
-        root.style.setProperty('--border-default', '#e2e8f0');
-        root.style.setProperty('--border-strong', '#cbd5e1');
-      }
-    });
-
-    return () => cancelAnimationFrame(frameId);
+      root.style.setProperty('--border-color', '#EAECF0');
+      root.style.setProperty('--border-default', '#EAECF0');
+      root.style.setProperty('--border-subtle', '#F3F5F8');
+      root.style.setProperty('--border-strong', '#D0D5DD');
+    }
   }, [isDark, basePrimary, baseHover, basePrimaryLight, baseAccent]);
 
   const value = useMemo(

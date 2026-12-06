@@ -22,23 +22,23 @@ export function CTASection({ title, description, primaryAction, secondaryAction,
   const { isDark: contextIsDark } = useTheme();
   const isDark = theme !== undefined ? theme === 'dark' : contextIsDark;
   const { settings } = useWebsiteSettings();
-  const primaryColor = settings?.theme?.primary || '#d97706';
+  const primaryColor = settings?.theme?.primary || '#F5B800';
   
   return (
-    <section className={`content-visibility-auto py-10 md:py-14 transition-colors ${isDark ? 'bg-slate-900 text-white' : 'bg-slate-50 text-slate-900 border-t border-b border-slate-200'}`}>
+    <section className={`content-visibility-auto py-10 md:py-14 transition-colors ${isDark ? 'bg-[#101828] text-white' : 'bg-[var(--bg-light)] text-[var(--text-primary)] border-t border-b border-[var(--border-color)]'}`}>
       <Container>
         <div className="max-w-4xl mx-auto text-center">
           <h2 className="text-2xl md:text-3xl lg:text-4xl font-bold tracking-tight mb-3">
             {title}
           </h2>
-          <p className={`text-sm md:text-base mb-6 max-w-2xl mx-auto ${isDark ? 'text-slate-300' : 'text-slate-600'}`}>
+          <p className={`text-sm md:text-base mb-6 max-w-2xl mx-auto ${isDark ? 'text-slate-300' : 'text-[var(--text-secondary)]'}`}>
             {description}
           </p>
           <div className="flex flex-col sm:flex-row items-center justify-center gap-4">
             {primaryAction.href.startsWith('/') ? (
               <Link 
                 to={primaryAction.href}
-                className="inline-flex items-center justify-center px-6 py-2.5 text-sm font-semibold rounded-md text-white transition-opacity hover:opacity-90 w-full sm:w-auto shadow-xs"
+                className="inline-flex items-center justify-center px-6 py-2.5 text-sm font-bold rounded-md text-[#101828] transition-opacity hover:opacity-90 w-full sm:w-auto shadow-xs"
                 style={{ backgroundColor: primaryColor }}
               >
                 {primaryAction.label}
@@ -48,7 +48,7 @@ export function CTASection({ title, description, primaryAction, secondaryAction,
                 href={primaryAction.href}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex items-center justify-center px-6 py-2.5 text-sm font-semibold rounded-md text-white transition-opacity hover:opacity-90 w-full sm:w-auto shadow-xs"
+                className="inline-flex items-center justify-center px-6 py-2.5 text-sm font-bold rounded-md text-[#101828] transition-opacity hover:opacity-90 w-full sm:w-auto shadow-xs"
                 style={{ backgroundColor: primaryColor }}
               >
                 {primaryAction.label}
@@ -60,8 +60,8 @@ export function CTASection({ title, description, primaryAction, secondaryAction,
                 to={secondaryAction.href}
                 className={`inline-flex items-center justify-center px-6 py-2.5 text-sm font-semibold rounded-md border transition-colors w-full sm:w-auto ${
                   isDark 
-                    ? 'border-slate-700 text-white hover:bg-slate-800' 
-                    : 'border-slate-300 text-slate-700 hover:bg-slate-100'
+                    ? 'border-[#1D2939] text-white hover:bg-[#1D2939] hover:border-[#F5B800]/50' 
+                    : 'border-[var(--border-color)] text-[var(--text-primary)] bg-white hover:bg-slate-100'
                 }`}
               >
                 {secondaryAction.label}

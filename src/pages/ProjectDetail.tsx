@@ -299,7 +299,7 @@ export default function ProjectDetail() {
             <div className="flex flex-col sm:flex-row gap-3 justify-center">
               <Link 
                 to="/projects"
-                className="inline-flex items-center justify-center px-5 py-2.5 rounded-lg text-xs font-semibold text-white transition-opacity hover:opacity-90 shadow-xs"
+                className="inline-flex items-center justify-center px-5 py-2.5 rounded-lg text-xs font-bold text-[#101828] transition-opacity hover:opacity-90 shadow-xs"
                 style={{ backgroundColor: primaryColor }}
               >
                 <ArrowLeft className="w-3.5 h-3.5 mr-1.5" /> View All Projects Portfolio
@@ -444,7 +444,7 @@ export default function ProjectDetail() {
               <div className="pt-2 flex flex-col gap-2">
                 <Link
                   to={`/enquiry?project=${encodeURIComponent(project.title)}&code=${project.projectCode}`}
-                  className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 text-xs font-bold rounded-lg text-white shadow-xs transition-opacity hover:opacity-90"
+                  className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 text-xs font-bold rounded-lg text-[#101828] shadow-xs transition-opacity hover:opacity-90"
                   style={{ backgroundColor: primaryColor }}
                 >
                   Inquire Architecture Deployment <ArrowRight className="w-3.5 h-3.5" />

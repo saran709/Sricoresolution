@@ -1,5 +1,5 @@
 import React, { createContext, useContext, useEffect, useState, useCallback, useMemo, useRef } from 'react';
-import { doc, getDoc, setDoc, serverTimestamp } from 'firebase/firestore';
+import { doc, getDoc, getDocFromCache, setDoc, writeBatch, serverTimestamp } from 'firebase/firestore';
 import { auth, db } from '../lib/firebase';
 import { APP_CONFIG } from '../config';
 import { purgeUntrustedClientStorage } from '../lib/securityGuard';
@@ -142,23 +142,23 @@ export const DEFAULT_WEBSITE_SETTINGS: WebsiteSettings = {
   brandDescription: APP_CONFIG.company.description || 'A premier technology partner offering comprehensive solutions in software, hardware, AI/ML, and research.',
   logoUrl: '/logo.png',
   theme: {
-    primary: '#d97706',       // CSRi Logo Golden Amber
-    primaryHover: '#b45309',  // Deep Amber hover
-    primaryLight: '#fffbeb',  // Amber 50 tint
-    accent: '#f59e0b',        // Vibrant Logo Gold
-    headerBg: 'glass',
-    heroBg: 'subtle',
+    primary: '#F5B800',       // Sri Core Solutions Premium Yellow
+    primaryHover: '#DCA500',  // Deep Yellow hover
+    primaryLight: '#FFFDF2',  // Soft Yellow tint
+    accent: '#F5B800',        // Premium Yellow Accent
+    headerBg: 'light',
+    heroBg: 'dark',
     footerBg: 'dark',
     borderRadius: 'rounded-md',
     fontFamily: 'sans'
   },
   announcement: {
     enabled: true,
-    text: '🚀 Applications are open for Summer 2026 Engineering & Research Internships!',
+    text: 'Applications are open for Summer 2026 Engineering & Research Internships!',
     linkText: 'Apply Today',
     linkUrl: '/internships',
-    bgColor: '#b45309',
-    textColor: '#ffffff'
+    bgColor: '#1D2939',
+    textColor: '#FFFFFF'
   },
   hero: {
     badge: 'Professional Technology Services',
@@ -283,13 +283,17 @@ function normalizeSettingsPayload(
   fallback: WebsiteSettings = DEFAULT_WEBSITE_SETTINGS
 ): WebsiteSettings {
   const rawTheme = (parsed.theme || {}) as Partial<ThemeColors>;
-  const isOldBlue =
-    !rawTheme.primary ||
-    rawTheme.primary === '#2563eb' ||
-    rawTheme.primary === '#1d4ed8' ||
-    rawTheme.primary === '#3b82f6';
+  const rawPrimaryLower = (rawTheme.primary || '').toLowerCase();
+  const isLegacyPalette =
+    !rawPrimaryLower ||
+    rawPrimaryLower === '#2563eb' ||
+    rawPrimaryLower === '#1d4ed8' ||
+    rawPrimaryLower === '#3b82f6' ||
+    rawPrimaryLower === '#d97706' ||
+    rawPrimaryLower === '#b45309' ||
+    rawPrimaryLower === '#f59e0b';
 
-  const finalTheme = isOldBlue
+  const finalTheme = isLegacyPalette
     ? { ...DEFAULT_WEBSITE_SETTINGS.theme }
     : {
         ...DEFAULT_WEBSITE_SETTINGS.theme,
@@ -310,6 +314,14 @@ function normalizeSettingsPayload(
   const mergedContact = { ...DEFAULT_WEBSITE_SETTINGS.contact, ...(parsed.contact || {}) };
   const mergedSocials = { ...DEFAULT_WEBSITE_SETTINGS.socials, ...(parsed.socials || {}) };
 
+  const rawAnnBgLower = (parsed.announcement?.bgColor || '').toLowerCase();
+  const isLegacyAnnouncementBg =
+    !rawAnnBgLower ||
+    rawAnnBgLower === '#1e40af' ||
+    rawAnnBgLower === '#2563eb' ||
+    rawAnnBgLower === '#b45309' ||
+    rawAnnBgLower === '#d97706';
+
   return {
     ...fallback,
     ...parsed,
@@ -321,9 +333,7 @@ function normalizeSettingsPayload(
       ...(parsed.announcement || {}),
       linkUrl: sanitizeSafeLink(parsed.announcement?.linkUrl, DEFAULT_WEBSITE_SETTINGS.announcement.linkUrl),
       bgColor: sanitizeSafeHex(
-        isOldBlue &&
-          (parsed.announcement?.bgColor === '#1e40af' ||
-            parsed.announcement?.bgColor === '#2563eb')
+        isLegacyAnnouncementBg
           ? DEFAULT_WEBSITE_SETTINGS.announcement.bgColor
           : parsed.announcement?.bgColor,
         DEFAULT_WEBSITE_SETTINGS.announcement.bgColor
@@ -381,8 +391,22 @@ export function WebsiteSettingsProvider({ children }: { children: React.ReactNod
     purgeUntrustedClientStorage();
 
     const fetchSettingsOnce = async () => {
+      const cmsRef = doc(db, 'settings', 'website_cms');
+      // 1. Hydrate immediately from Firestore's local IndexedDB cache when available
       try {
-        const snapshot = await getDoc(doc(db, 'settings', 'website_cms'));
+        const cachedSnap = await getDocFromCache(cmsRef);
+        if (!cancelled && cachedSnap.exists()) {
+          const cachedData = cachedSnap.data() as Partial<WebsiteSettings>;
+          setSettings((prev) => normalizeSettingsPayload(cachedData, prev));
+          setLoading(false);
+        }
+      } catch {
+        // Cache miss on first visit is normal
+      }
+
+      // 2. Reconcile with fresh server document
+      try {
+        const snapshot = await getDoc(cmsRef);
         if (cancelled) return;
 
         if (snapshot.exists()) {
@@ -431,9 +455,10 @@ export function WebsiteSettingsProvider({ children }: { children: React.ReactNod
       return false;
     }
 
+    const previousSettings = settingsRef.current;
     try {
       const sanitizedNext = normalizeSettingsPayload({
-        ...settingsRef.current,
+        ...previousSettings,
         ...newSettings,
       });
       const merged: WebsiteSettings = {
@@ -442,23 +467,30 @@ export function WebsiteSettingsProvider({ children }: { children: React.ReactNod
         updatedBy: updatedByUid || ownerCheck.uid,
       };
 
-      await Promise.all([
-        setDoc(doc(db, 'settings', 'website_cms'), merged, { merge: true }),
-        setDoc(doc(db, 'settings', 'website_content'), {
+      // Optimistically apply verified settings to UI while atomic batch commits
+      setSettings(sanitizedNext);
+
+      const batch = writeBatch(db);
+      batch.set(doc(db, 'settings', 'website_cms'), merged, { merge: true });
+      batch.set(
+        doc(db, 'settings', 'website_content'),
+        {
           companyDescription: merged.brandDescription || merged.about.story,
           contactEmail: merged.contact.primaryEmail,
           contactPhone: merged.contact.primaryPhone,
           contactAddress: merged.contact.address,
           updatedAt: serverTimestamp(),
           updatedBy: updatedByUid || ownerCheck.uid,
-        }, { merge: true }),
-      ]);
+        },
+        { merge: true }
+      );
+      await batch.commit();
 
       purgeUntrustedClientStorage();
-      setSettings(sanitizedNext);
       return true;
     } catch (err) {
       console.error('Failed to save website settings:', err);
+      setSettings(previousSettings);
       return false;
     }
   }, []);

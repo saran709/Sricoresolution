@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { collection, onSnapshot, updateDoc, doc, serverTimestamp, query, where } from 'firebase/firestore';
+import { collection, onSnapshot, updateDoc, doc, serverTimestamp, query, where, limit } from 'firebase/firestore';
 import { db } from '../../lib/firebase';
 import { User } from '../../types';
 import { Button } from '../../components/ui/Button';
@@ -31,8 +31,8 @@ export default function Interns() {
   useEffect(() => {
     setLoading(true);
 
-    // 1. Live stream interns
-    const qInterns = query(collection(db, 'users'), where('role', '==', 'INTERN'));
+    // 1. Live stream interns (bounded)
+    const qInterns = query(collection(db, 'users'), where('role', '==', 'INTERN'), limit(250));
     const unsubInterns = onSnapshot(qInterns, (snapshot) => {
       const internList: User[] = snapshot.docs.map(d => ({ id: d.id, ...d.data() } as User));
       setInterns(internList);
@@ -43,8 +43,8 @@ export default function Interns() {
       setLoading(false);
     });
 
-    // 2. Live stream mentors
-    const qMentors = query(collection(db, 'users'), where('role', 'in', ['MENTOR', 'EMPLOYEE']));
+    // 2. Live stream mentors (bounded)
+    const qMentors = query(collection(db, 'users'), where('role', 'in', ['MENTOR', 'EMPLOYEE']), limit(250));
     const unsubMentors = onSnapshot(qMentors, (snapshot) => {
       const mentorList: User[] = snapshot.docs.map(d => ({ id: d.id, ...d.data() } as User));
       setMentors(mentorList);
@@ -101,6 +101,7 @@ export default function Interns() {
     try {
       await updateDoc(doc(db, 'users', promoteConfirmIntern.id), {
         role: 'EMPLOYEE',
+        canonicalRole: 'EMPLOYEE',
         position: 'Junior Associate',
         updatedAt: serverTimestamp()
       });

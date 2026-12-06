@@ -29,7 +29,6 @@ export const PRIMARY_NAV_LINKS: NavItem[] = [
     ],
   },
   { name: 'Projects', href: '/projects' },
-  { name: 'Internships', href: '/internships' },
   { name: 'Careers', href: '/careers' },
   { name: 'Contact', href: '/contact' },
 ];
@@ -93,7 +92,7 @@ export const Navbar = React.memo(function Navbar() {
   const toggleMobileMenu = () => setIsMobileMenuOpen((prev) => !prev);
   const closeMobileMenu = () => setIsMobileMenuOpen(false);
 
-  const primaryColor = settings?.theme?.primary || '#d97706';
+  const primaryColor = settings?.theme?.primary || '#F5B800';
   const announcement = settings?.announcement;
 
   const isRouteActive = (href: string) => {
@@ -101,7 +100,11 @@ export const Navbar = React.memo(function Navbar() {
       return location.pathname === '/';
     }
     if (href === '/careers' || href === '/career') {
-      return location.pathname === '/careers' || location.pathname === '/career';
+      return (
+        location.pathname === '/careers' ||
+        location.pathname === '/career' ||
+        location.pathname === '/internships'
+      );
     }
     return location.pathname === href || location.pathname.startsWith(`${href}/`);
   };
@@ -111,10 +114,10 @@ export const Navbar = React.memo(function Navbar() {
       {/* Optional Top Announcement Bar */}
       {announcement?.enabled && announcement?.text && (
         <div
-          className="w-full text-xs py-1.5 px-3 transition-colors"
+          className="w-full text-xs py-1.5 px-3 transition-colors border-b border-white/10"
           style={{
-            backgroundColor: announcement.bgColor || primaryColor,
-            color: announcement.textColor || '#ffffff',
+            backgroundColor: announcement.bgColor || '#1D2939',
+            color: announcement.textColor || '#FFFFFF',
           }}
         >
           <Container>
@@ -124,7 +127,7 @@ export const Navbar = React.memo(function Navbar() {
                 <Link
                   to={announcement.linkUrl || '/careers'}
                   onMouseEnter={() => preloadPublicRoute(announcement.linkUrl || '/careers')}
-                  className="underline underline-offset-4 font-bold inline-flex items-center gap-1 hover:opacity-90 transition-opacity ml-1"
+                  className="underline underline-offset-4 font-bold inline-flex items-center gap-1 hover:opacity-90 transition-opacity ml-1 text-[#F5B800]"
                 >
                   {announcement.linkText}
                   <ArrowRight className="w-3.5 h-3.5 inline" />
@@ -135,15 +138,15 @@ export const Navbar = React.memo(function Navbar() {
         </div>
       )}
 
-      <header className="sticky top-0 left-0 right-0 z-50 w-full max-w-[100vw] border-b border-slate-200 dark:border-slate-800 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md transition-colors">
+      <header className="sticky top-0 left-0 right-0 z-50 w-full max-w-[100vw] border-b border-[var(--border-color)] bg-[var(--bg-navbar)] backdrop-blur-md transition-colors">
         <Container>
           <div className="flex h-16 items-center justify-between gap-2 sm:gap-4 min-w-0">
             {/* Brand Identity Lockup */}
-            <div className="flex items-center min-w-0 flex-1 md:flex-initial">
+            <div className="flex items-center shrink-0">
               <Link
                 to="/"
                 onMouseEnter={() => preloadPublicRoute('/')}
-                className="flex items-center gap-2 sm:gap-2.5 focus:outline-none min-w-0"
+                className="flex items-center gap-2 sm:gap-2.5 focus:outline-none shrink-0"
                 onClick={closeMobileMenu}
               >
                 <img
@@ -155,14 +158,14 @@ export const Navbar = React.memo(function Navbar() {
                     (e.target as HTMLElement).style.display = 'none';
                   }}
                 />
-                <span className="text-base sm:text-lg md:text-xl font-extrabold tracking-tight text-slate-900 dark:text-white flex items-baseline gap-1 min-w-0 truncate">
+                <span className="text-base sm:text-lg md:text-xl font-extrabold tracking-tight text-[var(--text-primary)] flex items-baseline gap-1 whitespace-nowrap">
                   {(() => {
                     const { primary, accent } = formatBrandParts(settings?.brandName);
                     return (
                       <>
-                        <span className="truncate">{primary}</span>
+                        <span>{primary}</span>
                         {accent && (
-                          <span className="truncate" style={{ color: primaryColor }}>{accent}</span>
+                          <span style={{ color: primaryColor }}>{accent}</span>
                         )}
                       </>
                     );
@@ -192,19 +195,16 @@ export const Navbar = React.memo(function Navbar() {
                       <button
                         type="button"
                         className={cn(
-                          'flex items-center gap-1 px-3 py-2 text-sm font-medium rounded-md transition-colors',
+                          'flex items-center gap-1 px-2.5 lg:px-3 py-2 text-sm font-medium transition-colors cursor-pointer whitespace-nowrap',
                           isChildActive
-                            ? 'font-semibold'
-                            : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white hover:bg-slate-50 dark:hover:bg-slate-800'
+                            ? 'font-bold text-[var(--text-primary)] border-b-2 border-[#F5B800] rounded-none'
+                            : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)] rounded-md hover:bg-[var(--bg-hover)]'
                         )}
-                        style={{
-                          color: isChildActive ? primaryColor : undefined,
-                        }}
                       >
                         <span>{item.name}</span>
                         <ChevronDown className="h-4 w-4 opacity-75" />
                       </button>
-                      <div className="absolute left-0 mt-1 w-52 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg shadow-lg opacity-0 invisible group-hover:opacity-100 group-hover:visible transition-all duration-150 z-50">
+                      <div className="absolute left-0 mt-1 w-52 bg-[var(--bg-card)] border border-[var(--border-color)] rounded-lg shadow-lg opacity-0 invisible group-hover:opacity-100 group-hover:visible transition-all duration-150 z-50">
                         <div className="py-1.5">
                           {item.children.map((child) => {
                             const active = location.pathname === child.href;
@@ -217,12 +217,9 @@ export const Navbar = React.memo(function Navbar() {
                                 className={cn(
                                   'block px-4 py-2 text-sm transition-colors',
                                   active
-                                    ? 'font-semibold bg-slate-50 dark:bg-slate-800'
-                                    : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white hover:bg-slate-50 dark:hover:bg-slate-800'
+                                    ? 'font-bold text-[var(--text-primary)] dark:text-[#F5B800] bg-[var(--bg-hover)]'
+                                    : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-hover)]'
                                 )}
-                                style={{
-                                  color: active ? primaryColor : undefined,
-                                }}
                               >
                                 {child.name}
                               </Link>
@@ -242,15 +239,11 @@ export const Navbar = React.memo(function Navbar() {
                     onMouseEnter={() => preloadPublicRoute(item.href)}
                     onFocus={() => preloadPublicRoute(item.href)}
                     className={cn(
-                      'px-3 py-2 text-sm font-medium rounded-md transition-colors',
+                      'px-2.5 lg:px-3 py-2 text-sm font-medium transition-colors whitespace-nowrap',
                       isActive
-                        ? 'font-semibold border-b-2 rounded-none'
-                        : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white hover:bg-slate-50 dark:hover:bg-slate-800'
+                        ? 'font-bold text-[var(--text-primary)] border-b-2 border-[#F5B800] rounded-none'
+                        : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)] rounded-md hover:bg-[var(--bg-hover)]'
                     )}
-                    style={{
-                      color: isActive ? primaryColor : undefined,
-                      borderColor: isActive ? primaryColor : undefined,
-                    }}
                   >
                     {item.name}
                   </Link>
@@ -259,7 +252,7 @@ export const Navbar = React.memo(function Navbar() {
             </nav>
 
             {/* Desktop Utility & Auth Actions */}
-            <div className="hidden md:flex items-center space-x-3 shrink-0">
+            <div className="hidden md:flex items-center space-x-2.5 shrink-0">
               {currentUser ? (
                 <div className="flex items-center gap-2">
                   {isAdmin && (
@@ -279,7 +272,7 @@ export const Navbar = React.memo(function Navbar() {
                           userProfile: userProfile as any,
                         })
                       }
-                      className="inline-flex items-center justify-center gap-1.5 px-3 py-1.5 text-xs font-bold rounded bg-amber-500 hover:bg-amber-600 text-white uppercase tracking-wider transition-colors shadow-xs"
+                      className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 text-xs font-bold rounded-md bg-[#F5B800] hover:bg-[#DCA500] text-[#101828] uppercase tracking-wider transition-colors shadow-xs whitespace-nowrap"
                     >
                       Admin Portal
                     </Link>
@@ -302,9 +295,9 @@ export const Navbar = React.memo(function Navbar() {
                         userProfile: userProfile as any,
                       });
                     }}
-                    className="inline-flex items-center justify-center gap-2 px-4 py-2 text-sm font-semibold rounded text-slate-700 dark:text-slate-200 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 transition-colors"
+                    className="inline-flex items-center justify-center gap-2 px-4 py-2 text-sm font-semibold rounded-md text-white bg-[#101828] dark:bg-[#19283D] border border-transparent dark:border-[#263449] hover:bg-[#1D2939] dark:hover:bg-[#24344A] transition-colors whitespace-nowrap"
                   >
-                    <UserIcon className="w-4 h-4" />
+                    <UserIcon className="w-4 h-4 text-[#F5B800]" />
                     <span>{userProfile?.firstName || 'Dashboard'}</span>
                   </Link>
                 </div>
@@ -312,14 +305,13 @@ export const Navbar = React.memo(function Navbar() {
                 <div className="flex items-center gap-2">
                   <Link
                     to="/login"
-                    className="inline-flex items-center justify-center px-3.5 py-1.5 text-sm font-semibold rounded text-slate-700 dark:text-slate-200 hover:text-slate-900 dark:hover:text-white transition-colors"
+                    className="inline-flex items-center justify-center px-3.5 py-2 text-sm font-semibold rounded-md text-[var(--text-primary)] hover:bg-[var(--bg-hover)] transition-colors whitespace-nowrap"
                   >
                     Sign In
                   </Link>
                   <Link
                     to="/enquiry"
-                    className="inline-flex items-center justify-center px-4 py-2 text-xs font-bold uppercase tracking-wider rounded-md text-white shadow-xs transition-opacity hover:opacity-90"
-                    style={{ backgroundColor: primaryColor }}
+                    className="inline-flex items-center justify-center px-4 py-2 text-xs font-bold uppercase tracking-wider rounded-md bg-[#F5B800] hover:bg-[#DCA500] text-[#101828] shadow-xs transition-colors whitespace-nowrap"
                   >
                     Get a Quote
                   </Link>
@@ -328,13 +320,13 @@ export const Navbar = React.memo(function Navbar() {
             </div>
 
             {/* Mobile Toggle Controls */}
-            <div className="flex md:hidden items-center gap-1.5 shrink-0 ml-auto">
+            <div className="flex md:hidden items-center gap-2 shrink-0 ml-auto">
               <button
                 type="button"
                 onClick={toggleMobileMenu}
                 aria-expanded={isMobileMenuOpen}
                 aria-label="Toggle navigation menu"
-                className="inline-flex items-center justify-center min-h-[42px] min-w-[42px] p-2 rounded-lg border border-slate-200/80 dark:border-slate-700/80 text-slate-700 dark:text-slate-200 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 focus:outline-none transition-colors"
+                className="inline-flex items-center justify-center min-h-[42px] min-w-[42px] p-2 rounded-lg border border-[var(--border-color)] text-[var(--text-primary)] hover:bg-[var(--bg-hover)] focus:outline-none transition-colors"
               >
                 {isMobileMenuOpen ? (
                   <X className="h-6 w-6" aria-hidden="true" />
@@ -348,16 +340,16 @@ export const Navbar = React.memo(function Navbar() {
 
         {/* Responsive Mobile Navigation Drawer */}
         {isMobileMenuOpen && (
-          <div className="md:hidden border-t border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-xl">
+          <div className="md:hidden border-t border-[var(--border-color)] bg-[var(--bg-navbar)] shadow-xl">
             <div className="px-4 pt-3 pb-5 space-y-1 max-h-[82vh] overflow-y-auto">
               {PRIMARY_NAV_LINKS.map((item) => (
                 <React.Fragment key={item.name}>
                   {item.children ? (
                     <div className="space-y-1 pt-1">
-                      <div className="px-3 py-1.5 text-xs font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500">
+                      <div className="px-3 py-1.5 text-xs font-bold uppercase tracking-wider text-[var(--text-secondary)]">
                         {item.name}
                       </div>
-                      <div className="pl-3 space-y-1 border-l border-slate-200 dark:border-slate-800 ml-3">
+                      <div className="pl-3 space-y-1 border-l border-[var(--border-color)] ml-3">
                         {item.children.map((child) => {
                           const active = location.pathname === child.href;
                           return (
@@ -365,11 +357,12 @@ export const Navbar = React.memo(function Navbar() {
                               key={child.name}
                               to={child.href}
                               onClick={closeMobileMenu}
-                              className="block px-3 py-2 rounded-md text-sm font-medium text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white hover:bg-slate-50 dark:hover:bg-slate-800"
-                              style={{
-                                color: active ? primaryColor : undefined,
-                                fontWeight: active ? 600 : undefined,
-                              }}
+                              className={cn(
+                                'block px-3 py-2 rounded-md text-sm font-medium transition-colors',
+                                active
+                                  ? 'bg-[var(--bg-hover)] text-[var(--text-primary)] dark:text-[#F5B800] font-bold'
+                                  : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-hover)]'
+                              )}
                             >
                               {child.name}
                             </Link>
@@ -381,11 +374,12 @@ export const Navbar = React.memo(function Navbar() {
                     <Link
                       to={item.href}
                       onClick={closeMobileMenu}
-                      className="block px-3 py-2.5 rounded-md text-base font-medium text-slate-900 dark:text-slate-100 hover:bg-slate-50 dark:hover:bg-slate-800"
-                      style={{
-                        color: isRouteActive(item.href) ? primaryColor : undefined,
-                        fontWeight: isRouteActive(item.href) ? 700 : undefined,
-                      }}
+                      className={cn(
+                        'block px-3 py-2.5 rounded-md text-base transition-colors',
+                        isRouteActive(item.href)
+                          ? 'bg-[var(--bg-hover)] text-[var(--text-primary)] dark:text-[#F5B800] font-bold'
+                          : 'font-medium text-[var(--text-primary)] hover:bg-[var(--bg-hover)]'
+                      )}
                     >
                       {item.name}
                     </Link>
@@ -393,14 +387,14 @@ export const Navbar = React.memo(function Navbar() {
                 </React.Fragment>
               ))}
 
-              <div className="pt-4 mt-2 border-t border-slate-200 dark:border-slate-800 space-y-2">
+              <div className="pt-4 mt-2 border-t border-[var(--border-color)] space-y-2">
                 {currentUser ? (
                   <>
                     {isAdmin && (
                       <Link
                         to="/admin"
                         onClick={closeMobileMenu}
-                        className="block w-full text-center px-4 py-2.5 rounded-md bg-amber-500 text-white text-sm font-bold uppercase tracking-wider"
+                        className="block w-full text-center px-4 py-2.5 rounded-md bg-[#F5B800] text-[#101828] text-sm font-bold uppercase tracking-wider"
                       >
                         Admin Portal
                       </Link>
@@ -408,7 +402,7 @@ export const Navbar = React.memo(function Navbar() {
                     <Link
                       to="/dashboard"
                       onClick={closeMobileMenu}
-                      className="block w-full text-center px-4 py-2.5 bg-slate-100 dark:bg-slate-800 rounded-md text-sm font-semibold text-slate-900 dark:text-slate-100"
+                      className="block w-full text-center px-4 py-2.5 bg-[#101828] dark:bg-[#19283D] border border-transparent dark:border-[#263449] rounded-md text-sm font-semibold text-white"
                     >
                       Dashboard
                     </Link>
@@ -418,15 +412,14 @@ export const Navbar = React.memo(function Navbar() {
                     <Link
                       to="/login"
                       onClick={closeMobileMenu}
-                      className="block w-full text-center px-4 py-2.5 border border-slate-300 dark:border-slate-700 rounded-md text-sm font-semibold text-slate-800 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800"
+                      className="block w-full text-center px-4 py-2.5 border border-[var(--border-color)] rounded-md text-sm font-semibold text-[var(--text-primary)] hover:bg-[var(--bg-hover)]"
                     >
                       Sign In
                     </Link>
                     <Link
                       to="/enquiry"
                       onClick={closeMobileMenu}
-                      className="block w-full text-center px-4 py-2.5 rounded-md text-sm font-semibold text-white"
-                      style={{ backgroundColor: primaryColor }}
+                      className="block w-full text-center px-4 py-2.5 rounded-md text-sm font-bold bg-[#F5B800] text-[#101828]"
                     >
                       Get a Quote
                     </Link>

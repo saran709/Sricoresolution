@@ -32,6 +32,7 @@ import {
   useAdminUsers,
 } from '../hooks/useDashboardQueries';
 import { ShimmerBlock } from './ui/DashboardSuspense';
+import { useTheme } from '../contexts/ThemeContext';
 
 export type InsightChartMode = 'composed' | 'area' | 'bar';
 export type TimeWindow = 30 | 14 | 7;
@@ -63,6 +64,23 @@ const parseFirestoreDate = (raw: any): Date | null => {
 export const SystemInsights: React.FC = () => {
   const [chartMode, setChartMode] = useState<InsightChartMode>('composed');
   const [timeWindow, setTimeWindow] = useState<TimeWindow>(30);
+  const { isDark } = useTheme();
+
+  const chartGridColor = isDark ? '#263449' : '#EAECF0';
+  const chartAxisColor = isDark ? '#AAB7C8' : '#667085';
+  const tooltipStyle = useMemo(
+    () => ({
+      backgroundColor: isDark ? '#19283D' : '#FFFFFF',
+      borderColor: isDark ? '#263449' : '#EAECF0',
+      borderRadius: '0.75rem',
+      color: isDark ? '#F8FAFC' : '#101828',
+      fontSize: '12px',
+      boxShadow: isDark
+        ? '0 8px 24px -4px rgba(4, 9, 18, 0.65)'
+        : '0 8px 24px -4px rgba(16, 24, 40, 0.12)',
+    }),
+    [isDark]
+  );
 
   // Consume shared TanStack Query cached collections (0 duplicate Firestore listeners)
   const { data: users = [], isLoading: usersLoading } = useAdminUsers(true);
@@ -454,19 +472,19 @@ export const SystemInsights: React.FC = () => {
                       </defs>
                       <CartesianGrid
                         strokeDasharray="3 3"
-                        stroke="#e2e8f0"
+                        stroke={chartGridColor}
                         vertical={false}
                       />
                       <XAxis
                         dataKey="shortLabel"
-                        stroke="#64748b"
+                        stroke={chartAxisColor}
                         fontSize={11}
                         tickLine={false}
                         minTickGap={16}
                       />
                       <YAxis
                         yAxisId="left"
-                        stroke="#64748b"
+                        stroke={chartAxisColor}
                         fontSize={11}
                         tickLine={false}
                         axisLine={false}
@@ -474,20 +492,12 @@ export const SystemInsights: React.FC = () => {
                       <YAxis
                         yAxisId="right"
                         orientation="right"
-                        stroke="#d97706"
+                        stroke="#F5B800"
                         fontSize={11}
                         tickLine={false}
                         axisLine={false}
                       />
-                      <Tooltip
-                        contentStyle={{
-                          backgroundColor: '#0f172a',
-                          borderColor: '#1e293b',
-                          borderRadius: '0.75rem',
-                          color: '#f8fafc',
-                          fontSize: '12px',
-                        }}
-                      />
+                      <Tooltip contentStyle={tooltipStyle} />
                       <Legend wrapperStyle={{ fontSize: '12px', paddingTop: '8px' }} />
                       <Area
                         yAxisId="left"
@@ -502,7 +512,7 @@ export const SystemInsights: React.FC = () => {
                         yAxisId="left"
                         dataKey="newRegistrations"
                         name="New User Registrations"
-                        fill="#2563eb"
+                        fill="#1570EF"
                         radius={[4, 4, 0, 0]}
                         barSize={14}
                       />
@@ -511,7 +521,7 @@ export const SystemInsights: React.FC = () => {
                         type="monotone"
                         dataKey="portalActions"
                         name="Portal Engagement Events"
-                        stroke="#d97706"
+                        stroke="#F5B800"
                         strokeWidth={2.5}
                         dot={{ r: 2.5 }}
                         activeDot={{ r: 5 }}
@@ -532,12 +542,12 @@ export const SystemInsights: React.FC = () => {
                         >
                           <stop
                             offset="5%"
-                            stopColor="#2563eb"
+                            stopColor="#1570EF"
                             stopOpacity={0.32}
                           />
                           <stop
                             offset="95%"
-                            stopColor="#2563eb"
+                            stopColor="#1570EF"
                             stopOpacity={0.0}
                           />
                         </linearGradient>
@@ -550,49 +560,41 @@ export const SystemInsights: React.FC = () => {
                         >
                           <stop
                             offset="5%"
-                            stopColor="#10b981"
+                            stopColor="#16A36A"
                             stopOpacity={0.32}
                           />
                           <stop
                             offset="95%"
-                            stopColor="#10b981"
+                            stopColor="#16A36A"
                             stopOpacity={0.0}
                           />
                         </linearGradient>
                       </defs>
                       <CartesianGrid
                         strokeDasharray="3 3"
-                        stroke="#e2e8f0"
+                        stroke={chartGridColor}
                         vertical={false}
                       />
                       <XAxis
                         dataKey="shortLabel"
-                        stroke="#64748b"
+                        stroke={chartAxisColor}
                         fontSize={11}
                         tickLine={false}
                         minTickGap={16}
                       />
                       <YAxis
-                        stroke="#64748b"
+                        stroke={chartAxisColor}
                         fontSize={11}
                         tickLine={false}
                         axisLine={false}
                       />
-                      <Tooltip
-                        contentStyle={{
-                          backgroundColor: '#0f172a',
-                          borderColor: '#1e293b',
-                          borderRadius: '0.75rem',
-                          color: '#f8fafc',
-                          fontSize: '12px',
-                        }}
-                      />
+                      <Tooltip contentStyle={tooltipStyle} />
                       <Legend wrapperStyle={{ fontSize: '12px', paddingTop: '8px' }} />
                       <Area
                         type="monotone"
                         dataKey="cumulativeUsers"
                         name="Cumulative Registered Users"
-                        stroke="#2563eb"
+                        stroke="#1570EF"
                         strokeWidth={2.5}
                         fill="url(#cumulativeUsersGrad)"
                       />
@@ -600,7 +602,7 @@ export const SystemInsights: React.FC = () => {
                         type="monotone"
                         dataKey="activeEngagements"
                         name="Daily Active Users"
-                        stroke="#10b981"
+                        stroke="#16A36A"
                         strokeWidth={2.5}
                         fill="url(#activeUsersGrad)"
                       />
@@ -612,42 +614,34 @@ export const SystemInsights: React.FC = () => {
                     >
                       <CartesianGrid
                         strokeDasharray="3 3"
-                        stroke="#e2e8f0"
+                        stroke={chartGridColor}
                         vertical={false}
                       />
                       <XAxis
                         dataKey="shortLabel"
-                        stroke="#64748b"
+                        stroke={chartAxisColor}
                         fontSize={11}
                         tickLine={false}
                         minTickGap={16}
                       />
                       <YAxis
-                        stroke="#64748b"
+                        stroke={chartAxisColor}
                         fontSize={11}
                         tickLine={false}
                         axisLine={false}
                       />
-                      <Tooltip
-                        contentStyle={{
-                          backgroundColor: '#0f172a',
-                          borderColor: '#1e293b',
-                          borderRadius: '0.75rem',
-                          color: '#f8fafc',
-                          fontSize: '12px',
-                        }}
-                      />
+                      <Tooltip contentStyle={tooltipStyle} />
                       <Legend wrapperStyle={{ fontSize: '12px', paddingTop: '8px' }} />
                       <Bar
                         dataKey="newRegistrations"
                         name="New User Registrations"
-                        fill="#2563eb"
+                        fill="#1570EF"
                         radius={[4, 4, 0, 0]}
                       />
                       <Bar
                         dataKey="activeEngagements"
                         name="Active Engaged Users"
-                        fill="#10b981"
+                        fill="#16A36A"
                         radius={[4, 4, 0, 0]}
                       />
                     </BarChart>
@@ -683,50 +677,44 @@ export const SystemInsights: React.FC = () => {
                       >
                         <stop
                           offset="5%"
-                          stopColor="#d97706"
+                          stopColor="#F5B800"
                           stopOpacity={0.35}
                         />
                         <stop
                           offset="95%"
-                          stopColor="#d97706"
+                          stopColor="#F5B800"
                           stopOpacity={0.0}
                         />
                       </linearGradient>
                     </defs>
                     <CartesianGrid
                       strokeDasharray="3 3"
-                      stroke="#e2e8f0"
+                      stroke={chartGridColor}
                       vertical={false}
                     />
                     <XAxis
                       dataKey="shortLabel"
-                      stroke="#64748b"
+                      stroke={chartAxisColor}
                       fontSize={10}
                       tickLine={false}
                       minTickGap={24}
                     />
                     <YAxis
                       domain={[0, 100]}
-                      stroke="#64748b"
+                      stroke={chartAxisColor}
                       fontSize={10}
                       tickLine={false}
                       axisLine={false}
                     />
                     <Tooltip
-                      contentStyle={{
-                        backgroundColor: '#0f172a',
-                        borderColor: '#1e293b',
-                        borderRadius: '0.5rem',
-                        color: '#f8fafc',
-                        fontSize: '11px',
-                      }}
+                      contentStyle={tooltipStyle}
                       formatter={(val: any) => [`${val}%`, 'Engagement Rate']}
                     />
                     <Area
                       type="monotone"
                       dataKey="engagementRate"
                       name="Engagement Rate %"
-                      stroke="#d97706"
+                      stroke="#F5B800"
                       strokeWidth={2}
                       fill="url(#rateGradient)"
                     />

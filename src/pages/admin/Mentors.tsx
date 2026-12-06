@@ -1,9 +1,9 @@
 import React, { useEffect, useState } from 'react';
-import { collection, onSnapshot, updateDoc, doc, serverTimestamp } from 'firebase/firestore';
+import { collection, onSnapshot, updateDoc, doc, serverTimestamp, query, limit } from 'firebase/firestore';
 import { db } from '../../lib/firebase';
 import { User } from '../../types';
 import { Button } from '../../components/ui/Button';
-import { Search, GraduationCap, Award, BookOpen, UserPlus, CheckCircle2, ShieldAlert, X, Users, UserCheck } from 'lucide-react';
+import { Search, GraduationCap, UserPlus, CheckCircle2, ShieldAlert, X, UserCheck } from 'lucide-react';
 import { useAuth } from '../../contexts/AuthContext';
 import { logActivity } from '../../lib/activityLogger';
 import { ConfirmModal } from '../../components/ui/ConfirmModal';
@@ -33,8 +33,8 @@ export default function Mentors() {
 
   useEffect(() => {
     setLoading(true);
-    // Real-time listener for all users
-    const unsubscribe = onSnapshot(collection(db, 'users'), (snapshot) => {
+    // Real-time listener for all users (bounded)
+    const unsubscribe = onSnapshot(query(collection(db, 'users'), limit(500)), (snapshot) => {
       const users: User[] = snapshot.docs.map(d => ({ id: d.id, ...d.data() } as User));
       setAllUsers(users);
       setLoading(false);
@@ -61,6 +61,7 @@ export default function Mentors() {
     try {
       await updateDoc(doc(db, 'users', selectedEmpId), {
         role: 'MENTOR',
+        canonicalRole: 'MENTOR',
         updatedAt: serverTimestamp()
       });
       
@@ -146,6 +147,7 @@ export default function Mentors() {
     try {
       await updateDoc(doc(db, 'users', demoteConfirmTarget.id), {
         role: 'EMPLOYEE',
+        canonicalRole: 'EMPLOYEE',
         updatedAt: serverTimestamp()
       });
       if (currentUser) {

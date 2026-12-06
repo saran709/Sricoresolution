@@ -1,11 +1,14 @@
 import { initializeApp, getApps, getApp } from "firebase/app";
-import { 
-  initializeFirestore, 
+import {
+  initializeFirestore,
   getFirestore,
-  persistentLocalCache, 
+  persistentLocalCache,
   persistentMultipleTabManager,
   memoryLocalCache,
-  Firestore 
+  CACHE_SIZE_UNLIMITED,
+  Firestore,
+  doc,
+  getDocFromServer,
 } from "firebase/firestore";
 import { getAuth, GoogleAuthProvider } from "firebase/auth";
 import { getStorage } from "firebase/storage";
@@ -28,7 +31,7 @@ const app = getApps().length === 0 ? initializeApp(firebaseConfig) : getApp();
 
 // Initialize Firestore with resilient connection settings:
 // - experimentalAutoDetectLongPolling automatically switches to HTTP long-polling when streaming WebChannel is blocked by proxy/iframe
-// - localCache fallback ensures high availability across iframe and private browser contexts
+// - persistentLocalCache with unlimited cache size keeps IndexedDB hydrated across tabs and reloads
 function initDb(): Firestore {
   const databaseId = 
     firebaseConfig.firestoreDatabaseId && firebaseConfig.firestoreDatabaseId !== "(default)"
@@ -39,6 +42,7 @@ function initDb(): Firestore {
     return initializeFirestore(app, {
       experimentalAutoDetectLongPolling: true,
       localCache: persistentLocalCache({
+        cacheSizeBytes: CACHE_SIZE_UNLIMITED,
         tabManager: persistentMultipleTabManager()
       })
     }, databaseId);
@@ -56,9 +60,23 @@ function initDb(): Firestore {
 
 export const db = initDb();
 
+// Validate connection to Firestore on startup in browser environment
+async function testConnection() {
+  if (typeof window === "undefined") return;
+  try {
+    await getDocFromServer(doc(db, "test", "connection"));
+  } catch (error) {
+    if (error instanceof Error && error.message.includes("the client is offline")) {
+      console.error("Please check your Firebase configuration. The Firestore client is offline.");
+    }
+  }
+}
+void testConnection();
+
 // Initialize Auth
 export const auth = getAuth(app);
 export const googleProvider = new GoogleAuthProvider();
+googleProvider.setCustomParameters({ prompt: 'select_account' });
 
 // Initialize Storage
 export const storage = getStorage(app);

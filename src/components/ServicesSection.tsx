@@ -120,7 +120,7 @@ export const CORE_SERVICES: CoreServiceItem[] = [
 
 export function ServicesSection() {
   const { settings } = useWebsiteSettings();
-  const primaryColor = settings?.theme?.primary || '#d97706';
+  const primaryColor = settings?.theme?.primary || '#F5B800';
 
   const sectionTitle =
     settings?.services?.heroTitle &&
@@ -136,14 +136,16 @@ export function ServicesSection() {
     <section
       id="services"
       aria-labelledby="services-heading"
-      className="content-visibility-auto py-12 md:py-16 lg:py-20 bg-white dark:bg-slate-950 border-b border-slate-200 dark:border-slate-800"
+      className="content-visibility-auto py-12 md:py-16 lg:py-20 bg-white dark:bg-slate-950 border-b border-[var(--border-color)]"
     >
       <Container>
         {/* Section Header */}
         <div className="flex flex-col md:flex-row md:items-end justify-between gap-6 mb-10 md:mb-12">
           <div className="max-w-3xl">
-            <div className="flex flex-wrap items-center gap-2 text-xs font-semibold text-slate-500 dark:text-slate-400 mb-3">
-              <span style={{ color: primaryColor }}>05 Practice Areas</span>
+            <div className="flex flex-wrap items-center gap-2 text-xs font-bold text-[var(--text-secondary)] mb-3">
+              <span className="px-2.5 py-0.5 rounded bg-[#101828] text-[#F5B800] uppercase tracking-wider">
+                05 Practice Areas
+              </span>
               <span aria-hidden="true" className="text-slate-300 dark:text-slate-700">
                 ·
               </span>
@@ -152,23 +154,23 @@ export function ServicesSection() {
 
             <h2
               id="services-heading"
-              className="text-2xl sm:text-3xl lg:text-4xl font-bold text-slate-900 dark:text-white tracking-tight leading-tight mb-3"
+              className="text-2xl sm:text-3xl lg:text-4xl font-bold text-[var(--text-primary)] tracking-tight leading-tight mb-3"
               style={{ textWrap: 'balance' } as React.CSSProperties}
             >
               {sectionTitle}
             </h2>
 
-            <p className="text-sm md:text-base text-slate-600 dark:text-slate-300 leading-relaxed max-w-[66ch]">
+            <p className="text-sm md:text-base text-[var(--text-secondary)] leading-relaxed max-w-[66ch]">
               {sectionDescription}
             </p>
           </div>
 
           <Link
             to="/services"
-            className="inline-flex items-center justify-center gap-1.5 px-4 py-2.5 min-h-[44px] md:min-h-[40px] rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-xs font-semibold text-slate-800 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors whitespace-nowrap shrink-0 self-start md:self-auto"
+            className="inline-flex items-center justify-center gap-1.5 px-4 py-2.5 min-h-[44px] md:min-h-[40px] rounded-lg border border-[var(--border-color)] bg-[var(--bg-light)] text-xs font-bold text-[var(--text-primary)] hover:border-[#F5B800] transition-colors whitespace-nowrap shrink-0 self-start md:self-auto"
           >
             <span>View Full Capabilities</span>
-            <ArrowUpRight className="w-3.5 h-3.5 shrink-0" />
+            <ArrowUpRight className="w-3.5 h-3.5 shrink-0 text-[#F5B800]" />
           </Link>
         </div>
 
@@ -179,32 +181,32 @@ export function ServicesSection() {
             return (
               <article
                 key={service.id}
-                className={`group relative flex flex-col justify-between rounded-xl bg-slate-50/70 dark:bg-slate-900/90 border border-slate-200 dark:border-slate-800 p-6 md:p-7 transition-colors duration-200 hover:bg-white dark:hover:bg-slate-900 hover:border-slate-300 dark:hover:border-slate-700 focus-within:ring-2 focus-within:ring-amber-500/40 ${service.gridSpanClass}`}
+                className={`group relative flex flex-col justify-between rounded-xl bg-[var(--bg-light)] border border-[var(--border-color)] p-6 md:p-7 transition-colors duration-200 hover:bg-white dark:hover:bg-slate-900 hover:border-[#F5B800] focus-within:ring-2 focus-within:ring-[#F5B800] ${service.gridSpanClass}`}
               >
                 <div>
                   {/* Card Top Bar: Icon Frame & Tabular Index */}
                   <div className="flex items-center justify-between gap-4 mb-5">
-                    <div className="w-10 h-10 rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-950 flex items-center justify-center shrink-0">
+                    <div className="w-10 h-10 rounded-lg bg-[#101828] flex items-center justify-center shrink-0">
                       <IconComponent
                         className="w-5 h-5"
                         style={{ color: primaryColor }}
                       />
                     </div>
-                    <span className="font-mono text-xs font-semibold text-slate-400 dark:text-slate-500 tabular-nums">
+                    <span className="font-mono text-xs font-bold text-[var(--text-secondary)] tabular-nums">
                       {service.index}
                     </span>
                   </div>
 
                   {/* Unboxed Category Metadata & Primary Offering Title */}
-                  <div className="text-xs font-medium text-slate-500 dark:text-slate-400 mb-1.5 flex items-center gap-1.5">
-                    <span>{service.offering}</span>
+                  <div className="text-xs font-medium text-[var(--text-secondary)] mb-1.5 flex items-center gap-1.5">
+                    <span className="font-bold text-[var(--text-primary)]">{service.offering}</span>
                     <span aria-hidden="true" className="text-slate-300 dark:text-slate-700">
                       ·
                     </span>
                     <span className="truncate">{service.category}</span>
                   </div>
 
-                  <h3 className="text-lg md:text-xl font-bold text-slate-900 dark:text-white tracking-tight mb-2.5">
+                  <h3 className="text-lg md:text-xl font-bold text-[var(--text-primary)] tracking-tight mb-2.5">
                     <Link
                       to={service.href}
                       className="focus:outline-none"
@@ -215,18 +217,18 @@ export function ServicesSection() {
                   </h3>
 
                   {/* Outcome-Focused Description */}
-                  <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300 leading-relaxed mb-5">
+                  <p className="text-xs sm:text-sm text-[var(--text-secondary)] leading-relaxed mb-5">
                     {service.description}
                   </p>
                 </div>
 
                 <div>
                   {/* Clean Editorial Deliverables List */}
-                  <ul className="divide-y divide-slate-200/70 dark:divide-slate-800/80 border-t border-slate-200/80 dark:border-slate-800 mb-4">
+                  <ul className="divide-y divide-[var(--border-color)] border-t border-[var(--border-color)] mb-4">
                     {service.deliverables.map((item, idx) => (
                       <li
                         key={idx}
-                        className="py-2 text-xs font-medium text-slate-700 dark:text-slate-300"
+                        className="py-2 text-xs font-medium text-[var(--text-primary)]"
                       >
                         {item}
                       </li>
@@ -234,12 +236,12 @@ export function ServicesSection() {
                   </ul>
 
                   {/* Action Affordance */}
-                  <div
-                    className="inline-flex items-center gap-1.5 text-xs font-semibold whitespace-nowrap transition-colors group-hover:underline"
-                    style={{ color: primaryColor }}
-                  >
+                  <div className="inline-flex items-center gap-1.5 text-xs font-bold text-[var(--text-primary)] whitespace-nowrap transition-colors group-hover:underline">
                     <span>{service.ctaLabel}</span>
-                    <ArrowUpRight className="w-3.5 h-3.5 shrink-0 transition-transform duration-200 group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
+                    <ArrowUpRight
+                      className="w-3.5 h-3.5 shrink-0 transition-transform duration-200 group-hover:translate-x-0.5 group-hover:-translate-y-0.5"
+                      style={{ color: primaryColor }}
+                    />
                   </div>
                 </div>
               </article>

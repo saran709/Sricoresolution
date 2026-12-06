@@ -217,7 +217,51 @@ const fbConfig = JSON.parse(fs.readFileSync(firebaseConfigPath, 'utf8'));
 assert(!!fbConfig.projectId && fbConfig.projectId === 'sri-core-solutions', 'firebase-applet-config.json must specify valid projectId');
 
 // ----------------------------------------------------
-// 7. SUMMARY REPORT
+// 7. SECURITY, RBAC, IDEMPOTENCY & WORKFLOW AUDIT
+// ----------------------------------------------------
+console.log('\n▶ [7] VERIFYING SECURITY RULES, RBAC & IDEMPOTENT WORKFLOWS');
+
+const firestoreRules = fs.readFileSync(path.join(process.cwd(), 'firestore.rules'), 'utf8');
+assert(
+  firestoreRules.includes("incoming().get('role', 'INTERN_STUDENT') in [") &&
+    firestoreRules.includes("incoming().get('canonicalRole', 'INTERN_STUDENT') in ["),
+  'Firestore rules must block self-registration with ADMIN/MENTOR/EMPLOYEE roles'
+);
+assert(
+  firestoreRules.includes("incoming().get('verificationStatus', 'pending') == 'pending'"),
+  'Firestore rules must require client payment submissions to remain pending verification'
+);
+assert(
+  firestoreRules.includes('match /test/connection'),
+  'Firestore rules must permit startup connectivity probe on /test/connection'
+);
+
+const enquiriesAdminFile = fs.readFileSync(path.join(process.cwd(), 'src/pages/admin/Enquiries.tsx'), 'utf8');
+assert(
+  enquiriesAdminFile.includes('proj_from_enq_${enquiry.id}'),
+  'Enquiry-to-Project conversion must use deterministic project ID to prevent duplicate creation'
+);
+
+const candidatesAdminFile = fs.readFileSync(path.join(process.cwd(), 'src/pages/admin/Candidates.tsx'), 'utf8');
+assert(
+  candidatesAdminFile.includes("canonicalRole: 'INTERN_STUDENT'") && candidatesAdminFile.includes('writeBatch(db)'),
+  'Candidate-to-Intern promotion must atomically update role, canonicalRole, and linked applications via writeBatch'
+);
+
+const usersAdminFile = fs.readFileSync(path.join(process.cwd(), 'src/pages/admin/Users.tsx'), 'utf8');
+assert(
+  usersAdminFile.includes("isVerifiedOwner ? 'ADMINISTRATOR' : 'EMPLOYEE'"),
+  'CSV bulk user import must block non-owner ADMINISTRATOR escalation'
+);
+
+const internDashboardFile = fs.readFileSync(path.join(process.cwd(), 'src/pages/dashboard/roles/InternDashboard.tsx'), 'utf8');
+assert(
+  internDashboardFile.includes("'attendance'") && internDashboardFile.includes('handleCheckInToday') && internDashboardFile.includes('handleLeaveSubmit'),
+  'InternDashboard must support daily attendance check-in, leave requests, and announcements'
+);
+
+// ----------------------------------------------------
+// 8. SUMMARY REPORT
 // ----------------------------------------------------
 console.log('\n====================================================');
 console.log(`TOTAL AUDIT CHECKS: ${totalChecks}`);

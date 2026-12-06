@@ -1,849 +1,1124 @@
 import React, { useState, useMemo, useEffect } from 'react';
-import { useSearchParams, Link } from 'react-router-dom';
-import { Container } from '../components/ui/Container';
-import { SectionHeader } from '../components/ui/SectionHeader';
-import { CTASection } from '../components/ui/CTASection';
-import { OFFICIAL_JOB_OPENINGS, JobOpening } from '../data/careersData';
-import { OFFICIAL_GFORM_INTERNSHIPS, GFORM_CONFIG, FormInternshipDomain } from '../data/internshipsData';
-import { JobApplicationModal } from '../components/forms/JobApplicationModal';
-import { useWebsiteSettings } from '../contexts/WebsiteSettingsContext';
-import { 
-  Search, 
-  X, 
-  Briefcase, 
-  GraduationCap, 
-  MapPin, 
-  Clock, 
-  Sparkles, 
-  ChevronDown, 
-  ChevronUp, 
-  ExternalLink, 
-  CheckCircle2, 
-  ArrowRight, 
-  Code, 
-  Cpu, 
-  Brain, 
-  Layers, 
-  Laptop, 
-  Calendar, 
-  Eye, 
-  Users, 
-  Zap, 
-  Globe, 
-  FileText,
+import { Link, useLocation, useSearchParams } from 'react-router-dom';
+import {
+  Briefcase,
+  GraduationCap,
+  Search,
+  MapPin,
+  Clock,
+  CheckCircle2,
+  ArrowUpRight,
+  Sparkles,
+  Award,
+  Code2,
+  Cpu,
+  Layers,
+  TrendingUp,
+  ChevronDown,
+  ChevronUp,
+  Send,
+  ExternalLink,
+  X,
   Building2,
-  Filter
+  SlidersHorizontal,
+  FolderGit2,
+  BookOpen,
+  FileCheck2,
+  RotateCcw,
 } from 'lucide-react';
+import { collection, getDocs, query, where } from 'firebase/firestore';
+import { db } from '../lib/firebase';
+import { Container } from '../components/ui/Container';
+import { OFFICIAL_GFORM_INTERNSHIPS, GFORM_CONFIG, FormInternshipDomain } from '../data/internshipsData';
+import { OFFICIAL_JOB_OPENINGS, JobOpening } from '../data/careersData';
+import { JobApplicationModal } from '../components/forms/JobApplicationModal';
+import { ServiceSchema } from '../components/seo/ServiceSchema';
+import { ServiceFAQSection } from '../components/seo/FAQSchema';
 
-// Unified opportunity model for universal search & filtering
-export type OpportunityType = 'job' | 'internship';
+export type OpportunityTypeFilter = 'all' | 'job' | 'internship';
 
 export interface UnifiedOpportunity {
   id: string;
-  type: OpportunityType;
+  type: 'job' | 'internship';
   title: string;
-  category: 'Software & Engineering' | 'Hardware & IoT' | 'AI & Machine Learning' | 'Design & Creative' | 'Business & Growth';
-  department: string;
+  category: string;
+  departmentOrTrack: string;
+  badgeText: string;
   locationOrMode: string;
-  commitment: string; // "Full-Time" or "1 Month Fast-Track"
-  compensationOrPerks: string;
+  locationGroup: 'Namakkal, Tamil Nadu' | 'Online / Remote' | 'Hybrid' | 'On-Site Lab';
+  duration: string;
+  compensationOrProjects: string;
+  experienceOrEligibility: string;
   summary: string;
+  highlightsLabel: string;
+  highlights: string[];
+  secondaryLabel: string;
+  secondaryPoints: string[];
   technologies: string[];
-  featured?: boolean;
-  jobData?: JobOpening;
-  internshipData?: FormInternshipDomain;
+  featured: boolean;
+  rawJob?: JobOpening;
+  rawInternship?: FormInternshipDomain;
 }
 
-export default function Careers({ defaultTab }: { defaultTab?: 'all' | 'jobs' | 'internships' }) {
+const SKILL_FILTER_OPTIONS = [
+  'All Skills',
+  'Python',
+  'Java',
+  'React',
+  'TypeScript',
+  'Node.js',
+  'Embedded C',
+  'ESP32 / STM32',
+  'IoT / MQTT',
+  'PyTorch / AI-ML',
+  'Docker / DevOps',
+  'KiCad / PCB',
+  'Figma / UI-UX',
+  'Marketing & SEO',
+] as const;
+
+const LOCATION_FILTER_OPTIONS = [
+  'All Locations',
+  'Namakkal, Tamil Nadu',
+  'Online / Remote',
+  'Hybrid',
+  'On-Site Lab',
+] as const;
+
+const DURATION_FILTER_OPTIONS = [
+  'All Durations',
+  'Full-Time',
+  '1 Month',
+  '3 Months',
+  '6 Months',
+] as const;
+
+function classifyLocationGroup(rawLocationOrMode: string): UnifiedOpportunity['locationGroup'] {
+  const normalized = rawLocationOrMode.toLowerCase();
+  if (normalized.includes('online') || (normalized.includes('remote') && !normalized.includes('namakkal'))) {
+    return 'Online / Remote';
+  }
+  if (normalized.includes('on-site lab')) {
+    return 'On-Site Lab';
+  }
+  if (normalized.includes('hybrid')) {
+    return 'Hybrid';
+  }
+  return 'Namakkal, Tamil Nadu';
+}
+
+function matchesSelectedSkill(technologies: string[], title: string, selectedSkill: string): boolean {
+  if (selectedSkill === 'All Skills') return true;
+  const haystack = `${title} ${technologies.join(' ')}`.toLowerCase();
+
+  switch (selectedSkill) {
+    case 'Python':
+      return haystack.includes('python');
+    case 'Java':
+      return /\bjava\b/.test(haystack);
+    case 'React':
+      return haystack.includes('react');
+    case 'TypeScript':
+      return haystack.includes('typescript');
+    case 'Node.js':
+      return haystack.includes('node');
+    case 'Embedded C':
+      return haystack.includes('embedded c') || haystack.includes('c++');
+    case 'ESP32 / STM32':
+      return haystack.includes('esp32') || haystack.includes('stm32') || haystack.includes('arduino');
+    case 'IoT / MQTT':
+      return haystack.includes('mqtt') || haystack.includes('iot') || haystack.includes('freertos');
+    case 'PyTorch / AI-ML':
+      return haystack.includes('pytorch') || haystack.includes('opencv') || haystack.includes('scikit') || haystack.includes('machine learning');
+    case 'Docker / DevOps':
+      return haystack.includes('docker') || haystack.includes('kubernetes') || haystack.includes('devops') || haystack.includes('aws');
+    case 'KiCad / PCB':
+      return haystack.includes('kicad') || haystack.includes('altium') || haystack.includes('pcb');
+    case 'Figma / UI-UX':
+      return haystack.includes('figma') || haystack.includes('wireframing') || haystack.includes('ui/ux');
+    case 'Marketing & SEO':
+      return haystack.includes('seo') || haystack.includes('marketing') || haystack.includes('growth');
+    default:
+      return haystack.includes(selectedSkill.toLowerCase());
+  }
+}
+
+interface CareersProps {
+  defaultType?: OpportunityTypeFilter;
+}
+
+export function Careers({ defaultType }: CareersProps = {}) {
+  const location = useLocation();
   const [searchParams, setSearchParams] = useSearchParams();
-  const { settings } = useWebsiteSettings();
-  const primaryColor = settings?.theme?.primary || '#d97706';
 
-  // Read URL query parameters for initial state
-  const typeParam = searchParams.get('type') || (defaultTab === 'internships' ? 'internships' : 'all');
-  const searchParam = searchParams.get('q') || '';
-  const domainParam = searchParams.get('category') || 'All';
-
-  const [activeTab, setActiveTab] = useState<'all' | 'jobs' | 'internships'>(
-    typeParam === 'internships' ? 'internships' : typeParam === 'jobs' ? 'jobs' : 'all'
-  );
-  const [searchQuery, setSearchQuery] = useState<string>(searchParam);
-  const [selectedCategory, setSelectedCategory] = useState<string>(domainParam);
-  const [expandedId, setExpandedId] = useState<string | null>(null);
-
-  // Application Modal state for jobs
-  const [selectedJobForModal, setSelectedJobForModal] = useState<JobOpening | null>(null);
-  const [isModalOpen, setIsModalOpen] = useState(false);
-
-  // Embedded form toggle state for internships
-  const [showEmbedForm, setShowEmbedForm] = useState(false);
-
-  // Synchronize state when URL params change
-  useEffect(() => {
-    if (searchParams.get('type') === 'internships') {
-      setActiveTab('internships');
-    } else if (searchParams.get('type') === 'jobs') {
-      setActiveTab('jobs');
+  // Determine initial type filter from prop, URL pathname (/internships), or query param (?type=internship | ?type=job)
+  const resolveInitialType = (): OpportunityTypeFilter => {
+    if (defaultType) return defaultType;
+    const paramType = (searchParams.get('type') || searchParams.get('tab') || '').toLowerCase();
+    if (paramType === 'intern' || paramType === 'internship' || paramType === 'internships') {
+      return 'internship';
     }
-  }, [searchParams]);
+    if (paramType === 'job' || paramType === 'jobs' || paramType === 'full-time') {
+      return 'job';
+    }
+    if (location.pathname.startsWith('/internships')) {
+      return 'internship';
+    }
+    return 'all';
+  };
 
-  // Combine both sources into a unified searchable array
-  const allOpportunities = useMemo<UnifiedOpportunity[]>(() => {
-    const jobs: UnifiedOpportunity[] = OFFICIAL_JOB_OPENINGS.map(job => ({
+  // The 5 necessary filters requested: Type (Intern / Job), Job (Role search/title), Location, Skills, Duration
+  const [selectedType, setSelectedType] = useState<OpportunityTypeFilter>(resolveInitialType);
+  const [jobQuery, setJobQuery] = useState<string>(searchParams.get('job') || '');
+  const [selectedLocation, setSelectedLocation] = useState<string>('All Locations');
+  const [selectedSkill, setSelectedSkill] = useState<string>('All Skills');
+  const [selectedDuration, setSelectedDuration] = useState<string>('All Durations');
+
+  const [expandedCardId, setExpandedCardId] = useState<string | null>(null);
+  const [showEmbedFormModal, setShowEmbedFormModal] = useState(false);
+  const [selectedDomainForModal, setSelectedDomainForModal] = useState<string | null>(null);
+  const [selectedJobForModal, setSelectedJobForModal] = useState<JobOpening | null>(null);
+  const [liveFirestoreInternships, setLiveFirestoreInternships] = useState<FormInternshipDomain[]>([]);
+
+  // Sync type filter if route changes between /careers and /internships
+  useEffect(() => {
+    const paramType = (searchParams.get('type') || searchParams.get('tab') || '').toLowerCase();
+    if (paramType === 'intern' || paramType === 'internship' || paramType === 'internships') {
+      setSelectedType('internship');
+    } else if (paramType === 'job' || paramType === 'jobs') {
+      setSelectedType('job');
+    } else if (defaultType) {
+      setSelectedType(defaultType);
+    }
+  }, [location.pathname, searchParams, defaultType]);
+
+  // Fetch any live active internships added in Firestore Admin so the unified Careers catalog stays in sync
+  useEffect(() => {
+    let isMounted = true;
+    async function loadLiveInternships() {
+      try {
+        const snap = await getDocs(
+          query(collection(db, 'internships'), where('status', '==', 'active'))
+        );
+        if (!isMounted || snap.empty) return;
+        const officialNames = new Set(
+          OFFICIAL_GFORM_INTERNSHIPS.map((item) => item.name.toLowerCase())
+        );
+        const extraTracks: FormInternshipDomain[] = [];
+        snap.docs.forEach((docSnap) => {
+          const data = docSnap.data();
+          const title = String(data.title || data.name || '').trim();
+          if (!title || officialNames.has(title.toLowerCase())) return;
+          extraTracks.push({
+            id: docSnap.id,
+            name: title,
+            category: 'Software & Engineering',
+            tagline: String(data.description || 'Hands-on industrial engineering internship track.'),
+            duration: String(data.duration || '1 Month'),
+            projectsCount: '2+ Projects',
+            mode: String(data.location || data.mode || 'Online / Hybrid'),
+            description: String(data.description || 'Practical engineering internship with mentor code reviews and live project delivery.'),
+            technologies: Array.isArray(data.skills)
+              ? data.skills
+              : Array.isArray(data.technologies)
+              ? data.technologies
+              : ['Engineering', 'Project Delivery'],
+            keyTopics: Array.isArray(data.topics) && data.topics.length > 0
+              ? data.topics
+              : [
+                  'Core domain architecture & technical fundamentals',
+                  'Guided implementation of production-grade modules',
+                  'Testing, code review, and documentation standards',
+                ],
+            projectExamples: [
+              `${title} Capstone Implementation Project`,
+            ],
+            eligibility: String(data.eligibility || 'Open to engineering and computer science students.'),
+            perks: ['Verified Internship Certificate', 'Mentor Code Review', 'Offer Letter in 24-48h'],
+          });
+        });
+        if (isMounted && extraTracks.length > 0) {
+          setLiveFirestoreInternships(extraTracks);
+        }
+      } catch {
+        // Fallback silently to curated official catalog if offline
+      }
+    }
+    void loadLiveInternships();
+    return () => {
+      isMounted = false;
+    };
+  }, []);
+
+  const allInternshipTracks = useMemo(
+    () => [...OFFICIAL_GFORM_INTERNSHIPS, ...liveFirestoreInternships],
+    [liveFirestoreInternships]
+  );
+
+  // Merge Full-Time Jobs and Internships into a single unified dataset
+  const allOpportunities: UnifiedOpportunity[] = useMemo(() => {
+    const jobItems: UnifiedOpportunity[] = OFFICIAL_JOB_OPENINGS.map((job) => ({
       id: `job-${job.id}`,
       type: 'job',
       title: job.title,
       category: job.category,
-      department: job.department,
+      departmentOrTrack: job.department,
+      badgeText: job.postedDate,
       locationOrMode: job.location,
-      commitment: `${job.type} • ${job.experience}`,
-      compensationOrPerks: job.salary,
+      locationGroup: classifyLocationGroup(job.location),
+      duration: job.type, // 'Full-Time'
+      compensationOrProjects: job.salary,
+      experienceOrEligibility: `${job.experience} Experience`,
       summary: job.overview,
+      highlightsLabel: 'Key Responsibilities',
+      highlights: job.keyResponsibilities,
+      secondaryLabel: 'Candidate Requirements',
+      secondaryPoints: job.requirements,
       technologies: job.technologies,
-      featured: job.featured,
-      jobData: job
+      featured: Boolean(job.featured),
+      rawJob: job,
     }));
 
-    const internships: UnifiedOpportunity[] = OFFICIAL_GFORM_INTERNSHIPS.map(intern => ({
+    const internshipItems: UnifiedOpportunity[] = allInternshipTracks.map((intern) => ({
       id: `intern-${intern.id}`,
       type: 'internship',
       title: `${intern.name} Internship`,
       category: intern.category,
-      department: intern.category,
+      departmentOrTrack: 'Industrial Internship Track',
+      badgeText: intern.popular ? 'Popular Track' : 'Open Cohort',
       locationOrMode: intern.mode,
-      commitment: `${intern.duration} • ${intern.projectsCount}`,
-      compensationOrPerks: 'Verified Certificate & 24-48h Offer Letter',
+      locationGroup: classifyLocationGroup(intern.mode),
+      duration: intern.duration, // '1 Month'
+      compensationOrProjects: `${intern.projectsCount} • Verified Certificate`,
+      experienceOrEligibility: intern.eligibility,
       summary: intern.description,
+      highlightsLabel: 'What You Will Master (Syllabus)',
+      highlights: intern.keyTopics,
+      secondaryLabel: 'Hands-On Industry Projects',
+      secondaryPoints: intern.projectExamples,
       technologies: intern.technologies,
-      featured: intern.popular,
-      internshipData: intern
+      featured: Boolean(intern.popular),
+      rawInternship: intern,
     }));
 
-    return [...jobs, ...internships];
-  }, []);
+    return [...jobItems, ...internshipItems];
+  }, [allInternshipTracks]);
 
-  // Filter logic based on tab, category, and free-text search query
+  // Dynamic duration options including any custom durations from live Firestore internships
+  const durationOptions = useMemo(() => {
+    const set = new Set<string>(['All Durations', 'Full-Time', '1 Month']);
+    allOpportunities.forEach((item) => {
+      if (item.duration) set.add(item.duration);
+    });
+    return Array.from(set);
+  }, [allOpportunities]);
+
+  // Filter opportunities using ONLY the 5 requested filters: Type, Job, Location, Skills, Duration
   const filteredOpportunities = useMemo(() => {
-    return allOpportunities.filter(opp => {
-      // 1. Tab filter (All, Jobs, Internships)
-      if (activeTab === 'jobs' && opp.type !== 'job') return false;
-      if (activeTab === 'internships' && opp.type !== 'internship') return false;
+    return allOpportunities.filter((item) => {
+      // 1. Type filter (Job vs Internship)
+      if (selectedType === 'job' && item.type !== 'job') return false;
+      if (selectedType === 'internship' && item.type !== 'internship') return false;
 
-      // 2. Category / Domain filter
-      if (selectedCategory !== 'All' && opp.category !== selectedCategory) return false;
+      // 2. Job / Role filter
+      if (jobQuery.trim() !== '') {
+        const q = jobQuery.toLowerCase().trim();
+        const matchesJobTitle =
+          item.title.toLowerCase().includes(q) ||
+          item.departmentOrTrack.toLowerCase().includes(q) ||
+          item.summary.toLowerCase().includes(q) ||
+          item.technologies.some((t) => t.toLowerCase().includes(q));
+        if (!matchesJobTitle) return false;
+      }
 
-      // 3. Search query filter
-      if (searchQuery.trim()) {
-        const q = searchQuery.toLowerCase().trim();
-        const matchesTitle = opp.title.toLowerCase().includes(q);
-        const matchesSummary = opp.summary.toLowerCase().includes(q);
-        const matchesDept = opp.department.toLowerCase().includes(q);
-        const matchesCategory = opp.category.toLowerCase().includes(q);
-        const matchesLocation = opp.locationOrMode.toLowerCase().includes(q);
-        const matchesType = opp.type === 'job' 
-          ? ('job full-time fulltime opening'.includes(q) || 'jobs'.includes(q))
-          : ('internship intern gform google form training'.includes(q) || 'internships'.includes(q));
-        
-        const matchesTech = opp.technologies.some(tech => tech.toLowerCase().includes(q));
-
-        // Sub-details match
-        let matchesDetails = false;
-        if (opp.jobData) {
-          matchesDetails = 
-            opp.jobData.requirements.some(r => r.toLowerCase().includes(q)) ||
-            opp.jobData.keyResponsibilities.some(r => r.toLowerCase().includes(q));
-        } else if (opp.internshipData) {
-          matchesDetails = 
-            opp.internshipData.keyTopics.some(t => t.toLowerCase().includes(q)) ||
-            opp.internshipData.projectExamples.some(p => p.toLowerCase().includes(q)) ||
-            opp.internshipData.tagline.toLowerCase().includes(q);
+      // 3. Location filter
+      if (selectedLocation !== 'All Locations') {
+        const locLower = item.locationOrMode.toLowerCase();
+        if (selectedLocation === 'Namakkal, Tamil Nadu') {
+          if (!locLower.includes('namakkal')) return false;
+        } else if (selectedLocation === 'Online / Remote') {
+          if (!locLower.includes('online') && !locLower.includes('remote')) return false;
+        } else if (selectedLocation === 'Hybrid') {
+          if (!locLower.includes('hybrid')) return false;
+        } else if (selectedLocation === 'On-Site Lab') {
+          if (!locLower.includes('on-site')) return false;
+        } else if (item.locationGroup !== selectedLocation) {
+          return false;
         }
+      }
 
-        return matchesTitle || matchesSummary || matchesDept || matchesCategory || matchesLocation || matchesTech || matchesType || matchesDetails;
+      // 4. Skills filter
+      if (!matchesSelectedSkill(item.technologies, item.title, selectedSkill)) {
+        return false;
+      }
+
+      // 5. Duration filter
+      if (selectedDuration !== 'All Durations') {
+        if (item.duration.toLowerCase() !== selectedDuration.toLowerCase()) {
+          return false;
+        }
       }
 
       return true;
     });
-  }, [allOpportunities, activeTab, selectedCategory, searchQuery]);
+  }, [allOpportunities, selectedType, jobQuery, selectedLocation, selectedSkill, selectedDuration]);
 
-  // Counts for tabs
-  const totalJobsCount = OFFICIAL_JOB_OPENINGS.length;
-  const totalInternshipsCount = OFFICIAL_GFORM_INTERNSHIPS.length;
-  const totalAllCount = totalJobsCount + totalInternshipsCount;
+  const hasActiveFilters =
+    selectedType !== 'all' ||
+    jobQuery.trim() !== '' ||
+    selectedLocation !== 'All Locations' ||
+    selectedSkill !== 'All Skills' ||
+    selectedDuration !== 'All Durations';
 
-  // Categories list
-  const categoryOptions = [
-    'All',
-    'Software & Engineering',
-    'Hardware & IoT',
-    'AI & Machine Learning',
-    'Design & Creative',
-    'Business & Growth'
-  ];
+  const resetAllFilters = () => {
+    setSelectedType('all');
+    setJobQuery('');
+    setSelectedLocation('All Locations');
+    setSelectedSkill('All Skills');
+    setSelectedDuration('All Durations');
+    if (searchParams.has('type') || searchParams.has('tab') || searchParams.has('job')) {
+      setSearchParams({});
+    }
+  };
 
-  // Quick search presets
-  const quickSearchKeywords = [
-    'Python',
-    'Full Stack',
-    'Hardware & IoT',
-    'AI & ML',
-    'Java',
-    'React',
-    'Firmware',
-    'UI/UX'
-  ];
+  const handleTypeChange = (nextType: OpportunityTypeFilter) => {
+    setSelectedType(nextType);
+    // If user switches to Job and had '1 Month' selected, reset duration to 'All Durations' so results aren't hidden
+    if (nextType === 'job' && selectedDuration === '1 Month') {
+      setSelectedDuration('All Durations');
+    } else if (nextType === 'internship' && selectedDuration === 'Full-Time') {
+      setSelectedDuration('All Durations');
+    }
+  };
+
+  const handleApplyInternship = (domainName?: string) => {
+    setSelectedDomainForModal(domainName || null);
+    setShowEmbedFormModal(true);
+  };
 
   const handleApplyJob = (job: JobOpening) => {
     setSelectedJobForModal(job);
-    setIsModalOpen(true);
   };
 
   const toggleExpand = (id: string) => {
-    setExpandedId(prev => prev === id ? null : id);
+    setExpandedCardId((prev) => (prev === id ? null : id));
   };
 
-  const clearSearch = () => {
-    setSearchQuery('');
-    setSelectedCategory('All');
+  const getCategoryIcon = (category: string) => {
+    switch (category) {
+      case 'Software & Engineering':
+        return <Code2 className="w-3.5 h-3.5 text-[#101828] dark:text-[#F5B800]" />;
+      case 'Hardware & IoT':
+        return <Cpu className="w-3.5 h-3.5 text-[#101828] dark:text-[#F5B800]" />;
+      case 'AI & Machine Learning':
+        return <Sparkles className="w-3.5 h-3.5 text-[#F5B800]" />;
+      case 'Design & Creative':
+        return <Layers className="w-3.5 h-3.5 text-[#101828] dark:text-[#F5B800]" />;
+      case 'Business & Growth':
+        return <TrendingUp className="w-3.5 h-3.5 text-[#16A36A]" />;
+      default:
+        return <Briefcase className="w-3.5 h-3.5 text-[#101828] dark:text-[#F5B800]" />;
+    }
   };
+
+  const jobsCount = OFFICIAL_JOB_OPENINGS.length;
+  const internshipsCount = allInternshipTracks.length;
 
   return (
-    <div className="bg-slate-50 min-h-screen">
-      {/* 1. HERO SECTION */}
-      <div className="bg-slate-900 text-white py-12 md:py-16 relative overflow-hidden">
-        {/* Glow Effects */}
-        <div className="absolute top-0 right-1/4 w-96 h-96 bg-amber-500/10 rounded-full blur-3xl pointer-events-none" />
-        <div className="absolute bottom-0 left-10 w-80 h-80 bg-blue-500/10 rounded-full blur-3xl pointer-events-none" />
+    <div className="min-h-screen bg-[var(--bg-secondary)] text-[var(--text-primary)] pb-24 transition-colors">
+      <ServiceSchema serviceKey="internship-programs" />
 
+      {/* Hero Section — Navy Brand Identity */}
+      <section className="relative bg-[#101828] text-white pt-16 pb-20 overflow-hidden border-b border-[#1D2939]">
         <Container className="relative z-10">
-          <div className="max-w-3xl">
-            {/* Highlights Badge */}
-            <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-amber-500/20 text-amber-300 text-xs font-semibold mb-4 border border-amber-500/30">
-              <Sparkles className="w-3.5 h-3.5 text-amber-400" />
-              <span>Career Portal • {totalJobsCount} Job Openings & {totalInternshipsCount} Internship Domains</span>
+          <div className="max-w-4xl mx-auto text-center">
+            <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-[#1D2939] border border-white/10 text-[#F5B800] text-xs font-bold uppercase tracking-wider mb-5">
+              <Briefcase className="w-3.5 h-3.5 text-[#F5B800]" />
+              <span>Careers at Sri Core Solutions • Full-Time Jobs & Industrial Internships</span>
             </div>
 
-            <h1 className="text-3xl sm:text-4xl lg:text-5xl font-extrabold tracking-tight mb-4 text-white">
-              Career
+            <h1 className="text-3xl sm:text-5xl font-extrabold tracking-tight leading-[1.12] mb-5 text-white">
+              Careers
             </h1>
 
-            <p className="text-base sm:text-lg text-slate-300 leading-relaxed mb-6 font-normal">
-              Whether you are an experienced software architect, embedded systems engineer, or a passionate student seeking our <strong>1-Month Industrial Internship with 2+ real-world projects</strong>, explore all opportunities in one place.
+            <p className="text-base sm:text-lg text-slate-300 leading-relaxed mb-8 max-w-2xl mx-auto">
+              Explore full-time engineering roles and structured 1-month industrial internship programs across Software Engineering, Embedded IoT Hardware, Applied AI/ML, and Product Design.
             </p>
 
-            {/* Quick Hero Actions */}
-            <div className="flex flex-wrap items-center gap-3">
-              <a 
-                href="#search-section" 
-                className="inline-flex items-center justify-center gap-2 px-5 py-2.5 text-xs sm:text-sm font-bold rounded-xl text-white shadow-lg hover:shadow-xl transition-all"
-                style={{ backgroundColor: primaryColor }}
+            {/* Primary Type Switcher (All / Job / Internship) */}
+            <div
+              role="tablist"
+              aria-label="Filter by opportunity type"
+              className="inline-flex flex-wrap items-center justify-center gap-2 p-1.5 rounded-xl bg-[#1D2939] border border-white/10"
+            >
+              <button
+                type="button"
+                role="tab"
+                aria-selected={selectedType === 'all'}
+                onClick={() => handleTypeChange('all')}
+                className={`inline-flex items-center gap-2 px-4 py-2.5 rounded-lg text-xs sm:text-sm font-bold transition-all cursor-pointer ${
+                  selectedType === 'all'
+                    ? 'bg-[#F5B800] text-[#101828] shadow-sm'
+                    : 'text-slate-200 hover:text-white hover:bg-white/5'
+                }`}
               >
-                <Search className="w-4 h-4" />
-                <span>Search All Positions</span>
-              </a>
+                <span>All Opportunities</span>
+                <span
+                  className={`px-2 py-0.5 rounded-full text-[11px] font-extrabold ${
+                    selectedType === 'all'
+                      ? 'bg-[#101828]/15 text-[#101828]'
+                      : 'bg-white/10 text-slate-200'
+                  }`}
+                >
+                  {jobsCount + internshipsCount}
+                </span>
+              </button>
 
-              <a 
-                href={GFORM_CONFIG.url}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex items-center justify-center gap-2 px-5 py-2.5 text-xs sm:text-sm font-semibold rounded-xl bg-slate-800 text-slate-200 hover:bg-slate-700 border border-slate-700 transition-colors"
+              <button
+                type="button"
+                role="tab"
+                aria-selected={selectedType === 'job'}
+                onClick={() => handleTypeChange('job')}
+                className={`inline-flex items-center gap-2 px-4 py-2.5 rounded-lg text-xs sm:text-sm font-bold transition-all cursor-pointer ${
+                  selectedType === 'job'
+                    ? 'bg-[#F5B800] text-[#101828] shadow-sm'
+                    : 'text-slate-200 hover:text-white hover:bg-white/5'
+                }`}
               >
-                <span>Apply for Internship</span>
-                <ArrowRight className="w-3.5 h-3.5 text-amber-400" />
-              </a>
-            </div>
+                <Briefcase className="w-4 h-4" />
+                <span>Full-Time Jobs</span>
+                <span
+                  className={`px-2 py-0.5 rounded-full text-[11px] font-extrabold ${
+                    selectedType === 'job'
+                      ? 'bg-[#101828]/15 text-[#101828]'
+                      : 'bg-white/10 text-slate-200'
+                  }`}
+                >
+                  {jobsCount}
+                </span>
+              </button>
 
-            {/* Micro stats banner */}
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 mt-8 pt-8 border-t border-slate-800 text-xs">
-              <div>
-                <span className="text-slate-400 block text-[11px]">Full-Time Openings</span>
-                <span className="font-bold text-white text-sm">{totalJobsCount} Engineering Roles</span>
-              </div>
-              <div>
-                <span className="text-slate-400 block text-[11px]">Internship Domains</span>
-                <span className="font-bold text-white text-sm">{totalInternshipsCount} Official Programs</span>
-              </div>
-              <div>
-                <span className="text-slate-400 block text-[11px]">Offer Letter Delivery</span>
-                <span className="font-bold text-amber-400 text-sm">24 - 48 Hours</span>
-              </div>
-              <div>
-                <span className="text-slate-400 block text-[11px]">Headquarters & Lab</span>
-                <span className="font-bold text-white text-sm">Namakkal, Tamil Nadu</span>
-              </div>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={selectedType === 'internship'}
+                onClick={() => handleTypeChange('internship')}
+                className={`inline-flex items-center gap-2 px-4 py-2.5 rounded-lg text-xs sm:text-sm font-bold transition-all cursor-pointer ${
+                  selectedType === 'internship'
+                    ? 'bg-[#F5B800] text-[#101828] shadow-sm'
+                    : 'text-slate-200 hover:text-white hover:bg-white/5'
+                }`}
+              >
+                <GraduationCap className="w-4 h-4" />
+                <span>Internships</span>
+                <span
+                  className={`px-2 py-0.5 rounded-full text-[11px] font-extrabold ${
+                    selectedType === 'internship'
+                      ? 'bg-[#101828]/15 text-[#101828]'
+                      : 'bg-white/10 text-slate-200'
+                  }`}
+                >
+                  {internshipsCount}
+                </span>
+              </button>
             </div>
           </div>
         </Container>
-      </div>
+      </section>
 
-      {/* 2. SEARCH & DISCOVERY CENTERPIECE */}
-      <div id="search-section" className="scroll-mt-20 py-6 md:py-8 bg-white border-b border-slate-200 shadow-sm md:sticky md:top-16 z-30 w-full max-w-full overflow-hidden">
+      {/* Essential 5-Filter Bar: Job, Location, Type, Skills, Duration */}
+      <section id="careers-filter-bar" className="relative -mt-8 z-20 mb-10">
         <Container>
-          <div className="flex flex-col gap-4 min-w-0">
-            
-            {/* Search Input Box */}
-            <div className="relative">
-              <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-400">
-                <Search className="w-5 h-5 text-amber-600" />
+          <div className="bg-[var(--bg-card)] rounded-2xl shadow-lg border border-[var(--border-color)] p-4 sm:p-6 transition-colors">
+            <div className="flex items-center justify-between gap-2 mb-4">
+              <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-[var(--text-secondary)]">
+                <SlidersHorizontal className="w-4 h-4 text-[#F5B800]" />
+                <span>Filter Opportunities</span>
               </div>
-              <input
-                type="text"
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Search exact job or internship (e.g., Python, React, Hardware, AI, Firmware, Full-Stack, Figma)..."
-                className="w-full pl-11 pr-24 py-3 sm:py-3.5 text-sm sm:text-base bg-slate-50 hover:bg-white focus:bg-white border border-slate-300 focus:border-amber-500 rounded-2xl shadow-inner focus:ring-4 focus:ring-amber-500/15 outline-none transition-all placeholder:text-slate-400 text-slate-900 font-medium"
-              />
-              <div className="absolute inset-y-0 right-0 pr-2.5 flex items-center gap-1.5">
-                {searchQuery && (
-                  <button
-                    type="button"
-                    onClick={() => setSearchQuery('')}
-                    className="p-1.5 text-slate-400 hover:text-slate-700 rounded-lg hover:bg-slate-200/60 transition-colors"
-                    title="Clear search"
-                  >
-                    <X className="w-4 h-4" />
-                  </button>
-                )}
-                <span className="text-[11px] font-semibold px-2 py-1 bg-slate-200/80 text-slate-600 rounded-lg hidden sm:inline-block">
-                  {filteredOpportunities.length} found
-                </span>
-              </div>
-            </div>
-
-            {/* Quick Keyword Chips */}
-            <div className="flex items-center gap-1.5 overflow-x-auto pb-1 text-xs no-scrollbar">
-              <span className="text-slate-400 font-medium whitespace-nowrap mr-1 flex items-center gap-1">
-                <Filter className="w-3 h-3" /> Quick filters:
-              </span>
-              {quickSearchKeywords.map(keyword => (
-                <button
-                  key={keyword}
-                  type="button"
-                  onClick={() => setSearchQuery(prev => prev === keyword ? '' : keyword)}
-                  className={`px-2.5 py-1 rounded-full whitespace-nowrap transition-all font-medium ${
-                    searchQuery.toLowerCase() === keyword.toLowerCase()
-                      ? 'bg-amber-600 text-white shadow-sm'
-                      : 'bg-slate-100 text-slate-600 hover:bg-slate-200 hover:text-slate-900'
-                  }`}
-                >
-                  {keyword}
-                </button>
-              ))}
-              {(searchQuery || selectedCategory !== 'All') && (
+              {hasActiveFilters && (
                 <button
                   type="button"
-                  onClick={clearSearch}
-                  className="px-2.5 py-1 rounded-full bg-red-50 text-red-600 hover:bg-red-100 font-semibold whitespace-nowrap transition-colors flex items-center gap-1 ml-auto"
+                  onClick={resetAllFilters}
+                  className="inline-flex items-center gap-1.5 text-xs font-bold text-[var(--text-primary)] hover:text-[#F5B800] transition-colors cursor-pointer"
                 >
-                  <X className="w-3 h-3" />
-                  <span>Reset All</span>
+                  <RotateCcw className="w-3.5 h-3.5" />
+                  <span>Reset Filters</span>
                 </button>
               )}
             </div>
 
-            {/* Opportunity Type Tabs & Domain Dropdown */}
-            <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 pt-2 border-t border-slate-100">
-              
-              {/* Type Tabs */}
-              <div className="inline-flex p-1 bg-slate-100 rounded-xl max-w-full overflow-x-auto">
-                <button
-                  type="button"
-                  onClick={() => setActiveTab('all')}
-                  className={`px-3.5 py-1.5 rounded-lg text-xs font-bold transition-all whitespace-nowrap flex items-center gap-1.5 ${
-                    activeTab === 'all'
-                      ? 'bg-white text-slate-900 shadow-sm'
-                      : 'text-slate-600 hover:text-slate-900'
-                  }`}
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3.5">
+              {/* 1. Job / Role Filter */}
+              <div>
+                <label
+                  htmlFor="filter-job"
+                  className="block text-[11px] font-bold uppercase tracking-wider text-[var(--text-secondary)] mb-1.5"
                 >
-                  <span>All Opportunities</span>
-                  <span className="px-1.5 py-0.2 rounded-full text-[10px] bg-slate-200 text-slate-700">
-                    {totalAllCount}
-                  </span>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => setActiveTab('jobs')}
-                  className={`px-3.5 py-1.5 rounded-lg text-xs font-bold transition-all whitespace-nowrap flex items-center gap-1.5 ${
-                    activeTab === 'jobs'
-                      ? 'bg-white text-blue-700 shadow-sm'
-                      : 'text-slate-600 hover:text-slate-900'
-                  }`}
-                >
-                  <Briefcase className="w-3.5 h-3.5 text-blue-600" />
-                  <span>Full-Time Jobs</span>
-                  <span className="px-1.5 py-0.2 rounded-full text-[10px] bg-blue-100 text-blue-700">
-                    {totalJobsCount}
-                  </span>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => setActiveTab('internships')}
-                  className={`px-3.5 py-1.5 rounded-lg text-xs font-bold transition-all whitespace-nowrap flex items-center gap-1.5 ${
-                    activeTab === 'internships'
-                      ? 'bg-white text-amber-700 shadow-sm'
-                      : 'text-slate-600 hover:text-slate-900'
-                  }`}
-                >
-                  <GraduationCap className="w-3.5 h-3.5 text-amber-600" />
-                  <span>Industrial Internships</span>
-                  <span className="px-1.5 py-0.2 rounded-full text-[10px] bg-amber-100 text-amber-800">
-                    {totalInternshipsCount}
-                  </span>
-                </button>
+                  Job / Role
+                </label>
+                <div className="relative">
+                  <Search className="w-4 h-4 text-[var(--text-secondary)] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                  <input
+                    id="filter-job"
+                    type="text"
+                    value={jobQuery}
+                    onChange={(e) => setJobQuery(e.target.value)}
+                    placeholder="Search role or title..."
+                    className="w-full pl-9 pr-8 py-2.5 bg-[var(--bg-secondary)] border border-[var(--border-color)] rounded-xl text-xs sm:text-sm text-[var(--text-primary)] placeholder:text-[var(--text-secondary)] focus:outline-none focus:ring-2 focus:ring-[#F5B800] transition-all"
+                  />
+                  {jobQuery && (
+                    <button
+                      type="button"
+                      onClick={() => setJobQuery('')}
+                      aria-label="Clear job search"
+                      className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+                    >
+                      <X className="w-3.5 h-3.5" />
+                    </button>
+                  )}
+                </div>
               </div>
 
-              {/* Department / Category Selector */}
-              <div className="flex items-center gap-2">
-                <span className="text-xs text-slate-500 font-medium whitespace-nowrap hidden md:inline">Domain:</span>
-                <select
-                  value={selectedCategory}
-                  onChange={(e) => setSelectedCategory(e.target.value)}
-                  className="w-full sm:w-auto px-3 py-1.5 text-xs font-medium bg-white border border-slate-300 rounded-xl focus:ring-2 focus:ring-amber-500 focus:border-amber-500 outline-none text-slate-700 shadow-sm"
+              {/* 2. Type Filter (Intern or Job) */}
+              <div>
+                <label
+                  htmlFor="filter-type"
+                  className="block text-[11px] font-bold uppercase tracking-wider text-[var(--text-secondary)] mb-1.5"
                 >
-                  {categoryOptions.map(cat => (
-                    <option key={cat} value={cat}>{cat === 'All' ? 'All Engineering Domains' : cat}</option>
+                  Type
+                </label>
+                <select
+                  id="filter-type"
+                  value={selectedType}
+                  onChange={(e) => handleTypeChange(e.target.value as OpportunityTypeFilter)}
+                  className="w-full px-3 py-2.5 bg-[var(--bg-secondary)] border border-[var(--border-color)] rounded-xl text-xs sm:text-sm font-semibold text-[var(--text-primary)] focus:outline-none focus:ring-2 focus:ring-[#F5B800] cursor-pointer transition-all"
+                >
+                  <option value="all">All Types (Job & Intern)</option>
+                  <option value="job">Job (Full-Time Role)</option>
+                  <option value="internship">Intern (Internship Program)</option>
+                </select>
+              </div>
+
+              {/* 3. Location Filter */}
+              <div>
+                <label
+                  htmlFor="filter-location"
+                  className="block text-[11px] font-bold uppercase tracking-wider text-[var(--text-secondary)] mb-1.5"
+                >
+                  Location
+                </label>
+                <select
+                  id="filter-location"
+                  value={selectedLocation}
+                  onChange={(e) => setSelectedLocation(e.target.value)}
+                  className="w-full px-3 py-2.5 bg-[var(--bg-secondary)] border border-[var(--border-color)] rounded-xl text-xs sm:text-sm font-semibold text-[var(--text-primary)] focus:outline-none focus:ring-2 focus:ring-[#F5B800] cursor-pointer transition-all"
+                >
+                  {LOCATION_FILTER_OPTIONS.map((loc) => (
+                    <option key={loc} value={loc}>
+                      {loc}
+                    </option>
                   ))}
                 </select>
               </div>
 
-            </div>
+              {/* 4. Skills Filter */}
+              <div>
+                <label
+                  htmlFor="filter-skills"
+                  className="block text-[11px] font-bold uppercase tracking-wider text-[var(--text-secondary)] mb-1.5"
+                >
+                  Skills
+                </label>
+                <select
+                  id="filter-skills"
+                  value={selectedSkill}
+                  onChange={(e) => setSelectedSkill(e.target.value)}
+                  className="w-full px-3 py-2.5 bg-[var(--bg-secondary)] border border-[var(--border-color)] rounded-xl text-xs sm:text-sm font-semibold text-[var(--text-primary)] focus:outline-none focus:ring-2 focus:ring-[#F5B800] cursor-pointer transition-all"
+                >
+                  {SKILL_FILTER_OPTIONS.map((skill) => (
+                    <option key={skill} value={skill}>
+                      {skill}
+                    </option>
+                  ))}
+                </select>
+              </div>
 
+              {/* 5. Duration Filter */}
+              <div>
+                <label
+                  htmlFor="filter-duration"
+                  className="block text-[11px] font-bold uppercase tracking-wider text-[var(--text-secondary)] mb-1.5"
+                >
+                  Duration
+                </label>
+                <select
+                  id="filter-duration"
+                  value={selectedDuration}
+                  onChange={(e) => setSelectedDuration(e.target.value)}
+                  className="w-full px-3 py-2.5 bg-[var(--bg-secondary)] border border-[var(--border-color)] rounded-xl text-xs sm:text-sm font-semibold text-[var(--text-primary)] focus:outline-none focus:ring-2 focus:ring-[#F5B800] cursor-pointer transition-all"
+                >
+                  {durationOptions.map((dur) => (
+                    <option key={dur} value={dur}>
+                      {dur}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            </div>
           </div>
         </Container>
-      </div>
+      </section>
 
-      {/* 3. OPPORTUNITIES LISTINGS */}
-      <Container className="py-10 md:py-14">
-        {/* Results Header */}
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-6">
-          <div>
-            <h2 className="text-xl sm:text-2xl font-bold text-slate-900 tracking-tight flex items-center gap-2">
-              <span>Available Positions & Programs</span>
-              <span className="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-slate-200 text-slate-700">
-                {filteredOpportunities.length} matching
-              </span>
-            </h2>
-            <p className="text-xs sm:text-sm text-slate-500 mt-0.5">
-              {activeTab === 'all' && 'Showing both Full-Time Engineering Jobs and 1-Month Industrial Internship Programs.'}
-              {activeTab === 'jobs' && 'Showing actively hiring full-time roles across our engineering teams.'}
-              {activeTab === 'internships' && 'Showing official 1-month industrial training domains.'}
-            </p>
-          </div>
-
-          {/* Quick jump to embed or form */}
-          {activeTab !== 'jobs' && (
-            <button
-              type="button"
-              onClick={() => {
-                setShowEmbedForm(!showEmbedForm);
-                if (!showEmbedForm) {
-                  document.getElementById('google-form-section')?.scrollIntoView({ behavior: 'smooth' });
-                }
-              }}
-              className="inline-flex items-center gap-1.5 text-xs font-semibold text-amber-700 hover:text-amber-800 bg-amber-50 hover:bg-amber-100 px-3 py-1.5 rounded-lg border border-amber-200/80 transition-colors shrink-0"
-            >
-              <Eye className="w-3.5 h-3.5" />
-              <span>{showEmbedForm ? 'Hide Application Form' : 'Fill Application Form Here'}</span>
-            </button>
-          )}
-        </div>
-
-        {/* Empty State */}
-        {filteredOpportunities.length === 0 ? (
-          <div className="bg-white rounded-2xl border border-slate-200 p-8 sm:p-12 text-center shadow-sm max-w-xl mx-auto my-6">
-            <div className="w-14 h-14 bg-amber-50 text-amber-600 rounded-2xl flex items-center justify-center mx-auto mb-4">
-              <Search className="w-7 h-7" />
-            </div>
-            <h3 className="text-lg font-bold text-slate-900 mb-2">No Matching Positions Found</h3>
-            <p className="text-xs sm:text-sm text-slate-600 mb-6 leading-relaxed">
-              We couldn't find any job or internship matching <strong>"{searchQuery}"</strong> in the <strong>{selectedCategory}</strong> domain. Try modifying your search keywords or reset filters to see all open positions.
-            </p>
-            <div className="flex flex-wrap items-center justify-center gap-3">
-              <button
-                type="button"
-                onClick={clearSearch}
-                className="px-4 py-2 text-xs font-bold rounded-xl bg-slate-900 text-white hover:bg-slate-800 transition-colors shadow-sm"
-              >
-                Clear Search & Filters
-              </button>
-              <Link
-                to="/contact"
-                className="px-4 py-2 text-xs font-semibold rounded-xl bg-slate-100 text-slate-700 hover:bg-slate-200 transition-colors border border-slate-300"
-              >
-                Submit Speculative Application
-              </Link>
-            </div>
-          </div>
-        ) : (
-          /* Cards Grid */
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-5 md:gap-6">
-            {filteredOpportunities.map((opp) => {
-              const isJob = opp.type === 'job';
-              const isExpanded = expandedId === opp.id;
-
-              return (
-                <div 
-                  key={opp.id}
-                  className={`bg-white rounded-2xl border transition-all duration-200 shadow-sm hover:shadow-md flex flex-col justify-between overflow-hidden ${
-                    isJob 
-                      ? 'border-slate-200 hover:border-blue-300' 
-                      : 'border-slate-200 hover:border-amber-300'
-                  }`}
-                >
-                  {/* Top Bar with Badge & Category */}
-                  <div className="p-5 sm:p-6 pb-4">
-                    <div className="flex flex-wrap items-start justify-between gap-2 sm:gap-3 mb-3">
-                      <div className="flex flex-wrap items-center gap-2">
-                        {isJob ? (
-                          <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-bold bg-blue-50 text-blue-700 border border-blue-200/80">
-                            <Briefcase className="w-3.5 h-3.5 text-blue-600" />
-                            <span>Full-Time Job</span>
-                          </span>
-                        ) : (
-                          <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-bold bg-amber-50 text-amber-800 border border-amber-200/80">
-                            <Sparkles className="w-3.5 h-3.5 text-amber-600" />
-                            <span>Industrial Internship</span>
-                          </span>
-                        )}
-
-                        <span className="text-[11px] font-medium text-slate-500 bg-slate-100 px-2.5 py-0.5 rounded-full">
-                          {opp.category}
-                        </span>
-
-                        {opp.featured && (
-                          <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">
-                            Featured
-                          </span>
-                        )}
-                      </div>
-
-                      {/* Right tag (salary or offer time) */}
-                      <span className="text-xs font-bold text-slate-700 shrink-0 bg-slate-50 px-2 py-1 rounded-lg border border-slate-200/60">
-                        {isJob ? opp.compensationOrPerks : 'Offer in 24-48h'}
-                      </span>
-                    </div>
-
-                    {/* Title */}
-                    <h3 className="text-lg sm:text-xl font-bold text-slate-900 tracking-tight mb-2 hover:text-amber-600 transition-colors">
-                      {opp.title}
-                    </h3>
-
-                    {/* Meta Info (Location, Experience/Duration) */}
-                    <div className="flex flex-wrap items-center gap-y-1.5 gap-x-4 text-xs text-slate-500 mb-3">
-                      <div className="flex items-center gap-1">
-                        <MapPin className="w-3.5 h-3.5 text-slate-400" />
-                        <span>{opp.locationOrMode}</span>
-                      </div>
-                      <div className="flex items-center gap-1">
-                        <Clock className="w-3.5 h-3.5 text-slate-400" />
-                        <span>{opp.commitment}</span>
-                      </div>
-                    </div>
-
-                    {/* Summary */}
-                    <p className="text-xs sm:text-sm text-slate-600 leading-relaxed mb-4 line-clamp-3">
-                      {opp.summary}
-                    </p>
-
-                    {/* Technology tags */}
-                    <div className="flex flex-wrap gap-1.5 mb-4">
-                      {opp.technologies.slice(0, 5).map((tech, idx) => (
-                        <span 
-                          key={idx}
-                          className="px-2 py-0.5 bg-slate-100 text-slate-700 rounded-md text-[11px] font-medium"
-                        >
-                          {tech}
-                        </span>
-                      ))}
-                      {opp.technologies.length > 5 && (
-                        <span className="px-1.5 py-0.5 text-slate-400 text-[10px] font-medium">
-                          +{opp.technologies.length - 5} more
-                        </span>
-                      )}
-                    </div>
-
-                    {/* Expandable Section Details */}
-                    {isExpanded && (
-                      <div className="mt-4 pt-4 border-t border-slate-100 space-y-4 animate-in fade-in duration-200 text-xs">
-                        {isJob && opp.jobData && (
-                          <>
-                            <div>
-                              <h4 className="font-bold text-slate-900 mb-1.5">Key Responsibilities:</h4>
-                              <ul className="space-y-1 text-slate-600">
-                                {opp.jobData.keyResponsibilities.map((item, i) => (
-                                  <li key={i} className="flex items-start gap-1.5">
-                                    <CheckCircle2 className="w-3.5 h-3.5 text-blue-500 shrink-0 mt-0.5" />
-                                    <span>{item}</span>
-                                  </li>
-                                ))}
-                              </ul>
-                            </div>
-
-                            <div>
-                              <h4 className="font-bold text-slate-900 mb-1.5">Role Requirements:</h4>
-                              <ul className="space-y-1 text-slate-600">
-                                {opp.jobData.requirements.map((item, i) => (
-                                  <li key={i} className="flex items-start gap-1.5">
-                                    <CheckCircle2 className="w-3.5 h-3.5 text-emerald-500 shrink-0 mt-0.5" />
-                                    <span>{item}</span>
-                                  </li>
-                                ))}
-                              </ul>
-                            </div>
-                          </>
-                        )}
-
-                        {!isJob && opp.internshipData && (
-                          <>
-                            <div className="bg-amber-50/70 p-3 rounded-xl border border-amber-200/60">
-                              <h4 className="font-bold text-amber-900 mb-1 flex items-center gap-1.5">
-                                <Code className="w-3.5 h-3.5 text-amber-700" />
-                                <span>Curriculum & Key Topics:</span>
-                              </h4>
-                              <ul className="space-y-1 text-slate-700">
-                                {opp.internshipData.keyTopics.map((topic, i) => (
-                                  <li key={i} className="flex items-start gap-1.5">
-                                    <span className="text-amber-600 font-bold">•</span>
-                                    <span>{topic}</span>
-                                  </li>
-                                ))}
-                              </ul>
-                            </div>
-
-                            <div className="bg-slate-50 p-3 rounded-xl border border-slate-200/80">
-                              <h4 className="font-bold text-slate-900 mb-1 flex items-center gap-1.5">
-                                <Laptop className="w-3.5 h-3.5 text-slate-700" />
-                                <span>2+ Live Project Deliverables:</span>
-                              </h4>
-                              <ul className="space-y-1 text-slate-700">
-                                {opp.internshipData.projectExamples.map((proj, i) => (
-                                  <li key={i} className="flex items-start gap-1.5">
-                                    <span className="text-blue-600 font-bold">•</span>
-                                    <span>{proj}</span>
-                                  </li>
-                                ))}
-                              </ul>
-                            </div>
-
-                            <div>
-                              <p className="text-[11px] text-slate-500">
-                                <strong>Eligibility:</strong> {opp.internshipData.eligibility}
-                              </p>
-                            </div>
-                          </>
-                        )}
-                      </div>
-                    )}
-                  </div>
-
-                  {/* Card Action Buttons */}
-                  <div className="px-5 sm:px-6 py-3.5 bg-slate-50 border-t border-slate-100 flex flex-wrap items-center justify-between gap-3">
-                    <button
-                      type="button"
-                      onClick={() => toggleExpand(opp.id)}
-                      className="text-xs font-semibold text-slate-600 hover:text-slate-900 flex items-center gap-1 transition-colors"
-                    >
-                      <span>{isExpanded ? 'Less Details' : 'Full Details & Syllabus'}</span>
-                      {isExpanded ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
-                    </button>
-
-                    <div className="flex items-center gap-2">
-                      {isJob ? (
-                        <button
-                          type="button"
-                          onClick={() => opp.jobData && handleApplyJob(opp.jobData)}
-                          className="inline-flex items-center justify-center gap-1.5 px-4 py-2 text-xs font-bold rounded-xl text-white shadow-sm hover:shadow transition-all"
-                          style={{ backgroundColor: primaryColor }}
-                        >
-                          <span>Apply for Role</span>
-                          <ArrowRight className="w-3.5 h-3.5" />
-                        </button>
-                      ) : (
-                        <a
-                          href={GFORM_CONFIG.url}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="inline-flex items-center justify-center gap-1.5 px-4 py-2 text-xs font-bold rounded-xl bg-amber-600 hover:bg-amber-700 text-white shadow-sm hover:shadow transition-all"
-                        >
-                          <span>Apply for Internship</span>
-                          <ArrowRight className="w-3.5 h-3.5" />
-                        </a>
-                      )}
-                    </div>
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-        )}
-      </Container>
-
-      {/* 4. OFFICIAL DIRECT PORTAL SECTION (FOR INTERNSHIPS) */}
-      <div id="google-form-section" className="bg-slate-900 text-white py-12 md:py-16 scroll-mt-20">
+      {/* Main Listings Feed */}
+      <section id="openings-feed">
         <Container>
-          <div className="max-w-4xl mx-auto">
-            <div className="text-center max-w-2xl mx-auto mb-8">
-              <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-amber-500/20 text-amber-300 text-xs font-semibold mb-3 border border-amber-500/30">
-                <Sparkles className="w-3.5 h-3.5 text-amber-400" />
-                <span>Fast-Track Internship Application</span>
-              </div>
-              <h2 className="text-2xl sm:text-3xl font-extrabold tracking-tight mb-3">
-                Industrial Internship Application Portal
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6">
+            <div>
+              <h2 className="text-xl sm:text-2xl font-extrabold text-[var(--text-primary)] flex items-center gap-2.5">
+                {selectedType === 'all' && 'All Open Jobs & Internship Programs'}
+                {selectedType === 'job' && 'Full-Time Engineering & Product Positions'}
+                {selectedType === 'internship' && '1-Month Industrial Internship Programs'}
+                <span className="text-xs font-extrabold px-2.5 py-1 rounded-full bg-[#F5B800]/20 text-[var(--text-primary)] border border-[#F5B800]/40">
+                  {filteredOpportunities.length}
+                </span>
               </h2>
-              <p className="text-xs sm:text-sm text-slate-300 leading-relaxed">
-                Applying takes less than 2 minutes. Choose from any of our 7 verified engineering domains and receive your offer letter within 24 to 48 hours.
+              <p className="text-xs sm:text-sm text-[var(--text-secondary)] mt-1">
+                Filter by Job, Type (Intern or Job), Location, Skills, or Duration to find your match.
               </p>
             </div>
 
-            {/* Program Highlights Grid */}
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-8">
-              <div className="bg-slate-800/80 border border-slate-700 p-4 rounded-xl text-center">
-                <Clock className="w-6 h-6 text-amber-400 mx-auto mb-2" />
-                <h4 className="font-bold text-white text-sm mb-1">24 - 48h Offer Letter</h4>
-                <p className="text-xs text-slate-400">Formal document issued directly to your verified email.</p>
+            {(selectedType === 'all' || selectedType === 'internship') && (
+              <div className="flex items-center gap-2 self-start sm:self-auto">
+                <Link
+                  to="/internships/apply"
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#F5B800] hover:bg-[#DCA500] text-[#101828] text-xs font-bold transition-colors shadow-xs"
+                >
+                  <GraduationCap className="w-4 h-4" />
+                  <span>Direct Internship Portal</span>
+                </Link>
+              </div>
+            )}
+          </div>
+
+          {filteredOpportunities.length === 0 ? (
+            <div className="bg-[var(--bg-card)] rounded-2xl border border-[var(--border-color)] p-12 text-center max-w-xl mx-auto my-6">
+              <div className="w-12 h-12 rounded-full bg-[var(--bg-secondary)] flex items-center justify-center mx-auto mb-4 text-[var(--text-secondary)]">
+                <Search className="w-6 h-6" />
+              </div>
+              <h3 className="text-lg font-bold text-[var(--text-primary)] mb-2">
+                No matching roles or internships found
+              </h3>
+              <p className="text-sm text-[var(--text-secondary)] mb-6">
+                Try clearing one of your selected filters (Job, Type, Location, Skills, or Duration) to view all available openings.
+              </p>
+              <button
+                type="button"
+                onClick={resetAllFilters}
+                className="px-5 py-2.5 bg-[#F5B800] text-[#101828] text-xs font-bold rounded-xl hover:bg-[#DCA500] transition-colors cursor-pointer"
+              >
+                Reset All Filters
+              </button>
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+              {filteredOpportunities.map((item) => {
+                const isExpanded = expandedCardId === item.id;
+                const isJob = item.type === 'job';
+
+                return (
+                  <div
+                    key={item.id}
+                    className={`bg-[var(--bg-card)] rounded-2xl border transition-all duration-200 flex flex-col justify-between overflow-hidden ${
+                      item.featured
+                        ? 'border-[#F5B800]/60 shadow-md hover:border-[#F5B800]'
+                        : 'border-[var(--border-color)] shadow-xs hover:border-[#F5B800]/50 hover:shadow-md'
+                    }`}
+                  >
+                    <div className="p-6 sm:p-7">
+                      {/* Top Metadata Badges */}
+                      <div className="flex flex-wrap items-center justify-between gap-2 mb-3.5">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span
+                            className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-bold ${
+                              isJob
+                                ? 'bg-[#101828] text-white dark:bg-[#111C2E] dark:text-[#F5B800] dark:border dark:border-[#263449]'
+                                : 'bg-[#FFF7DB] text-[#101828] border border-[#F5B800]/40 dark:bg-[#F5B800]/15 dark:text-[#F5B800]'
+                            }`}
+                          >
+                            {isJob ? (
+                              <Briefcase className="w-3.5 h-3.5 text-[#F5B800]" />
+                            ) : (
+                              <GraduationCap className="w-3.5 h-3.5" />
+                            )}
+                            {isJob ? 'Job (Full-Time)' : 'Internship'}
+                          </span>
+
+                          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-semibold bg-[var(--bg-secondary)] text-[var(--text-primary)] border border-[var(--border-color)]">
+                            {getCategoryIcon(item.category)}
+                            {item.category}
+                          </span>
+                        </div>
+
+                        <span
+                          className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold uppercase tracking-wider ${
+                            item.featured
+                              ? 'bg-[#F5B800] text-[#101828]'
+                              : 'bg-[var(--bg-secondary)] text-[var(--text-secondary)] border border-[var(--border-color)]'
+                          }`}
+                        >
+                          {item.featured && <Sparkles className="w-3 h-3" />}
+                          {item.badgeText}
+                        </span>
+                      </div>
+
+                      {/* Title & Summary */}
+                      <h3 className="text-xl font-extrabold text-[var(--text-primary)] mb-1.5">
+                        {item.title}
+                      </h3>
+                      <p className="text-sm text-[var(--text-secondary)] leading-relaxed mb-4">
+                        {item.summary}
+                      </p>
+
+                      {/* Core Attributes (Location, Duration, Compensation/Deliverables) */}
+                      <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 p-3 rounded-xl bg-[var(--bg-secondary)] border border-[var(--border-color)] mb-5 text-xs">
+                        <div className="flex items-center gap-2 text-[var(--text-primary)]">
+                          <MapPin className="w-4 h-4 text-[#F5B800] shrink-0" />
+                          <span className="truncate font-semibold" title={item.locationOrMode}>
+                            {item.locationOrMode}
+                          </span>
+                        </div>
+                        <div className="flex items-center gap-2 text-[var(--text-primary)]">
+                          <Clock className="w-4 h-4 text-[#F5B800] shrink-0" />
+                          <span className="truncate font-semibold">
+                            Duration: {item.duration}
+                          </span>
+                        </div>
+                        <div className="flex items-center gap-2 text-[var(--text-primary)]">
+                          <Award className="w-4 h-4 text-[#16A36A] shrink-0" />
+                          <span className="truncate font-semibold" title={item.compensationOrProjects}>
+                            {item.compensationOrProjects}
+                          </span>
+                        </div>
+                      </div>
+
+                      {/* Skills / Technologies */}
+                      <div className="mb-5">
+                        <div className="text-[11px] font-bold uppercase tracking-wider text-[var(--text-secondary)] mb-2">
+                          Required Skills & Technologies
+                        </div>
+                        <div className="flex flex-wrap gap-1.5">
+                          {item.technologies.map((tech) => (
+                            <span
+                              key={tech}
+                              className="px-2.5 py-1 bg-[var(--bg-secondary)] border border-[var(--border-color)] text-[var(--text-primary)] rounded-lg text-xs font-medium"
+                            >
+                              {tech}
+                            </span>
+                          ))}
+                        </div>
+                      </div>
+
+                      {/* Key Responsibilities / Syllabus Preview */}
+                      <div>
+                        <div className="text-[11px] font-bold uppercase tracking-wider text-[var(--text-secondary)] mb-2">
+                          {item.highlightsLabel}
+                        </div>
+                        <ul className="space-y-1.5">
+                          {(isExpanded ? item.highlights : item.highlights.slice(0, 3)).map(
+                            (point, i) => (
+                              <li
+                                key={i}
+                                className="flex items-start gap-2 text-xs sm:text-sm text-[var(--text-secondary)]"
+                              >
+                                <CheckCircle2 className="w-4 h-4 text-[#16A36A] shrink-0 mt-0.5" />
+                                <span>{point}</span>
+                              </li>
+                            )
+                          )}
+                        </ul>
+                      </div>
+
+                      {/* Expandable Details */}
+                      {isExpanded && (
+                        <div className="mt-5 pt-5 border-t border-[var(--border-color)] space-y-4">
+                          <div>
+                            <div className="text-xs font-bold uppercase tracking-wider text-[#F5B800] mb-2 flex items-center gap-1.5">
+                              <Sparkles className="w-3.5 h-3.5" />
+                              {item.secondaryLabel}
+                            </div>
+                            <div className="grid grid-cols-1 gap-2">
+                              {item.secondaryPoints.map((pt, i) => (
+                                <div
+                                  key={i}
+                                  className="p-3 rounded-xl bg-[var(--bg-secondary)] border border-[var(--border-color)] text-xs sm:text-sm font-medium text-[var(--text-primary)] flex items-start gap-2.5"
+                                >
+                                  <span className="w-5 h-5 rounded-full bg-[#101828] text-[#F5B800] text-xs font-bold flex items-center justify-center shrink-0 mt-0.5">
+                                    {i + 1}
+                                  </span>
+                                  <span>{pt}</span>
+                                </div>
+                              ))}
+                            </div>
+                          </div>
+
+                          <div className="p-3.5 rounded-xl bg-[var(--bg-secondary)] border border-[var(--border-color)] text-xs text-[var(--text-secondary)]">
+                            <span className="font-bold text-[var(--text-primary)]">
+                              {isJob ? 'Experience & Background: ' : 'Eligibility Criteria: '}
+                            </span>
+                            {item.experienceOrEligibility}
+                          </div>
+                        </div>
+                      )}
+                    </div>
+
+                    {/* Card Footer Actions */}
+                    <div className="px-6 py-4 bg-[var(--bg-secondary)] border-t border-[var(--border-color)] flex flex-wrap items-center justify-between gap-3">
+                      <button
+                        type="button"
+                        onClick={() => toggleExpand(item.id)}
+                        className="inline-flex items-center gap-1.5 text-xs font-bold text-[var(--text-secondary)] hover:text-[var(--text-primary)] transition-colors cursor-pointer"
+                      >
+                        {isExpanded ? (
+                          <>
+                            <span>Show Less</span>
+                            <ChevronUp className="w-4 h-4" />
+                          </>
+                        ) : (
+                          <>
+                            <span>
+                              {isJob ? 'View Requirements & Details' : 'View Projects & Syllabus'}
+                            </span>
+                            <ChevronDown className="w-4 h-4" />
+                          </>
+                        )}
+                      </button>
+
+                      {isJob && item.rawJob ? (
+                        <button
+                          type="button"
+                          onClick={() => handleApplyJob(item.rawJob!)}
+                          className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#101828] hover:bg-[#1D2939] dark:bg-[#F5B800] dark:hover:bg-[#DCA500] text-white dark:text-[#101828] text-xs font-bold transition-all shadow-xs cursor-pointer"
+                        >
+                          <Send className="w-3.5 h-3.5" />
+                          <span>Apply for Job</span>
+                        </button>
+                      ) : (
+                        <div className="flex items-center gap-2">
+                          <Link
+                            to={`/internships/apply?track=${encodeURIComponent(
+                              item.rawInternship?.name || item.title
+                            )}`}
+                            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#F5B800] hover:bg-[#DCA500] text-[#101828] text-xs font-bold transition-all shadow-xs"
+                          >
+                            <span>Apply on Portal</span>
+                            <ArrowUpRight className="w-3.5 h-3.5" />
+                          </Link>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              handleApplyInternship(item.rawInternship?.name || item.title)
+                            }
+                            className="inline-flex items-center gap-1 px-3 py-2 rounded-xl border border-[var(--border-color)] bg-[var(--bg-card)] hover:bg-[var(--bg-hover)] text-[var(--text-primary)] text-xs font-semibold transition-colors cursor-pointer"
+                            title="Apply via Google Form"
+                          >
+                            <span>Quick Form</span>
+                          </button>
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </Container>
+      </section>
+
+      {/* 4-Phase Internship Evaluation & Certification Framework (Merged from Internships page) */}
+      {(selectedType === 'all' || selectedType === 'internship') && (
+        <section className="mt-16">
+          <Container>
+            <div className="bg-[var(--bg-card)] rounded-3xl border border-[var(--border-color)] p-6 sm:p-10 shadow-xs">
+              <div className="max-w-3xl mb-8">
+                <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#FFF7DB] dark:bg-[#F5B800]/15 text-[#101828] dark:text-[#F5B800] text-xs font-bold uppercase tracking-wider mb-3">
+                  <GraduationCap className="w-3.5 h-3.5" />
+                  <span>Structured Industrial Internship Program</span>
+                </div>
+                <h2 className="text-2xl sm:text-3xl font-extrabold text-[var(--text-primary)] mb-2">
+                  How Our 1-Month Industrial Internship Works
+                </h2>
+                <p className="text-sm sm:text-base text-[var(--text-secondary)]">
+                  Every intern progresses through a structured 4-phase engineering lifecycle—combining domain onboarding, real project execution, mentor code reviews, and verified ISO 9001:2015 certification.
+                </p>
               </div>
 
-              <div className="bg-slate-800/80 border border-slate-700 p-4 rounded-xl text-center">
-                <Laptop className="w-6 h-6 text-blue-400 mx-auto mb-2" />
-                <h4 className="font-bold text-white text-sm mb-1">2+ Industry Projects</h4>
-                <p className="text-xs text-slate-400">Hands-on practical codebases suitable for GitHub & resumes.</p>
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
+                <div className="p-5 rounded-2xl bg-[var(--bg-secondary)] border border-[var(--border-color)]">
+                  <div className="flex items-center justify-between mb-3">
+                    <span className="text-xs font-extrabold uppercase tracking-wider text-[#F5B800]">
+                      Phase 01 • Week 1
+                    </span>
+                    <BookOpen className="w-5 h-5 text-[#F5B800]" />
+                  </div>
+                  <h3 className="text-base font-bold text-[var(--text-primary)] mb-1.5">
+                    Onboarding & Architecture
+                  </h3>
+                  <p className="text-xs text-[var(--text-secondary)] leading-relaxed">
+                    Receive your official Offer Letter within 24–48 hours, configure your Git workflow, and complete foundational domain modules.
+                  </p>
+                </div>
+
+                <div className="p-5 rounded-2xl bg-[var(--bg-secondary)] border border-[var(--border-color)]">
+                  <div className="flex items-center justify-between mb-3">
+                    <span className="text-xs font-extrabold uppercase tracking-wider text-[#F5B800]">
+                      Phase 02 • Week 2
+                    </span>
+                    <Code2 className="w-5 h-5 text-[#F5B800]" />
+                  </div>
+                  <h3 className="text-base font-bold text-[var(--text-primary)] mb-1.5">
+                    Core Project #1 Build
+                  </h3>
+                  <p className="text-xs text-[var(--text-secondary)] leading-relaxed">
+                    Implement your first structured technical project with modular code architecture, database/hardware interfacing, and unit validation.
+                  </p>
+                </div>
+
+                <div className="p-5 rounded-2xl bg-[var(--bg-secondary)] border border-[var(--border-color)]">
+                  <div className="flex items-center justify-between mb-3">
+                    <span className="text-xs font-extrabold uppercase tracking-wider text-[#F5B800]">
+                      Phase 03 • Week 3
+                    </span>
+                    <FolderGit2 className="w-5 h-5 text-[#F5B800]" />
+                  </div>
+                  <h3 className="text-base font-bold text-[var(--text-primary)] mb-1.5">
+                    Capstone Project & Review
+                  </h3>
+                  <p className="text-xs text-[var(--text-secondary)] leading-relaxed">
+                    Build an end-to-end industry capstone application, document your repository, and receive feedback from engineering mentors.
+                  </p>
+                </div>
+
+                <div className="p-5 rounded-2xl bg-[var(--bg-secondary)] border border-[var(--border-color)]">
+                  <div className="flex items-center justify-between mb-3">
+                    <span className="text-xs font-extrabold uppercase tracking-wider text-[#16A36A]">
+                      Phase 04 • Week 4
+                    </span>
+                    <FileCheck2 className="w-5 h-5 text-[#16A36A]" />
+                  </div>
+                  <h3 className="text-base font-bold text-[var(--text-primary)] mb-1.5">
+                    Evaluation & Certificate
+                  </h3>
+                  <p className="text-xs text-[var(--text-secondary)] leading-relaxed">
+                    Submit project deliverables via the Intern Dashboard to unlock your QR-verified Completion Certificate and Recommendation Letter.
+                  </p>
+                </div>
+              </div>
+            </div>
+          </Container>
+        </section>
+      )}
+
+      {/* SEO FAQ Section */}
+      <div className="mt-16">
+        <ServiceFAQSection serviceKey="internship-programs" />
+      </div>
+
+      {/* Job Application Modal */}
+      <JobApplicationModal
+        job={selectedJobForModal}
+        isOpen={Boolean(selectedJobForModal)}
+        onClose={() => setSelectedJobForModal(null)}
+        primaryColor="#F5B800"
+      />
+
+      {/* Embedded Google Form Modal for Internships */}
+      {showEmbedFormModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 backdrop-blur-sm p-3 sm:p-6">
+          <div className="bg-[var(--bg-card)] rounded-2xl w-full max-w-4xl h-[90vh] flex flex-col overflow-hidden shadow-2xl border border-[var(--border-color)]">
+            <div className="px-5 py-4 bg-[#101828] text-white flex items-center justify-between border-b border-white/10">
+              <div className="flex items-center gap-3">
+                <div className="w-9 h-9 rounded-xl bg-[#F5B800]/20 border border-[#F5B800]/40 flex items-center justify-center text-[#F5B800]">
+                  <Building2 className="w-5 h-5" />
+                </div>
+                <div>
+                  <div className="flex items-center gap-2">
+                    <h3 className="font-bold text-sm sm:text-base text-white">
+                      Official Internship Application Form
+                    </h3>
+                    {selectedDomainForModal && (
+                      <span className="hidden md:inline-block px-2.5 py-0.5 bg-[#F5B800] text-[#101828] rounded-full text-xs font-bold">
+                        Track: {selectedDomainForModal}
+                      </span>
+                    )}
+                  </div>
+                  <p className="text-xs text-slate-400">
+                    Select{' '}
+                    <strong className="text-slate-200">
+                      {selectedDomainForModal || 'your preferred track'}
+                    </strong>{' '}
+                    inside the form below
+                  </p>
+                </div>
               </div>
 
-              <div className="bg-slate-800/80 border border-slate-700 p-4 rounded-xl text-center">
-                <CheckCircle2 className="w-6 h-6 text-emerald-400 mx-auto mb-2" />
-                <h4 className="font-bold text-white text-sm mb-1">Verified Certificate</h4>
-                <p className="text-xs text-slate-400">Co-branded 1-month certificate + performance LOR.</p>
+              <div className="flex items-center gap-2">
+                <a
+                  href={GFORM_CONFIG.url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white/10 hover:bg-white/15 text-xs font-semibold text-white transition-colors"
+                >
+                  <span>Open in New Tab</span>
+                  <ExternalLink className="w-3.5 h-3.5" />
+                </a>
+                <button
+                  type="button"
+                  onClick={() => setShowEmbedFormModal(false)}
+                  className="p-1.5 rounded-lg bg-white/10 hover:bg-red-500/20 text-slate-300 hover:text-red-300 transition-colors cursor-pointer"
+                  aria-label="Close modal"
+                >
+                  <X className="w-5 h-5" />
+                </button>
               </div>
             </div>
 
-            {/* Quick Actions */}
-            <div className="flex flex-wrap items-center justify-center gap-3 mb-8">
+            <div className="flex-1 bg-[var(--bg-secondary)] relative overflow-hidden">
+              <iframe
+                src={GFORM_CONFIG.embedUrl}
+                title="Sricore Solutions Internship Registration Google Form"
+                className="w-full h-full border-0"
+                loading="lazy"
+              >
+                Loading official registration form...
+              </iframe>
+            </div>
+
+            <div className="px-5 py-3 bg-[var(--bg-card)] border-t border-[var(--border-color)] flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-[var(--text-secondary)]">
+              <span>
+                Prefer applying through your Sri Core Candidate Portal account?{' '}
+                <Link
+                  to="/internships/apply"
+                  onClick={() => setShowEmbedFormModal(false)}
+                  className="font-bold text-[var(--text-primary)] underline hover:text-[#F5B800]"
+                >
+                  Use Direct Portal Registration
+                </Link>
+              </span>
               <a
                 href={GFORM_CONFIG.url}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex items-center justify-center gap-2 px-6 py-3 rounded-xl font-bold text-xs sm:text-sm text-white shadow-lg hover:shadow-xl transition-all"
-                style={{ backgroundColor: primaryColor }}
+                className="font-bold text-[var(--text-primary)] hover:text-[#F5B800] inline-flex items-center gap-1"
               >
-                <span>Apply for Internship</span>
-                <ArrowRight className="w-4 h-4" />
+                <span>Open Direct Google Form Link ({GFORM_CONFIG.url})</span>
+                <ArrowUpRight className="w-3.5 h-3.5" />
               </a>
-
-              <button
-                type="button"
-                onClick={() => setShowEmbedForm(!showEmbedForm)}
-                className="inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl font-semibold text-xs sm:text-sm bg-slate-800 text-slate-200 hover:bg-slate-700 border border-slate-700 transition-colors"
-              >
-                <Eye className="w-4 h-4 text-amber-400" />
-                <span>{showEmbedForm ? 'Hide Application Form' : 'Fill Application Form Here'}</span>
-              </button>
             </div>
-
-            {/* Embedded Google Form Container */}
-            {showEmbedForm && (
-              <div className="bg-white rounded-2xl overflow-hidden shadow-2xl border border-slate-700 animate-in fade-in duration-300">
-                <div className="bg-slate-800 px-4 py-2.5 flex items-center justify-between border-b border-slate-700">
-                  <span className="text-xs font-semibold text-slate-200 flex items-center gap-2">
-                    <FileText className="w-4 h-4 text-amber-400" />
-                    <span>Application Form • {GFORM_CONFIG.title}</span>
-                  </span>
-                  <a 
-                    href={GFORM_CONFIG.url} 
-                    target="_blank" 
-                    rel="noopener noreferrer"
-                    className="text-[11px] text-amber-400 hover:underline flex items-center gap-1 font-medium"
-                  >
-                    <span>Open in new tab</span>
-                    <ExternalLink className="w-3 h-3" />
-                  </a>
-                </div>
-                <div className="w-full flex justify-center bg-white">
-                  <iframe 
-                    src={GFORM_CONFIG.embedUrl} 
-                    width="100%" 
-                    height="900" 
-                    frameBorder="0" 
-                    marginHeight={0} 
-                    marginWidth={0}
-                    title="Official Internship Google Form"
-                    className="w-full max-w-3xl border-0"
-                  >
-                    Loading Google Form...
-                  </iframe>
-                </div>
-              </div>
-            )}
-          </div>
-        </Container>
-      </div>
-
-      {/* 5. WHY JOIN SRICORE (CULTURE & BENEFITS) */}
-      <Container className="py-12 md:py-16">
-        <SectionHeader 
-          title="Why Grow Your Career at Sricore?" 
-          description="We combine the rigor of an industrial engineering firm with the high-velocity innovation of a modern software studio."
-        />
-        
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-5 md:gap-6 mt-8">
-          <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm text-center">
-            <div className="w-12 h-12 rounded-xl flex items-center justify-center mx-auto mb-3 bg-amber-50 text-amber-700">
-              <Code className="w-6 h-6" />
-            </div>
-            <h3 className="text-base font-bold text-slate-900 mb-1.5">Deep Tech Stack</h3>
-            <p className="text-xs text-slate-600 leading-relaxed">
-              Work directly across the full technical stack: TypeScript web apps, real-time telemetry, embedded C/C++, and applied machine learning.
-            </p>
-          </div>
-
-          <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm text-center">
-            <div className="w-12 h-12 rounded-xl flex items-center justify-center mx-auto mb-3 bg-blue-50 text-blue-700">
-              <Cpu className="w-6 h-6" />
-            </div>
-            <h3 className="text-base font-bold text-slate-900 mb-1.5">Physical R&D Hardware Lab</h3>
-            <p className="text-xs text-slate-600 leading-relaxed">
-              Our Namakkal prototyping facility provides real bench equipment, oscilloscopes, SMD soldering, and IoT gateway testing setups.
-            </p>
-          </div>
-
-          <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm text-center">
-            <div className="w-12 h-12 rounded-xl flex items-center justify-center mx-auto mb-3 bg-emerald-50 text-emerald-700">
-              <Users className="w-6 h-6" />
-            </div>
-            <h3 className="text-base font-bold text-slate-900 mb-1.5">Flat, Mentorship-First Culture</h3>
-            <p className="text-xs text-slate-600 leading-relaxed">
-              Direct access to senior architects and founders. No bureaucratic layers — good engineering ideas and solid pull requests lead the way.
-            </p>
-          </div>
-
-          <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm text-center">
-            <div className="w-12 h-12 rounded-xl flex items-center justify-center mx-auto mb-3 bg-purple-50 text-purple-700">
-              <Zap className="w-6 h-6" />
-            </div>
-            <h3 className="text-base font-bold text-slate-900 mb-1.5">Fast-Track Career Mobility</h3>
-            <p className="text-xs text-slate-600 leading-relaxed">
-              High performers transition quickly from interns to full-time associate engineers and project leads based on demonstrable merit.
-            </p>
           </div>
         </div>
-      </Container>
-
-      {/* 6. SPECULATIVE APPLICATION / CONTACT CTA */}
-      <CTASection 
-        title="Don't see your exact role listed?"
-        description="We are always looking for exceptional engineers, hardware designers, and data scientists. Send us a message or your resume for future openings."
-        primaryAction={{ label: "Contact Engineering Team", href: "/contact" }}
-        secondaryAction={{ label: "Apply for Internship", href: GFORM_CONFIG.url }}
-      />
-
-      {/* 7. MODAL FOR FULL-TIME JOB APPLICATIONS */}
-      <JobApplicationModal
-        job={selectedJobForModal}
-        isOpen={isModalOpen}
-        onClose={() => setIsModalOpen(false)}
-        primaryColor={primaryColor}
-      />
+      )}
     </div>
   );
 }
+
+export default Careers;

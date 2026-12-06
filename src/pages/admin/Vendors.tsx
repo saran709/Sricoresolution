@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { collection, onSnapshot, addDoc, updateDoc, deleteDoc, doc, serverTimestamp } from 'firebase/firestore';
+import { collection, onSnapshot, addDoc, updateDoc, deleteDoc, doc, serverTimestamp, query, limit } from 'firebase/firestore';
 import { db } from '../../lib/firebase';
 import { Vendor } from '../../types';
 import { Button } from '../../components/ui/Button';
@@ -32,7 +32,7 @@ export default function Vendors() {
 
   useEffect(() => {
     setLoading(true);
-    const unsubscribe = onSnapshot(collection(db, 'vendors'), (snapshot) => {
+    const unsubscribe = onSnapshot(query(collection(db, 'vendors'), limit(200)), (snapshot) => {
       const vendorList: Vendor[] = snapshot.docs.map(d => ({ id: d.id, ...d.data() } as Vendor));
       setVendors(vendorList);
       setLoading(false);

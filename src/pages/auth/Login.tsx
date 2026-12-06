@@ -1,7 +1,8 @@
 import React, { useEffect, useState } from 'react';
 import { Link, useNavigate, useLocation } from 'react-router-dom';
-import { signInWithEmailAndPassword, signInWithPopup, GoogleAuthProvider } from 'firebase/auth';
+import { signInWithEmailAndPassword } from 'firebase/auth';
 import { auth } from '../../lib/firebase';
+import { signInWithGoogleResilient } from '../../lib/googleAuth';
 import { useAuth } from '../../contexts/AuthContext';
 import { Input } from '../../components/ui/Input';
 import { Button } from '../../components/ui/Button';
@@ -30,6 +31,10 @@ export default function Login() {
   const formatAuthError = (err: any) => {
     const code = err?.code || '';
     switch (code) {
+      case 'auth/popup-blocked':
+        return 'Your browser blocked the Google sign-in popup window. Please allow popups for this site in your browser address bar and click "Sign in with Google" again.';
+      case 'auth/cancelled-popup-request':
+        return 'Another Google sign-in request is already open. Please complete or close that window.';
       case 'auth/unauthorized-domain':
         return 'Google sign-in is unavailable from this browser address. Please sign in using your email and password below, or contact support.';
       case 'auth/invalid-credential':
@@ -52,12 +57,15 @@ export default function Login() {
   };
 
   const handleGoogleSignIn = async () => {
-    setError('');
-    setLoading(true);
     try {
-      const provider = new GoogleAuthProvider();
-      await signInWithPopup(auth, provider);
-      navigate(from, { replace: true });
+      // Initiate popup/redirect BEFORE setting React state so the browser user-gesture token is preserved
+      const signInPromise = signInWithGoogleResilient();
+      setError('');
+      setLoading(true);
+      const { redirecting } = await signInPromise;
+      if (!redirecting) {
+        navigate(from, { replace: true });
+      }
     } catch (err: any) {
       console.error('Google sign-in error:', err);
       if (err?.code === 'auth/popup-closed-by-user') {
@@ -92,22 +100,22 @@ export default function Login() {
   };
 
   return (
-    <div className="min-h-[80vh] flex items-center justify-center bg-slate-50 dark:bg-slate-950 py-12 px-4 sm:px-6 lg:px-8 transition-colors">
-      <div className="max-w-md w-full space-y-6 bg-white dark:bg-slate-900 p-8 sm:p-10 rounded-2xl shadow-xl border border-slate-100 dark:border-slate-800">
+    <div className="min-h-[80vh] flex items-center justify-center bg-[var(--bg-secondary)] py-12 px-4 sm:px-6 lg:px-8 transition-colors">
+      <div className="max-w-md w-full space-y-6 bg-[var(--bg-card)] p-8 sm:p-10 rounded-2xl shadow-xl border border-[var(--border-color)]">
         <div className="text-center">
           <Link to="/" className="inline-block mb-3">
-            <span className="text-2xl font-black tracking-tight text-slate-900 dark:text-white">
-              SRICORE<span className="text-amber-600 dark:text-amber-400">SOLUTIONS</span>
+            <span className="text-2xl font-black tracking-tight text-[var(--text-primary)]">
+              SRICORE<span className="text-[#F5B800]">SOLUTIONS</span>
             </span>
           </Link>
-          <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-900 dark:text-white">
+          <h1 className="text-2xl sm:text-3xl font-extrabold text-[var(--text-primary)]">
             Sign in to your workspace
           </h1>
-          <p className="mt-2 text-sm text-slate-600 dark:text-slate-400">
+          <p className="mt-2 text-sm text-[var(--text-secondary)]">
             New to Sricore?{' '}
             <Link
               to="/register"
-              className="font-semibold text-amber-700 dark:text-amber-400 hover:underline transition-colors"
+              className="font-semibold text-amber-700 dark:text-[#F5B800] hover:underline transition-colors"
             >
               Create an account
             </Link>
@@ -115,10 +123,10 @@ export default function Login() {
         </div>
 
         {/* Clear Single-Portal Guidance */}
-        <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 flex items-start gap-2.5 text-xs text-slate-600 dark:text-slate-300">
-          <Info className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
+        <div className="p-3.5 rounded-xl bg-[var(--bg-secondary)] border border-[var(--border-color)] flex items-start gap-2.5 text-xs text-[var(--text-secondary)]">
+          <Info className="w-4 h-4 text-[#F5B800] shrink-0 mt-0.5" />
           <p className="leading-relaxed">
-            <strong className="text-slate-900 dark:text-white">One portal for every role:</strong>{' '}
+            <strong className="text-[var(--text-primary)]">One portal for every role:</strong>{' '}
             Clients, Employees, Mentors, Interns, and Admins sign in here and are directed to their
             authorized dashboard automatically.
           </p>
@@ -137,7 +145,7 @@ export default function Login() {
             type="button"
             onClick={handleGoogleSignIn}
             disabled={loading}
-            className="w-full flex items-center justify-center gap-3 py-2.5 px-4 border border-slate-300 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-100 font-semibold text-sm shadow-sm transition-colors disabled:opacity-50 cursor-pointer"
+            className="w-full flex items-center justify-center gap-3 py-2.5 px-4 border border-[var(--border-color)] rounded-lg bg-[var(--bg-card)] hover:bg-[var(--bg-hover)] text-[var(--text-primary)] font-semibold text-sm shadow-xs transition-colors disabled:opacity-50 cursor-pointer"
           >
             <svg className="w-5 h-5" viewBox="0 0 24 24" aria-hidden="true">
               <path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z" />
@@ -150,10 +158,10 @@ export default function Login() {
 
           <div className="relative my-5">
             <div className="absolute inset-0 flex items-center">
-              <div className="w-full border-t border-slate-200 dark:border-slate-700" />
+              <div className="w-full border-t border-[var(--border-color)]" />
             </div>
             <div className="relative flex justify-center text-xs uppercase">
-              <span className="bg-white dark:bg-slate-900 px-3 text-slate-500 dark:text-slate-400 font-medium">
+              <span className="bg-[var(--bg-card)] px-3 text-[var(--text-secondary)] font-medium">
                 Or continue with email
               </span>
             </div>

@@ -5,8 +5,9 @@ import {
   where,
   onSnapshot,
   doc,
-  updateDoc,
   addDoc,
+  writeBatch,
+  limit,
   serverTimestamp,
   Timestamp,
 } from 'firebase/firestore';
@@ -193,8 +194,8 @@ export function ProjectTracker({
     const projectsRef = collection(db, 'projects');
     const projectsQuery =
       effectiveRole === 'CLIENT'
-        ? query(projectsRef, where('clientId', '==', uid))
-        : projectsRef;
+        ? query(projectsRef, where('clientId', '==', uid), limit(150))
+        : query(projectsRef, limit(200));
 
     const unsubscribeProjects = onSnapshot(
       projectsQuery,
@@ -249,7 +250,7 @@ export function ProjectTracker({
       }
     );
 
-    const tasksRef = collection(db, 'projectTasks');
+    const tasksRef = query(collection(db, 'projectTasks'), limit(400));
     const unsubscribeTasks = onSnapshot(
       tasksRef,
       (snapshot) => {
@@ -447,32 +448,51 @@ export function ProjectTracker({
     const currentIndex = statusOrder.indexOf(task.status);
     const nextStatus = statusOrder[(currentIndex + 1) % statusOrder.length];
 
+    const previousTasks = tasks;
+    const previousProjects = projects;
+
+    const updatedCompletedCount = projectItem.projectTasks.filter((t) =>
+      t.id === task.id ? nextStatus === 'COMPLETED' : t.status === 'COMPLETED'
+    ).length;
+    const nextProgress =
+      projectItem.totalMilestones > 0
+        ? Math.round((updatedCompletedCount / projectItem.totalMilestones) * 100)
+        : projectItem.computedProgress;
+
+    // Optimistic local state update so UI responds instantaneously
+    setTasks((prev) =>
+      prev.map((t) => (t.id === task.id ? { ...t, status: nextStatus } : t))
+    );
+    if (canMutateMilestones && projectItem.project.id) {
+      setProjects((prev) =>
+        prev.map((p) =>
+          p.id === projectItem.project.id ? { ...p, progressPercentage: nextProgress } : p
+        )
+      );
+    }
+
     setUpdatingTaskId(task.id);
     try {
+      const batch = writeBatch(db);
       const taskRef = doc(db, 'projectTasks', task.id);
-      await updateDoc(taskRef, {
+      batch.update(taskRef, {
         status: nextStatus,
         updatedAt: serverTimestamp(),
       });
 
-      // Recalculate and sync parent project progressPercentage if authorized
       if (canMutateMilestones && projectItem.project.id) {
-        const updatedCompletedCount = projectItem.projectTasks.filter((t) =>
-          t.id === task.id ? nextStatus === 'COMPLETED' : t.status === 'COMPLETED'
-        ).length;
-        const nextProgress =
-          projectItem.totalMilestones > 0
-            ? Math.round((updatedCompletedCount / projectItem.totalMilestones) * 100)
-            : projectItem.computedProgress;
-
         const projRef = doc(db, 'projects', projectItem.project.id);
-        await updateDoc(projRef, {
+        batch.update(projRef, {
           progressPercentage: nextProgress,
           updatedAt: serverTimestamp(),
-        }).catch(() => {});
+        });
       }
+
+      await batch.commit();
     } catch (error) {
       console.error('Failed to update milestone status:', error);
+      setTasks(previousTasks);
+      setProjects(previousProjects);
     } finally {
       setUpdatingTaskId(null);
     }

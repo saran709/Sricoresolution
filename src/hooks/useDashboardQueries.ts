@@ -292,7 +292,7 @@ export function useSidebarNavigationQuery(params: {
 
 export async function fetchAdminUsers(): Promise<User[]> {
   try {
-    const snap = await getDocs(collection(db, 'users'));
+    const snap = await getDocs(query(collection(db, 'users'), limit(500)));
     return snap.docs.map((d) => ({ id: d.id, ...d.data() } as User));
   } catch (error) {
     handleFirestoreError(error, OperationType.LIST, 'users', auth);
@@ -301,7 +301,7 @@ export async function fetchAdminUsers(): Promise<User[]> {
 
 export async function fetchAdminProjects(): Promise<Project[]> {
   try {
-    const snap = await getDocs(collection(db, 'projects'));
+    const snap = await getDocs(query(collection(db, 'projects'), limit(300)));
     return snap.docs.map((d) => ({ id: d.id, ...d.data() } as Project));
   } catch (error) {
     handleFirestoreError(error, OperationType.LIST, 'projects', auth);
@@ -310,7 +310,7 @@ export async function fetchAdminProjects(): Promise<Project[]> {
 
 export async function fetchAdminEnquiries(): Promise<Enquiry[]> {
   try {
-    const snap = await getDocs(collection(db, 'enquiries'));
+    const snap = await getDocs(query(collection(db, 'enquiries'), limit(300)));
     return snap.docs.map((d) => ({ id: d.id, ...d.data() } as Enquiry));
   } catch (error) {
     handleFirestoreError(error, OperationType.LIST, 'enquiries', auth);
@@ -389,8 +389,15 @@ export async function fetchAdminNotifications(max = 100): Promise<AppNotificatio
 
 export async function fetchAdminPayments(): Promise<Record<string, any>[]> {
   try {
-    const snap = await getDocs(collection(db, 'payments'));
-    return snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+    try {
+      const snap = await getDocs(
+        query(collection(db, 'payments'), orderBy('createdAt', 'desc'), limit(300))
+      );
+      return snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+    } catch {
+      const fallbackSnap = await getDocs(query(collection(db, 'payments'), limit(300)));
+      return fallbackSnap.docs.map((d) => ({ id: d.id, ...d.data() }));
+    }
   } catch (error) {
     handleFirestoreError(error, OperationType.LIST, 'payments', auth);
   }
@@ -428,15 +435,22 @@ export interface AdminOverviewData {
 }
 
 export async function fetchAdminOverview(): Promise<AdminOverviewData> {
-  // Share cached users, projects, auditLogs, and tasks with all Admin sub-views via ensureQueryData
+  const cachedAuditLogs = queryClient.getQueryData<AuditLog[]>(
+    dashboardQueryKeys.adminAuditLogs(500)
+  );
+  const cachedTasks = queryClient.getQueryData<ProjectTask[]>(
+    dashboardQueryKeys.adminTasks(500)
+  );
+
+  // Share cached users and projects, and fetch only 12 recent auditLogs/tasks when the 500-doc analytics cache isn't already warm
   const [
     allUsers,
     allProjects,
     enqSnap,
     internAppSnap,
     paymentSnap,
-    allActivities,
-    allTasks,
+    recentActivities,
+    recentTasks,
   ] = await Promise.all([
     queryClient.ensureQueryData({
       queryKey: dashboardQueryKeys.adminUsers,
@@ -453,20 +467,24 @@ export async function fetchAdminOverview(): Promise<AdminOverviewData> {
       query(collection(db, 'internship_applications'), where('status', '==', 'pending'))
     ),
     getCountFromServer(query(collection(db, 'payments'), where('status', '==', 'pending'))),
-    queryClient
-      .ensureQueryData({
-        queryKey: dashboardQueryKeys.adminAuditLogs(500),
-        queryFn: () => fetchAdminAuditLogs(500),
-        staleTime: 1000 * 60 * 3,
-      })
-      .catch(() => [] as AuditLog[]),
-    queryClient
-      .ensureQueryData({
-        queryKey: dashboardQueryKeys.adminTasks(500),
-        queryFn: () => fetchAdminTasks(500),
-        staleTime: 1000 * 60 * 5,
-      })
-      .catch(() => [] as ProjectTask[]),
+    cachedAuditLogs && cachedAuditLogs.length > 0
+      ? Promise.resolve(cachedAuditLogs.slice(0, 6))
+      : queryClient
+          .ensureQueryData({
+            queryKey: dashboardQueryKeys.adminAuditLogs(12),
+            queryFn: () => fetchAdminAuditLogs(12),
+            staleTime: 1000 * 60 * 3,
+          })
+          .catch(() => [] as AuditLog[]),
+    cachedTasks && cachedTasks.length > 0
+      ? Promise.resolve(cachedTasks.slice(0, 6))
+      : queryClient
+          .ensureQueryData({
+            queryKey: dashboardQueryKeys.adminTasks(12),
+            queryFn: () => fetchAdminTasks(12),
+            staleTime: 1000 * 60 * 5,
+          })
+          .catch(() => [] as ProjectTask[]),
   ]);
 
   const employees = allUsers.filter(
@@ -503,8 +521,8 @@ export async function fetchAdminOverview(): Promise<AdminOverviewData> {
       internApplications: internAppSnap.data().count,
       pendingPayments: paymentSnap.data().count,
     },
-    activities: allActivities.slice(0, 6),
-    tasks: allTasks.slice(0, 6),
+    activities: recentActivities.slice(0, 6),
+    tasks: recentTasks.slice(0, 6),
   };
 }
 
@@ -614,8 +632,8 @@ export function useAdminQuotas(enabled = true) {
 export async function fetchMyProjects(userId?: string) {
   if (!userId) return { projects: [] as Project[], tasks: [] as ProjectTask[] };
 
-  const timeout = new Promise<null>((resolve) => setTimeout(() => resolve(null), 3000));
-  const projQuery = query(collection(db, 'projects'), where('clientId', '==', userId));
+  const timeout = new Promise<null>((resolve) => setTimeout(() => resolve(null), 5000));
+  const projQuery = query(collection(db, 'projects'), where('clientId', '==', userId), limit(100));
   const projSnap = await Promise.race([getDocs(projQuery), timeout]);
 
   if (!projSnap) return { projects: [] as Project[], tasks: [] as ProjectTask[] };
@@ -626,7 +644,11 @@ export async function fetchMyProjects(userId?: string) {
   if (projects.length > 0) {
     const projectIds = projects.map((p) => p.id as string).filter(Boolean).slice(0, 10);
     if (projectIds.length > 0) {
-      const taskQuery = query(collection(db, 'projectTasks'), where('projectId', 'in', projectIds));
+      const taskQuery = query(
+        collection(db, 'projectTasks'),
+        where('projectId', 'in', projectIds),
+        limit(200)
+      );
       const taskSnap = await Promise.race([getDocs(taskQuery), timeout]);
       if (taskSnap) {
         tasks = taskSnap.docs.map((d) => ({ id: d.id, ...d.data() } as ProjectTask));
@@ -647,12 +669,20 @@ export async function fetchClientDashboard(clientId?: string) {
     };
   }
 
-  const timeout = new Promise<null>((resolve) => setTimeout(() => resolve(null), 3500));
+  const timeout = new Promise<null>((resolve) => setTimeout(() => resolve(null), 5000));
 
-  const enqPromise = getDocs(query(collection(db, 'enquiries'), where('clientId', '==', clientId)));
-  const projPromise = getDocs(query(collection(db, 'projects'), where('clientId', '==', clientId)));
-  const paymentPromise = getDocs(query(collection(db, 'payments'), where('clientId', '==', clientId)));
-  const docPromise = getDocs(query(collection(db, 'documents'), where('ownerId', '==', clientId)));
+  const enqPromise = getDocs(
+    query(collection(db, 'enquiries'), where('clientId', '==', clientId), limit(100))
+  );
+  const projPromise = getDocs(
+    query(collection(db, 'projects'), where('clientId', '==', clientId), limit(100))
+  );
+  const paymentPromise = getDocs(
+    query(collection(db, 'payments'), where('clientId', '==', clientId), limit(100))
+  );
+  const docPromise = getDocs(
+    query(collection(db, 'documents'), where('ownerId', '==', clientId), limit(100))
+  );
 
   const [enqRes, projRes, paymentRes, docRes] = await Promise.allSettled([
     Promise.race([enqPromise, timeout]),
@@ -693,13 +723,21 @@ export async function fetchCandidateDashboard(candidateId?: string) {
     };
   }
 
-  const timeout = new Promise<null>((resolve) => setTimeout(() => resolve(null), 3500));
+  const timeout = new Promise<null>((resolve) => setTimeout(() => resolve(null), 5000));
 
   const appPromise = getDocs(
-    query(collection(db, 'internship_applications'), where('candidateId', '==', candidateId))
+    query(
+      collection(db, 'internship_applications'),
+      where('candidateId', '==', candidateId),
+      limit(50)
+    )
   );
-  const docPromise = getDocs(query(collection(db, 'documents'), where('ownerId', '==', candidateId)));
-  const notifPromise = getDocs(query(collection(db, 'notifications'), where('userId', '==', candidateId)));
+  const docPromise = getDocs(
+    query(collection(db, 'documents'), where('ownerId', '==', candidateId), limit(100))
+  );
+  const notifPromise = getDocs(
+    query(collection(db, 'notifications'), where('userId', '==', candidateId), limit(100))
+  );
 
   const [appRes, docRes, notifRes] = await Promise.allSettled([
     Promise.race([appPromise, timeout]),
@@ -742,19 +780,23 @@ export async function fetchEmployeeDashboard(employeeId?: string) {
     };
   }
 
-  const timeout = new Promise<null>((resolve) => setTimeout(() => resolve(null), 3500));
+  const timeout = new Promise<null>((resolve) => setTimeout(() => resolve(null), 5000));
 
   const projPromise = getDocs(
-    query(collection(db, 'projects'), where('assignedEmployees', 'array-contains', employeeId))
+    query(
+      collection(db, 'projects'),
+      where('assignedEmployees', 'array-contains', employeeId),
+      limit(100)
+    )
   );
   const taskPromise = getDocs(
-    query(collection(db, 'projectTasks'), where('assignedTo', '==', employeeId))
+    query(collection(db, 'projectTasks'), where('assignedTo', '==', employeeId), limit(200))
   );
   const leavePromise = getDocs(
-    query(collection(db, 'leaveRequests'), where('userId', '==', employeeId))
+    query(collection(db, 'leaveRequests'), where('userId', '==', employeeId), limit(100))
   );
   const attPromise = getDocs(
-    query(collection(db, 'attendance'), where('userId', '==', employeeId))
+    query(collection(db, 'attendance'), where('userId', '==', employeeId), limit(120))
   );
 
   const [projRes, taskRes, leaveRes, attRes] = await Promise.allSettled([
@@ -808,13 +850,13 @@ export async function fetchMentorDashboard(mentorId?: string) {
     return { interns: [] as User[], tasks: [] as ProjectTask[] };
   }
 
-  const timeout = new Promise<null>((resolve) => setTimeout(() => resolve(null), 3500));
+  const timeout = new Promise<null>((resolve) => setTimeout(() => resolve(null), 5000));
 
   const mentorFieldPromise = getDocs(
-    query(collection(db, 'users'), where('mentorId', '==', mentorId))
+    query(collection(db, 'users'), where('mentorId', '==', mentorId), limit(100))
   );
   const assignedMentorPromise = getDocs(
-    query(collection(db, 'users'), where('assignedMentorId', '==', mentorId))
+    query(collection(db, 'users'), where('assignedMentorId', '==', mentorId), limit(100))
   );
 
   const [resA, resB] = await Promise.allSettled([
@@ -840,7 +882,9 @@ export async function fetchMentorDashboard(mentorId?: string) {
       const batch = internIds.slice(i, i + 10);
       batchPromises.push(
         Promise.race([
-          getDocs(query(collection(db, 'projectTasks'), where('assignedTo', 'in', batch))),
+          getDocs(
+            query(collection(db, 'projectTasks'), where('assignedTo', 'in', batch), limit(100))
+          ),
           timeout,
         ])
       );
@@ -871,23 +915,42 @@ export async function fetchInternDashboard(
       program: null as InternshipProgram | null,
       tasks: [] as ProjectTask[],
       feedback: [] as ActivityHistory[],
+      attendances: [] as Attendance[],
+      leaveRequests: [] as LeaveRequest[],
+      announcements: [] as any[],
     };
   }
 
-  const timeout = new Promise<null>((resolve) => setTimeout(() => resolve(null), 3500));
+  const timeout = new Promise<null>((resolve) => setTimeout(() => resolve(null), 5000));
 
   const mentorPromise = mentorId ? getDoc(doc(db, 'users', mentorId)) : Promise.resolve(null);
   const programPromise = programId
     ? getDoc(doc(db, 'internship_programs', programId))
     : Promise.resolve(null);
-  const taskPromise = getDocs(query(collection(db, 'projectTasks'), where('assignedTo', '==', uid)));
-  const fbPromise = getDocs(query(collection(db, 'auditLogs'), where('resourceId', '==', uid)));
+  const taskPromise = getDocs(
+    query(collection(db, 'projectTasks'), where('assignedTo', '==', uid), limit(100))
+  );
+  const fbPromise = getDocs(
+    query(collection(db, 'auditLogs'), where('resourceId', '==', uid), limit(100))
+  );
+  const attPromise = getDocs(
+    query(collection(db, 'attendance'), where('userId', '==', uid), limit(90))
+  );
+  const leavePromise = getDocs(
+    query(collection(db, 'leaveRequests'), where('userId', '==', uid), limit(50))
+  );
+  const annPromise = getDocs(
+    query(collection(db, 'announcements'), limit(25))
+  );
 
-  const [mentorRes, programRes, taskRes, fbRes] = await Promise.allSettled([
+  const [mentorRes, programRes, taskRes, fbRes, attRes, leaveRes, annRes] = await Promise.allSettled([
     Promise.race([mentorPromise, timeout]),
     Promise.race([programPromise, timeout]),
     Promise.race([taskPromise, timeout]),
     Promise.race([fbPromise, timeout]),
+    Promise.race([attPromise, timeout]),
+    Promise.race([leavePromise, timeout]),
+    Promise.race([annPromise, timeout]),
   ]);
 
   const mentor: User | null =
@@ -918,7 +981,30 @@ export async function fetchInternDashboard(
           .filter((item) => ['INTERN_FEEDBACK', 'INTERN_EVALUATION'].includes(item.action))
       : [];
 
-  return { mentor, program, tasks, feedback };
+  const attendances: Attendance[] =
+    attRes.status === 'fulfilled' && attRes.value && 'docs' in attRes.value
+      ? attRes.value.docs.map((d) => ({ id: d.id, ...d.data() } as Attendance))
+      : [];
+
+  const leaveRequests: LeaveRequest[] =
+    leaveRes.status === 'fulfilled' && leaveRes.value && 'docs' in leaveRes.value
+      ? leaveRes.value.docs.map((d) => ({ id: d.id, ...d.data() } as LeaveRequest))
+      : [];
+
+  const announcements =
+    annRes.status === 'fulfilled' && annRes.value && 'docs' in annRes.value
+      ? annRes.value.docs
+          .map((d) => ({ id: d.id, ...d.data() } as any))
+          .filter(
+            (a) =>
+              !Array.isArray(a.targetRoles) ||
+              a.targetRoles.length === 0 ||
+              a.targetRoles.includes('INTERN') ||
+              a.targetRoles.includes('INTERN_STUDENT')
+          )
+      : [];
+
+  return { mentor, program, tasks, feedback, attendances, leaveRequests, announcements };
 }
 
 /**

@@ -518,10 +518,10 @@ export function StructuredOperationsPipeline({
                 }
                 className={`relative rounded-xl border p-4 flex flex-col justify-between transition-all ${
                   isActive
-                    ? 'border-amber-400/80 dark:border-amber-500/50 bg-amber-50/30 dark:bg-amber-950/20 shadow-xs'
+                    ? 'border-[#F5B800] bg-white dark:bg-slate-900 shadow-xs'
                     : isCompleted
                       ? 'border-emerald-200 dark:border-emerald-900/60 bg-emerald-50/20 dark:bg-emerald-950/10'
-                      : 'border-slate-200 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-800/40'
+                      : 'border-[var(--border-color)] bg-[var(--bg-light)]'
                 }`}
               >
                 <div>
@@ -531,9 +531,9 @@ export function StructuredOperationsPipeline({
                       <span
                         className={`w-6 h-6 rounded-md text-xs font-mono font-bold flex items-center justify-center ${
                           isActive
-                            ? 'bg-amber-500 text-white'
+                            ? 'bg-[#F5B800] text-[#101828]'
                             : isCompleted
-                              ? 'bg-emerald-600 text-white'
+                              ? 'bg-[var(--status-success)] text-white'
                               : 'bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-300'
                         }`}
                       >
@@ -545,11 +545,11 @@ export function StructuredOperationsPipeline({
                     </div>
 
                     {isCompleted ? (
-                      <span className="inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider text-emerald-700 dark:text-emerald-400 bg-emerald-100/80 dark:bg-emerald-950/80 px-2 py-0.5 rounded-full">
+                      <span className="inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider text-[var(--status-success)] bg-emerald-100/80 dark:bg-emerald-950/80 px-2 py-0.5 rounded-full">
                         <CheckCircle2 className="w-3 h-3" /> Ready
                       </span>
                     ) : isActive ? (
-                      <span className="inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider text-amber-700 dark:text-amber-300 bg-amber-100/80 dark:bg-amber-950/80 px-2 py-0.5 rounded-full">
+                      <span className="inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider text-[#101828] bg-[#F5B800] px-2 py-0.5 rounded-full">
                         <Clock className="w-3 h-3" /> Active
                       </span>
                     ) : (
@@ -585,7 +585,7 @@ export function StructuredOperationsPipeline({
                     onClick={() => navigate(stage.href)}
                     className={`w-full py-2 px-3 rounded-lg text-xs font-bold inline-flex items-center justify-between gap-1.5 transition-colors cursor-pointer ${
                       isActive
-                        ? 'bg-amber-600 hover:bg-amber-700 text-white shadow-2xs'
+                        ? 'bg-[#F5B800] hover:bg-[var(--brand-yellow-hover)] text-[#101828] shadow-2xs'
                         : 'bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-200 border border-slate-200 dark:border-slate-700'
                     }`}
                   >

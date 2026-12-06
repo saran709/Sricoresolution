@@ -1,5 +1,5 @@
 import React, { useEffect, useState, useMemo } from 'react';
-import { collection, onSnapshot, doc, setDoc, query, where, serverTimestamp, deleteDoc } from 'firebase/firestore';
+import { collection, onSnapshot, query, where, limit } from 'firebase/firestore';
 import { db } from '../../lib/firebase';
 import { Attendance, User } from '../../types';
 import { 
@@ -8,21 +8,14 @@ import {
   Clock, 
   XCircle, 
   Search, 
-  UserCheck, 
   ShieldAlert, 
   Edit3, 
-  Filter, 
   Zap, 
   ShieldCheck, 
-  Users, 
-  AlertTriangle,
-  RotateCcw,
   CheckCheck,
-  ChevronRight,
   Info
 } from 'lucide-react';
 import { useAuth } from '../../contexts/AuthContext';
-import { logActivity } from '../../lib/activityLogger';
 import { 
   isWithinAttendanceWindow, 
   getLocalDateString, 
@@ -60,12 +53,12 @@ export default function AttendancePage() {
     count: number;
   } | null>(null);
 
-  // Live stream staff and attendance records
+  // Live stream staff and attendance records (bounded)
   useEffect(() => {
     setLoading(true);
 
     // 1. Live stream staff members
-    const qStaff = query(collection(db, 'users'), where('role', 'in', ['EMPLOYEE', 'MENTOR', 'INTERN']));
+    const qStaff = query(collection(db, 'users'), where('role', 'in', ['EMPLOYEE', 'MENTOR', 'INTERN']), limit(400));
     const unsubStaff = onSnapshot(qStaff, (snapshot) => {
       const staffList: User[] = snapshot.docs.map(d => ({ id: d.id, ...d.data() } as User));
       setEmployees(staffList);
@@ -76,7 +69,7 @@ export default function AttendancePage() {
     });
 
     // 2. Live stream attendance
-    const unsubAtt = onSnapshot(collection(db, 'attendance'), (snapshot) => {
+    const unsubAtt = onSnapshot(query(collection(db, 'attendance'), limit(600)), (snapshot) => {
       const attList: Attendance[] = snapshot.docs.map(d => ({ id: d.id, ...d.data() } as Attendance));
       setAttendances(attList);
     }, (err) => {

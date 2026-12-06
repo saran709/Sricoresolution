@@ -9,16 +9,15 @@ import {
   updateDoc, 
   deleteDoc, 
   serverTimestamp,
-  orderBy 
+  limit
 } from 'firebase/firestore';
 import { db } from '../../lib/firebase';
-import { User, Client, Project, Enquiry } from '../../types';
+import { Client, Project } from '../../types';
 import { 
   Building2, 
   Mail, 
   Phone, 
   Globe, 
-  FileText, 
   Plus, 
   Search, 
   Edit2, 
@@ -29,11 +28,9 @@ import {
   AlertCircle, 
   Briefcase, 
   ExternalLink, 
-  ShieldCheck, 
   MapPin, 
   Hash,
-  Users,
-  Filter
+  Users
 } from 'lucide-react';
 import { Button } from '../../components/ui/Button';
 import { Input } from '../../components/ui/Input';
@@ -97,8 +94,8 @@ export default function AdminClients() {
   const fetchClients = useCallback(async () => {
     setLoading(true);
     try {
-      // 1. Fetch users with role CLIENT
-      const usersSnap = await getDocs(query(collection(db, 'users'), where('role', '==', 'CLIENT')));
+      // 1. Fetch users with role CLIENT (bounded)
+      const usersSnap = await getDocs(query(collection(db, 'users'), where('role', '==', 'CLIENT'), limit(250)));
       const clientMap = new Map<string, ExtendedClient>();
 
       usersSnap.forEach(d => {
@@ -113,9 +110,9 @@ export default function AdminClients() {
         } as ExtendedClient);
       });
 
-      // 2. Supplement from clients collection if any documents exist there
+      // 2. Supplement from clients collection if any documents exist there (bounded)
       try {
-        const dedicatedSnap = await getDocs(collection(db, 'clients'));
+        const dedicatedSnap = await getDocs(query(collection(db, 'clients'), limit(250)));
         dedicatedSnap.forEach(d => {
           const data = d.data();
           const existing = clientMap.get(d.id);
@@ -200,9 +197,8 @@ export default function AdminClients() {
     setClientProjects([]);
 
     try {
-      // Fetch projects matching clientId or clientNameSnapshot
-      const projPromise = getDocs(collection(db, 'projects'));
-      const projSnap = await projPromise;
+      // Fetch projects matching clientId or clientNameSnapshot (bounded)
+      const projSnap = await getDocs(query(collection(db, 'projects'), limit(250)));
 
       const matchedProjects: Project[] = [];
       projSnap.forEach(d => {
@@ -258,6 +254,7 @@ export default function AdminClients() {
         email: cleanEmail,
         phone: formData.phone.trim(),
         role: 'CLIENT',
+        canonicalRole: 'CLIENT',
         industry: formData.industry,
         website: formData.website.trim(),
         taxId: formData.taxId.trim(),

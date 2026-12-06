@@ -1,12 +1,13 @@
 import React, { useState } from 'react';
 import {
   collection,
-  addDoc,
+  setDoc,
   updateDoc,
   doc,
   serverTimestamp,
 } from 'firebase/firestore';
 import { db } from '../../lib/firebase';
+import { commitInBatches } from '../../lib/firestoreFast';
 import { useAuth } from '../../contexts/AuthContext';
 import { Notification as AppNotification, User } from '../../types';
 import { Button } from '../../components/ui/Button';
@@ -25,7 +26,6 @@ import { Link } from 'react-router-dom';
 import { queryClient } from '../../lib/queryClient';
 import {
   dashboardQueryKeys,
-  invalidateAdminCaches,
   useAdminNotifications,
   useAdminUsers,
 } from '../../hooks/useDashboardQueries';
@@ -51,39 +51,56 @@ export default function AdminNotifications() {
 
   const handleMarkAsRead = async (notifId?: string) => {
     if (!notifId) return;
+    const previousNotifs = queryClient.getQueryData<AppNotification[]>(
+      dashboardQueryKeys.adminNotifications(100)
+    );
+
+    // Optimistic cache update before awaiting Firestore write
+    queryClient.setQueryData<AppNotification[]>(
+      dashboardQueryKeys.adminNotifications(100),
+      (prev) =>
+        prev
+          ? prev.map((item) => (item.id === notifId ? { ...item, read: true } : item))
+          : []
+    );
+
     try {
       await updateDoc(doc(db, 'notifications', notifId), { read: true });
-      queryClient.setQueryData<AppNotification[]>(
-        dashboardQueryKeys.adminNotifications(100),
-        (prev) =>
-          prev
-            ? prev.map((item) => (item.id === notifId ? { ...item, read: true } : item))
-            : []
-      );
-      invalidateAdminCaches(['notifications']);
     } catch (err) {
       console.error('Failed to mark notification read:', err);
+      if (previousNotifs) {
+        queryClient.setQueryData(dashboardQueryKeys.adminNotifications(100), previousNotifs);
+      }
     }
   };
 
   const handleMarkAllRead = async () => {
     const unread = notifications.filter((n) => !n.read && n.id);
     if (unread.length === 0) return;
+
+    const previousNotifs = queryClient.getQueryData<AppNotification[]>(
+      dashboardQueryKeys.adminNotifications(100)
+    );
+
+    // Optimistic cache update so all unread badges clear immediately
+    queryClient.setQueryData<AppNotification[]>(
+      dashboardQueryKeys.adminNotifications(100),
+      (prev) => (prev ? prev.map((n) => ({ ...n, read: true })) : [])
+    );
+    setFeedback({
+      type: 'success',
+      text: `Marked ${unread.length} notification(s) as read.`,
+    });
+
     try {
-      await Promise.all(
-        unread.map((n) => updateDoc(doc(db, 'notifications', n.id!), { read: true }))
-      );
-      queryClient.setQueryData<AppNotification[]>(
-        dashboardQueryKeys.adminNotifications(100),
-        (prev) => (prev ? prev.map((n) => ({ ...n, read: true })) : [])
-      );
-      invalidateAdminCaches(['notifications']);
-      setFeedback({
-        type: 'success',
-        text: `Marked ${unread.length} notification(s) as read.`,
+      await commitInBatches(unread, (batch, n) => {
+        batch.update(doc(db, 'notifications', n.id!), { read: true });
       });
     } catch (err) {
       console.error('Failed to mark all notifications read:', err);
+      if (previousNotifs) {
+        queryClient.setQueryData(dashboardQueryKeys.adminNotifications(100), previousNotifs);
+      }
       setFeedback({ type: 'error', text: 'Failed to update notification statuses.' });
     }
   };
@@ -100,24 +117,31 @@ export default function AdminNotifications() {
 
     setSending(true);
     setFeedback(null);
+    const previousNotifs = queryClient.getQueryData<AppNotification[]>(
+      dashboardQueryKeys.adminNotifications(100)
+    );
+
+    const newDocRef = doc(collection(db, 'notifications'));
+    const payload = {
+      userId: recipientId,
+      title: title.trim(),
+      message: message.trim(),
+      read: false,
+      createdBy: currentUser?.uid || 'admin',
+      createdAt: serverTimestamp(),
+    };
+
+    // Optimistically prepend new notification to cache
+    queryClient.setQueryData<AppNotification[]>(
+      dashboardQueryKeys.adminNotifications(100),
+      (prev) => [
+        { id: newDocRef.id, ...payload, createdAt: new Date() } as AppNotification,
+        ...(prev || []),
+      ]
+    );
+
     try {
-      const payload = {
-        userId: recipientId,
-        title: title.trim(),
-        message: message.trim(),
-        read: false,
-        createdBy: currentUser?.uid || 'admin',
-        createdAt: serverTimestamp(),
-      };
-      const docRef = await addDoc(collection(db, 'notifications'), payload);
-      queryClient.setQueryData<AppNotification[]>(
-        dashboardQueryKeys.adminNotifications(100),
-        (prev) => [
-          { id: docRef.id, ...payload, createdAt: new Date() } as AppNotification,
-          ...(prev || []),
-        ]
-      );
-      invalidateAdminCaches(['notifications']);
+      await setDoc(newDocRef, payload);
       setTitle('');
       setMessage('');
       setRecipientId('');
@@ -127,6 +151,9 @@ export default function AdminNotifications() {
       });
     } catch (err: any) {
       console.error('Failed to send notification:', err);
+      if (previousNotifs) {
+        queryClient.setQueryData(dashboardQueryKeys.adminNotifications(100), previousNotifs);
+      }
       setFeedback({
         type: 'error',
         text: err?.message || 'Could not send notification.',

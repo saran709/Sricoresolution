@@ -76,43 +76,44 @@ export default function AdminDashboard() {
       value: number;
       total: number | null;
       icon: typeof Users;
-      color: string;
+      iconBg: string;
+      iconColor: string;
       link: string;
     }>
   > = {
     ADMIN: [
-      { name: 'Active Employees', value: stats.activeEmployees, total: stats.employees, icon: Users, color: 'bg-blue-500', link: '/admin/employees' },
-      { name: 'Mentors', value: stats.mentors, total: null, icon: Users, color: 'bg-indigo-500', link: '/admin/mentors' },
-      { name: 'Interns', value: stats.interns, total: null, icon: GraduationCap, color: 'bg-teal-500', link: '/admin/interns' },
-      { name: 'Clients', value: stats.clients, total: null, icon: Users, color: 'bg-cyan-500', link: '/admin/clients' },
-      { name: 'Active Projects', value: stats.activeProjects, total: stats.totalProjects, icon: Briefcase, color: 'bg-emerald-500', link: '/admin/projects' },
-      { name: 'Pending Enquiries', value: stats.pendingEnquiries, total: null, icon: MessageSquare, color: 'bg-amber-500', link: '/admin/enquiries' },
-      { name: 'Intern Applications', value: stats.internApplications, total: null, icon: GraduationCap, color: 'bg-purple-500', link: '/admin/internships' },
-      { name: 'Pending Payments', value: stats.pendingPayments, total: null, icon: FileText, color: 'bg-rose-500', link: '/admin/payments' },
+      { name: 'Active Employees', value: stats.activeEmployees, total: stats.employees, icon: Users, iconBg: 'bg-[#101828]', iconColor: 'text-[#F5B800]', link: '/admin/employees' },
+      { name: 'Mentors', value: stats.mentors, total: null, icon: Users, iconBg: 'bg-[#1D2939]', iconColor: 'text-[#F5B800]', link: '/admin/mentors' },
+      { name: 'Interns', value: stats.interns, total: null, icon: GraduationCap, iconBg: 'bg-[#1570EF]/10', iconColor: 'text-[#1570EF]', link: '/admin/interns' },
+      { name: 'Clients', value: stats.clients, total: null, icon: Users, iconBg: 'bg-[#101828]', iconColor: 'text-[#F5B800]', link: '/admin/clients' },
+      { name: 'Active Projects', value: stats.activeProjects, total: stats.totalProjects, icon: Briefcase, iconBg: 'bg-[#16A36A]/10', iconColor: 'text-[#16A36A]', link: '/admin/projects' },
+      { name: 'Pending Enquiries', value: stats.pendingEnquiries, total: null, icon: MessageSquare, iconBg: 'bg-[#F79009]/10', iconColor: 'text-[#F79009]', link: '/admin/enquiries' },
+      { name: 'Intern Applications', value: stats.internApplications, total: null, icon: GraduationCap, iconBg: 'bg-[#1570EF]/10', iconColor: 'text-[#1570EF]', link: '/admin/internships' },
+      { name: 'Pending Payments', value: stats.pendingPayments, total: null, icon: FileText, iconBg: 'bg-[#D92D20]/10', iconColor: 'text-[#D92D20]', link: '/admin/payments' },
     ],
     MENTOR: [
-      { name: 'Assigned Cohort Interns', value: stats.interns, total: null, icon: GraduationCap, color: 'bg-teal-500', link: '/admin/interns' },
-      { name: 'Pending Applications', value: stats.internApplications, total: null, icon: Users, color: 'bg-purple-500', link: '/admin/candidates' },
-      { name: 'Active Projects', value: stats.activeProjects, total: stats.totalProjects, icon: Briefcase, color: 'bg-emerald-500', link: '/admin/projects' },
-      { name: 'Tasks Under Review', value: tasks.filter((t) => t.status === 'REVIEW').length, total: tasks.length, icon: Clock, color: 'bg-amber-500', link: '/admin/reports' },
+      { name: 'Assigned Cohort Interns', value: stats.interns, total: null, icon: GraduationCap, iconBg: 'bg-[#101828]', iconColor: 'text-[#F5B800]', link: '/admin/interns' },
+      { name: 'Pending Applications', value: stats.internApplications, total: null, icon: Users, iconBg: 'bg-[#1570EF]/10', iconColor: 'text-[#1570EF]', link: '/admin/candidates' },
+      { name: 'Active Projects', value: stats.activeProjects, total: stats.totalProjects, icon: Briefcase, iconBg: 'bg-[#16A36A]/10', iconColor: 'text-[#16A36A]', link: '/admin/projects' },
+      { name: 'Tasks Under Review', value: tasks.filter((t) => t.status === 'REVIEW').length, total: tasks.length, icon: Clock, iconBg: 'bg-[#F79009]/10', iconColor: 'text-[#F79009]', link: '/admin/reports' },
     ],
     EMPLOYEE: [
-      { name: 'Active Projects', value: stats.activeProjects, total: stats.totalProjects, icon: Briefcase, color: 'bg-emerald-500', link: '/admin/projects' },
-      { name: 'Open Sprint Tasks', value: tasks.filter((t) => t.status !== 'COMPLETED').length, total: tasks.length, icon: Clock, color: 'bg-blue-500', link: '/admin/projects' },
-      { name: 'Active Team Members', value: stats.activeEmployees, total: stats.employees, icon: Users, color: 'bg-indigo-500', link: '/admin/employees' },
-      { name: 'Pending Enquiries', value: stats.pendingEnquiries, total: null, icon: MessageSquare, color: 'bg-amber-500', link: '/admin/enquiries' },
+      { name: 'Active Projects', value: stats.activeProjects, total: stats.totalProjects, icon: Briefcase, iconBg: 'bg-[#16A36A]/10', iconColor: 'text-[#16A36A]', link: '/admin/projects' },
+      { name: 'Open Sprint Tasks', value: tasks.filter((t) => t.status !== 'COMPLETED').length, total: tasks.length, icon: Clock, iconBg: 'bg-[#1570EF]/10', iconColor: 'text-[#1570EF]', link: '/admin/projects' },
+      { name: 'Active Team Members', value: stats.activeEmployees, total: stats.employees, icon: Users, iconBg: 'bg-[#101828]', iconColor: 'text-[#F5B800]', link: '/admin/employees' },
+      { name: 'Pending Enquiries', value: stats.pendingEnquiries, total: null, icon: MessageSquare, iconBg: 'bg-[#F79009]/10', iconColor: 'text-[#F79009]', link: '/admin/enquiries' },
     ],
     CLIENT: [
-      { name: 'Active Projects', value: stats.activeProjects, total: stats.totalProjects, icon: Briefcase, color: 'bg-emerald-500', link: '/admin/projects' },
-      { name: 'Pending Enquiries', value: stats.pendingEnquiries, total: null, icon: MessageSquare, color: 'bg-amber-500', link: '/admin/enquiries' },
-      { name: 'Pending Payments', value: stats.pendingPayments, total: null, icon: FileText, color: 'bg-rose-500', link: '/admin/payments' },
-      { name: 'Delivery Engineers', value: stats.activeEmployees, total: null, icon: Users, color: 'bg-blue-500', link: '/admin/employees' },
+      { name: 'Active Projects', value: stats.activeProjects, total: stats.totalProjects, icon: Briefcase, iconBg: 'bg-[#16A36A]/10', iconColor: 'text-[#16A36A]', link: '/admin/projects' },
+      { name: 'Pending Enquiries', value: stats.pendingEnquiries, total: null, icon: MessageSquare, iconBg: 'bg-[#F79009]/10', iconColor: 'text-[#F79009]', link: '/admin/enquiries' },
+      { name: 'Pending Payments', value: stats.pendingPayments, total: null, icon: FileText, iconBg: 'bg-[#D92D20]/10', iconColor: 'text-[#D92D20]', link: '/admin/payments' },
+      { name: 'Delivery Engineers', value: stats.activeEmployees, total: null, icon: Users, iconBg: 'bg-[#101828]', iconColor: 'text-[#F5B800]', link: '/admin/employees' },
     ],
     INTERN_STUDENT: [
-      { name: 'Open Internship Cohorts', value: stats.internApplications, total: null, icon: GraduationCap, color: 'bg-purple-500', link: '/admin/internships' },
-      { name: 'Available Mentors', value: stats.mentors, total: null, icon: Users, color: 'bg-indigo-500', link: '/admin/mentors' },
-      { name: 'Active Projects', value: stats.activeProjects, total: stats.totalProjects, icon: Briefcase, color: 'bg-emerald-500', link: '/admin/projects' },
-      { name: 'Active Assignments', value: tasks.length, total: null, icon: Clock, color: 'bg-amber-500', link: '/admin/reports' },
+      { name: 'Open Internship Cohorts', value: stats.internApplications, total: null, icon: GraduationCap, iconBg: 'bg-[#101828]', iconColor: 'text-[#F5B800]', link: '/admin/internships' },
+      { name: 'Available Mentors', value: stats.mentors, total: null, icon: Users, iconBg: 'bg-[#1570EF]/10', iconColor: 'text-[#1570EF]', link: '/admin/mentors' },
+      { name: 'Active Projects', value: stats.activeProjects, total: stats.totalProjects, icon: Briefcase, iconBg: 'bg-[#16A36A]/10', iconColor: 'text-[#16A36A]', link: '/admin/projects' },
+      { name: 'Active Assignments', value: tasks.length, total: null, icon: Clock, iconBg: 'bg-[#F79009]/10', iconColor: 'text-[#F79009]', link: '/admin/reports' },
     ],
   };
 
@@ -165,15 +166,15 @@ export default function AdminDashboard() {
                   userProfile: userProfile as any,
                 })
               }
-              className="bg-white dark:bg-slate-900 p-6 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm hover:shadow-md transition-shadow flex items-center gap-4 group"
+              className="bg-white dark:bg-slate-900 p-6 rounded-xl border border-[var(--border-color)] hover:border-[#F5B800] shadow-xs transition-colors flex items-center gap-4 group"
             >
-              <div className={`p-4 rounded-xl ${stat.color} bg-opacity-10 group-hover:scale-105 transition-transform`}>
-                <stat.icon className={`w-8 h-8 ${stat.color.replace('bg-', 'text-')}`} />
+              <div className={`p-3.5 rounded-xl ${stat.iconBg} shrink-0`}>
+                <stat.icon className={`w-7 h-7 ${stat.iconColor}`} />
               </div>
               <div>
-                <p className="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">{stat.name}</p>
+                <p className="text-xs font-semibold uppercase tracking-wider text-[var(--text-secondary)]">{stat.name}</p>
                 <div className="flex items-baseline gap-2 mt-1">
-                  <p className="text-3xl font-extrabold text-slate-900 dark:text-white tabular-nums">{stat.value}</p>
+                  <p className="text-3xl font-extrabold text-[var(--text-primary)] tabular-nums">{stat.value}</p>
                   {stat.total !== null && (
                     <p className="text-xs text-slate-400 font-medium tabular-nums">/ {stat.total} total</p>
                   )}

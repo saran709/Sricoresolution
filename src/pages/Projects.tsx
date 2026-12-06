@@ -1,6 +1,7 @@
 import React, { useEffect, useState, useMemo } from 'react';
-import { collection, query, where, onSnapshot } from 'firebase/firestore';
+import { collection, query, where, limit, QuerySnapshot, DocumentData } from 'firebase/firestore';
 import { db } from '../lib/firebase';
+import { getDocsWithCacheHint } from '../lib/firestoreFast';
 import { Container } from '../components/ui/Container';
 import { SectionHeader } from '../components/ui/SectionHeader';
 import { CTASection } from '../components/ui/CTASection';
@@ -294,64 +295,82 @@ export default function Projects() {
   }, []);
 
   useEffect(() => {
-    setLoading(true);
-    try {
-      // Query projects approved for public portfolio showcase
-      const q = query(collection(db, 'projects'), where('portfolioVisibility', '==', true));
+    let cancelled = false;
+    // Immediately render default portfolio items so the public page never blocks on a cold network request
+    setProjects((prev) => (prev.length > 0 ? prev : defaultPortfolioProjects));
+    setLoading(false);
 
-      const unsubscribe = onSnapshot(
-        q,
-        (snapshot) => {
-          if (!snapshot.empty) {
-            const list: Project[] = [];
-            snapshot.forEach((docSnap) => {
-              const data = docSnap.data();
-              const projectItem = {
-                id: docSnap.id,
-                projectCode: data.projectCode || `SRI-${docSnap.id.slice(0, 4).toUpperCase()}`,
-                projectTitle: data.projectTitle || data.name || 'Sricore Project',
-                projectSlug: data.projectSlug || docSnap.id,
-                name: data.projectTitle || data.name || 'Sricore Project',
-                description: data.projectDescription || data.description || '',
-                projectDescription: data.projectDescription || data.description || '',
-                projectCategory: data.projectCategory || 'Engineering & Software',
-                departmentId: data.departmentId || '',
-                imageUrl:
-                  data.imageUrl ||
-                  getProjectWebImage(data.projectSlug || docSnap.id, data.projectCategory),
-                projectType: data.projectType || 'software',
-                technologyStack: data.technologyStack || [],
-                portfolioVisibility: true,
-                featured: data.featured || false,
-                createdAt: data.createdAt,
-                updatedAt: data.updatedAt,
-                status: 'active',
-              } as Project;
+    const mapSnapshotToProjects = (snapshot: QuerySnapshot<DocumentData>): Project[] => {
+      const list: Project[] = [];
+      snapshot.forEach((docSnap) => {
+        const data = docSnap.data();
+        const projectItem = {
+          id: docSnap.id,
+          projectCode: data.projectCode || `SRI-${docSnap.id.slice(0, 4).toUpperCase()}`,
+          projectTitle: data.projectTitle || data.name || 'Sricore Project',
+          projectSlug: data.projectSlug || docSnap.id,
+          name: data.projectTitle || data.name || 'Sricore Project',
+          description: data.projectDescription || data.description || '',
+          projectDescription: data.projectDescription || data.description || '',
+          projectCategory: data.projectCategory || 'Engineering & Software',
+          departmentId: data.departmentId || '',
+          imageUrl:
+            data.imageUrl ||
+            getProjectWebImage(data.projectSlug || docSnap.id, data.projectCategory),
+          projectType: data.projectType || 'software',
+          technologyStack: data.technologyStack || [],
+          portfolioVisibility: true,
+          featured: data.featured || false,
+          createdAt: data.createdAt,
+          updatedAt: data.updatedAt,
+          status: 'active',
+        } as Project;
 
-              if (!isExcludedProject(projectItem)) {
-                list.push(projectItem);
-              }
-            });
-            setProjects(list);
-          } else {
-            // If Firestore collection has not yet been populated, display approved historical inventory
-            setProjects(defaultPortfolioProjects);
+        if (!isExcludedProject(projectItem)) {
+          list.push(projectItem);
+        }
+      });
+      return list;
+    };
+
+    const loadPortfolioProjects = async () => {
+      try {
+        const q = query(
+          collection(db, 'projects'),
+          where('portfolioVisibility', '==', true),
+          limit(100)
+        );
+        const snapshot = await getDocsWithCacheHint(q, (cachedSnap) => {
+          if (cancelled || cachedSnap.empty) return;
+          const cachedList = mapSnapshotToProjects(cachedSnap);
+          if (cachedList.length > 0) {
+            setProjects(cachedList);
           }
-          setLoading(false);
-        },
-        (err) => {
-          console.warn('Public portfolio live listener note:', err);
+        });
+
+        if (cancelled) return;
+        if (!snapshot.empty) {
+          const freshList = mapSnapshotToProjects(snapshot);
+          setProjects(freshList.length > 0 ? freshList : defaultPortfolioProjects);
+        } else {
           setProjects(defaultPortfolioProjects);
+        }
+      } catch (err) {
+        console.warn('Public portfolio fetch note:', err);
+        if (!cancelled) {
+          setProjects(defaultPortfolioProjects);
+        }
+      } finally {
+        if (!cancelled) {
           setLoading(false);
         }
-      );
+      }
+    };
 
-      return () => unsubscribe();
-    } catch (err) {
-      console.warn('Firestore initialization notice:', err);
-      setProjects(defaultPortfolioProjects);
-      setLoading(false);
-    }
+    void loadPortfolioProjects();
+    return () => {
+      cancelled = true;
+    };
   }, [defaultPortfolioProjects]);
 
   // Precompute classified categories per project from schema fields

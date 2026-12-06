@@ -111,6 +111,25 @@ export default function ClientDashboard() {
     }
 
     setIsSubmittingLink(true);
+    const cacheKey = ['client-dashboard', userProfile.uid];
+    const previousData = queryClient.getQueryData<any>(cacheKey);
+    const optimisticDoc = {
+      id: `temp_${Date.now()}`,
+      ownerId: userProfile.uid,
+      title: trimmedTitle,
+      fileUrl: linkCheck.normalizedUrl,
+      accessLevel: 'client',
+      documentType: docType,
+      createdAt: new Date(),
+    };
+
+    if (previousData) {
+      queryClient.setQueryData(cacheKey, {
+        ...previousData,
+        documents: [optimisticDoc, ...(previousData.documents || [])],
+      });
+    }
+
     try {
       const docRef = await addDoc(collection(db, 'documents'), {
         ownerId: userProfile.uid,
@@ -121,7 +140,20 @@ export default function ClientDashboard() {
         createdAt: serverTimestamp(),
       });
 
-      await logActivity(
+      if (previousData) {
+        queryClient.setQueryData(cacheKey, (curr: any) =>
+          curr
+            ? {
+                ...curr,
+                documents: (curr.documents || []).map((d: any) =>
+                  d.id === optimisticDoc.id ? { ...d, id: docRef.id } : d
+                ),
+              }
+            : curr
+        );
+      }
+
+      void logActivity(
         'DOCUMENT_LINK_SUBMITTED',
         userProfile.uid,
         docRef.id,
@@ -129,7 +161,6 @@ export default function ClientDashboard() {
         `Client submitted open-to-view document link: ${trimmedTitle}`
       );
 
-      queryClient.invalidateQueries({ queryKey: ['client-dashboard', userProfile.uid] });
       setDocTitle('');
       setDocLink('');
       setOpenAccessConfirmed(false);
@@ -140,6 +171,9 @@ export default function ClientDashboard() {
       });
     } catch (err) {
       console.error('Client document link error:', err);
+      if (previousData) {
+        queryClient.setQueryData(cacheKey, previousData);
+      }
       setStatusBanner({
         type: 'error',
         message: 'Could not save document link. Please try again.',
@@ -224,10 +258,10 @@ export default function ClientDashboard() {
             </div>
 
             <div
-              className="bg-white dark:bg-slate-900 p-6 rounded-xl border border-slate-200 dark:border-slate-800 shadow-sm flex items-center gap-4 cursor-pointer hover:border-indigo-400 transition-colors"
+              className="bg-white dark:bg-slate-900 p-6 rounded-xl border border-slate-200 dark:border-slate-800 shadow-sm flex items-center gap-4 cursor-pointer hover:border-[#F5B800] transition-colors"
               onClick={() => setActiveTab('payments')}
             >
-              <div className="p-4 rounded-lg bg-indigo-50 dark:bg-indigo-950/50 text-indigo-600 dark:text-indigo-400">
+              <div className="p-4 rounded-lg bg-[#F79009]/10 text-[#F79009]">
                 <CreditCard className="w-6 h-6" />
               </div>
               <div>
@@ -241,10 +275,10 @@ export default function ClientDashboard() {
             </div>
 
             <div
-              className="bg-white dark:bg-slate-900 p-6 rounded-xl border border-slate-200 dark:border-slate-800 shadow-sm flex items-center gap-4 cursor-pointer hover:border-amber-400 transition-colors"
+              className="bg-white dark:bg-slate-900 p-6 rounded-xl border border-slate-200 dark:border-slate-800 shadow-sm flex items-center gap-4 cursor-pointer hover:border-[#F5B800] transition-colors"
               onClick={() => setActiveTab('payments')}
             >
-              <div className="p-4 rounded-lg bg-amber-50 dark:bg-amber-950/50 text-amber-600 dark:text-amber-400">
+              <div className="p-4 rounded-lg bg-[#101828] text-[#F5B800]">
                 <CreditCard className="w-6 h-6" />
               </div>
               <div>
@@ -327,7 +361,33 @@ export default function ClientDashboard() {
                       </span>
                     </div>
 
-                    <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mt-6 p-4 bg-slate-50 dark:bg-slate-800/50 rounded-lg border border-slate-100 dark:border-slate-700/60">
+                    <div className="mt-4">
+                      <div className="flex items-center justify-between text-xs font-medium text-slate-600 dark:text-slate-300 mb-1.5">
+                        <span>Milestone Progress</span>
+                        <span className="font-bold tabular-nums">
+                          {project.status === 'completed'
+                            ? 100
+                            : Math.min(100, Math.max(0, Number(project.progressPercentage ?? 0)))}
+                          %
+                        </span>
+                      </div>
+                      <div className="w-full h-2 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden">
+                        <div
+                          className={`h-full transition-all duration-300 ${
+                            project.status === 'completed' ? 'bg-[var(--status-success)]' : 'bg-[#F5B800]'
+                          }`}
+                          style={{
+                            width: `${
+                              project.status === 'completed'
+                                ? 100
+                                : Math.min(100, Math.max(0, Number(project.progressPercentage ?? 0)))
+                            }%`,
+                          }}
+                        />
+                      </div>
+                    </div>
+
+                    <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mt-4 p-4 bg-slate-50 dark:bg-slate-800/50 rounded-lg border border-slate-100 dark:border-slate-700/60">
                       <div className="md:col-span-2">
                         <p className="text-xs font-medium text-slate-500 dark:text-slate-400 uppercase tracking-wider">
                           Current Stage

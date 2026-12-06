@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { collection, onSnapshot, addDoc, deleteDoc, doc, serverTimestamp, query, orderBy } from 'firebase/firestore';
+import { collection, onSnapshot, addDoc, deleteDoc, doc, serverTimestamp, query, orderBy, limit } from 'firebase/firestore';
 import { db } from '../../lib/firebase';
 import { Announcement, UserRole } from '../../types';
 import { Button } from '../../components/ui/Button';
@@ -27,7 +27,7 @@ export default function Announcements() {
 
   useEffect(() => {
     setLoading(true);
-    const q = query(collection(db, 'announcements'), orderBy('createdAt', 'desc'));
+    const q = query(collection(db, 'announcements'), orderBy('createdAt', 'desc'), limit(100));
     const unsubscribe = onSnapshot(q, (snapshot) => {
       const list: Announcement[] = snapshot.docs.map(d => ({ id: d.id, ...d.data() } as Announcement));
       setAnnouncements(list);

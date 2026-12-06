@@ -1,15 +1,18 @@
 import React, { useEffect, useState, useMemo } from 'react';
 import { 
   collection, 
+  query,
+  limit,
   onSnapshot, 
   doc, 
   updateDoc, 
-  addDoc, 
   deleteDoc, 
   serverTimestamp, 
   setDoc 
 } from 'firebase/firestore';
 import { db } from '../../lib/firebase';
+import { queryClient } from '../../lib/queryClient';
+import { dashboardQueryKeys, invalidateAdminCaches } from '../../hooks/useDashboardQueries';
 import { sanitizeSafeHttpUrl } from '../../components/ui/DriveLinkInput';
 import { 
   Project, 
@@ -95,8 +98,12 @@ const VERIFICATION_OPTIONS: { value: DataVerificationStatus; label: string }[] =
 export default function AdminProjects() {
   const { userProfile, currentUser } = useAuth();
   const [searchParams] = useSearchParams();
-  const [projects, setProjects] = useState<Project[]>([]);
-  const [loading, setLoading] = useState(true);
+  const [projects, setProjects] = useState<Project[]>(
+    () => queryClient.getQueryData<Project[]>(dashboardQueryKeys.adminProjects) || []
+  );
+  const [loading, setLoading] = useState(
+    () => !queryClient.getQueryData<Project[]>(dashboardQueryKeys.adminProjects)
+  );
 
   // Filters & Search
   const [searchTerm, setSearchTerm] = useState(() => searchParams.get('search') || '');
@@ -168,10 +175,10 @@ export default function AdminProjects() {
     verificationNotes: ''
   });
 
-  // Real-time Firestore Listener
+  // Real-time Firestore Listener (bounded & synced with TanStack Query cache)
   useEffect(() => {
-    setLoading(true);
-    const unsubscribe = onSnapshot(collection(db, 'projects'), (snapshot) => {
+    const q = query(collection(db, 'projects'), limit(300));
+    const unsubscribe = onSnapshot(q, (snapshot) => {
       const items: Project[] = [];
       snapshot.forEach(docSnap => {
         const data = docSnap.data();
@@ -231,6 +238,7 @@ export default function AdminProjects() {
       // Sort with newest or code order
       items.sort((a, b) => (a.projectCode || '').localeCompare(b.projectCode || ''));
       setProjects(items);
+      queryClient.setQueryData(dashboardQueryKeys.adminProjects, items);
       setLoading(false);
     }, (err) => {
       console.error("Error listening to projects:", err);
@@ -493,22 +501,32 @@ export default function AdminProjects() {
     }
   };
 
-  // Toggle Visibility directly from table
+  // Toggle Visibility directly from table (optimistic update)
   const handleToggleVisibility = async (project: Project) => {
     if (!project.id) return;
     const newVisibility = !project.portfolioVisibility;
+    const previousProjects = projects;
+    const nextProjects = projects.map((p) =>
+      p.id === project.id ? { ...p, portfolioVisibility: newVisibility } : p
+    );
+    setProjects(nextProjects);
+    queryClient.setQueryData(dashboardQueryKeys.adminProjects, nextProjects);
+    setFeedback({
+      message: `Project "${project.projectTitle || project.name}" portfolio visibility set to ${newVisibility ? 'PUBLIC' : 'CONFIDENTIAL / PRIVATE'}.`,
+      type: 'info'
+    });
+    setTimeout(() => setFeedback(null), 4000);
+
     try {
       await updateDoc(doc(db, 'projects', project.id), {
         portfolioVisibility: newVisibility,
         updatedAt: serverTimestamp()
       });
-      setFeedback({
-        message: `Project "${project.projectTitle || project.name}" portfolio visibility set to ${newVisibility ? 'PUBLIC' : 'CONFIDENTIAL / PRIVATE'}.`,
-        type: 'info'
-      });
-      setTimeout(() => setFeedback(null), 4000);
+      invalidateAdminCaches(['overview']);
     } catch (err: any) {
       console.error("Error updating visibility:", err);
+      setProjects(previousProjects);
+      queryClient.setQueryData(dashboardQueryKeys.adminProjects, previousProjects);
     }
   };
 

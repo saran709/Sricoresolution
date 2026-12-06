@@ -1,14 +1,13 @@
 import React, { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { createUserWithEmailAndPassword, signInWithPopup, GoogleAuthProvider } from 'firebase/auth';
+import { createUserWithEmailAndPassword } from 'firebase/auth';
 import { doc, setDoc, serverTimestamp } from 'firebase/firestore';
 import { auth, db } from '../../lib/firebase';
+import { PublicSignupRole, signInWithGoogleResilient } from '../../lib/googleAuth';
 import { useAuth } from '../../contexts/AuthContext';
 import { Input } from '../../components/ui/Input';
 import { Button } from '../../components/ui/Button';
 import { Eye, EyeOff, AlertCircle, CheckCircle2, Info } from 'lucide-react';
-
-type PublicSignupRole = 'INTERN_STUDENT' | 'CLIENT';
 
 export default function Register() {
   const { currentUser, isAdmin, loading: authLoading } = useAuth();
@@ -35,6 +34,10 @@ export default function Register() {
   const formatAuthError = (err: any) => {
     const code = err?.code || '';
     switch (code) {
+      case 'auth/popup-blocked':
+        return 'Your browser blocked the Google sign-up popup window. Please allow popups for this site in your browser address bar and try again.';
+      case 'auth/cancelled-popup-request':
+        return 'Another Google sign-up window is already open. Please complete or close that window.';
       case 'auth/unauthorized-domain':
         return 'Google sign-up is unavailable from this browser address. Complete the email form below to register immediately.';
       case 'auth/email-already-in-use':
@@ -109,22 +112,22 @@ export default function Register() {
   const passwordsMatch = confirmPassword.length > 0 && password === confirmPassword;
 
   return (
-    <div className="min-h-[80vh] flex items-center justify-center bg-slate-50 dark:bg-slate-950 py-12 px-4 sm:px-6 lg:px-8 transition-colors">
-      <div className="max-w-xl w-full space-y-6 bg-white dark:bg-slate-900 p-8 sm:p-10 rounded-2xl shadow-xl border border-slate-100 dark:border-slate-800">
+    <div className="min-h-[80vh] flex items-center justify-center bg-[var(--bg-secondary)] py-12 px-4 sm:px-6 lg:px-8 transition-colors">
+      <div className="max-w-xl w-full space-y-6 bg-[var(--bg-card)] p-8 sm:p-10 rounded-2xl shadow-xl border border-[var(--border-color)]">
         <div className="text-center">
           <Link to="/" className="inline-block mb-3">
-            <span className="text-2xl font-black tracking-tight text-slate-900 dark:text-white">
-              SRICORE<span className="text-amber-600 dark:text-amber-400">SOLUTIONS</span>
+            <span className="text-2xl font-black tracking-tight text-[var(--text-primary)]">
+              SRICORE<span className="text-[#F5B800]">SOLUTIONS</span>
             </span>
           </Link>
-          <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-900 dark:text-white">
+          <h1 className="text-2xl sm:text-3xl font-extrabold text-[var(--text-primary)]">
             Create an Account
           </h1>
-          <p className="mt-2 text-sm text-slate-600 dark:text-slate-400">
+          <p className="mt-2 text-sm text-[var(--text-secondary)]">
             Already have an account?{' '}
             <Link
               to="/login"
-              className="font-semibold text-amber-700 dark:text-amber-400 hover:underline transition-colors"
+              className="font-semibold text-amber-700 dark:text-[#F5B800] hover:underline transition-colors"
             >
               Sign in here
             </Link>
@@ -140,7 +143,7 @@ export default function Register() {
 
         {/* Role Selector First so Google Sign Up picks the intended workspace immediately */}
         <div>
-          <label className="block text-sm font-semibold text-slate-800 dark:text-slate-200 mb-1.5">
+          <label className="block text-sm font-semibold text-[var(--text-primary)] mb-1.5">
             Step 1: Choose how you will use Sricore
           </label>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -149,19 +152,19 @@ export default function Register() {
               onClick={() => setRole('INTERN_STUDENT')}
               className={`p-3.5 rounded-xl border text-left transition-all cursor-pointer ${
                 role === 'INTERN_STUDENT'
-                  ? 'border-amber-600 bg-amber-50/70 dark:bg-amber-950/30 ring-2 ring-amber-500/20'
-                  : 'border-slate-200 dark:border-slate-700 hover:border-slate-300 bg-white dark:bg-slate-800'
+                  ? 'border-[#F5B800] bg-[var(--bg-hover)] ring-2 ring-[#F5B800]/25'
+                  : 'border-[var(--border-color)] hover:bg-[var(--bg-hover)] bg-[var(--bg-secondary)]'
               }`}
             >
               <div className="flex items-center justify-between mb-1">
-                <span className="font-bold text-sm text-slate-900 dark:text-white">
+                <span className="font-bold text-sm text-[var(--text-primary)]">
                   Student / Intern
                 </span>
                 {role === 'INTERN_STUDENT' && (
-                  <CheckCircle2 className="w-4 h-4 text-amber-600 dark:text-amber-400" />
+                  <CheckCircle2 className="w-4 h-4 text-[#F5B800]" />
                 )}
               </div>
-              <p className="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
+              <p className="text-xs text-[var(--text-secondary)] leading-relaxed">
                 Apply for internships, submit assignments, view mentor feedback, and track certificates.
               </p>
             </button>
@@ -171,26 +174,26 @@ export default function Register() {
               onClick={() => setRole('CLIENT')}
               className={`p-3.5 rounded-xl border text-left transition-all cursor-pointer ${
                 role === 'CLIENT'
-                  ? 'border-amber-600 bg-amber-50/70 dark:bg-amber-950/30 ring-2 ring-amber-500/20'
-                  : 'border-slate-200 dark:border-slate-700 hover:border-slate-300 bg-white dark:bg-slate-800'
+                  ? 'border-[#F5B800] bg-[var(--bg-hover)] ring-2 ring-[#F5B800]/25'
+                  : 'border-[var(--border-color)] hover:bg-[var(--bg-hover)] bg-[var(--bg-secondary)]'
               }`}
             >
               <div className="flex items-center justify-between mb-1">
-                <span className="font-bold text-sm text-slate-900 dark:text-white">
+                <span className="font-bold text-sm text-[var(--text-primary)]">
                   Client / Business Partner
                 </span>
                 {role === 'CLIENT' && (
-                  <CheckCircle2 className="w-4 h-4 text-amber-600 dark:text-amber-400" />
+                  <CheckCircle2 className="w-4 h-4 text-[#F5B800]" />
                 )}
               </div>
-              <p className="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
+              <p className="text-xs text-[var(--text-secondary)] leading-relaxed">
                 Request commercial software, hardware/IoT, or AI quotes, track milestones, and manage invoices.
               </p>
             </button>
           </div>
 
-          <div className="mt-2.5 flex items-start gap-2 text-xs text-slate-500 dark:text-slate-400">
-            <Info className="w-3.5 h-3.5 text-slate-400 shrink-0 mt-0.5" />
+          <div className="mt-2.5 flex items-start gap-2 text-xs text-[var(--text-secondary)]">
+            <Info className="w-3.5 h-3.5 text-[#F5B800] shrink-0 mt-0.5" />
             <span>
               <strong>Staff Engineers & Mentors:</strong> sign up or sign in using your work email,
               and contact your Administrator if your team role needs activation.
@@ -203,38 +206,19 @@ export default function Register() {
           <button
             type="button"
             onClick={async () => {
-              setError('');
-              setLoading(true);
               try {
-                const provider = new GoogleAuthProvider();
-                const userCredential = await signInWithPopup(auth, provider);
-                const user = userCredential.user;
-
-                const names = (user.displayName || '').split(' ');
-                const userEmail = (user.email || '').toLowerCase().trim();
-                const isAdminEmail = Boolean(
-                  user.emailVerified && userEmail === 'saranramesh709@gmail.com'
-                );
-                const assignedRole = isAdminEmail ? 'ADMIN' : role;
-
-                await setDoc(
-                  doc(db, 'users', user.uid),
-                  {
-                    uid: user.uid,
-                    email: user.email,
-                    firstName: names[0] || 'User',
-                    lastName: names.slice(1).join(' ') || '',
-                    role: assignedRole,
-                    canonicalRole: assignedRole,
-                    createdAt: serverTimestamp(),
-                    updatedAt: serverTimestamp(),
-                    isActive: true,
-                    status: 'active',
-                  },
-                  { merge: true }
-                );
-
-                navigate(isAdminEmail ? '/admin' : '/dashboard');
+                // Initiate popup/redirect BEFORE setting React state so the browser user-gesture token is preserved
+                const signUpPromise = signInWithGoogleResilient({ preferredRole: role });
+                setError('');
+                setLoading(true);
+                const { credential, redirecting } = await signUpPromise;
+                if (!redirecting && credential?.user) {
+                  const userEmail = (credential.user.email || '').toLowerCase().trim();
+                  const isAdminEmail = Boolean(
+                    credential.user.emailVerified && userEmail === 'saranramesh709@gmail.com'
+                  );
+                  navigate(isAdminEmail ? '/admin' : '/dashboard');
+                }
               } catch (err: any) {
                 console.error('Google registration error:', err);
                 if (err?.code === 'auth/popup-closed-by-user') {
@@ -247,7 +231,7 @@ export default function Register() {
               }
             }}
             disabled={loading}
-            className="w-full flex items-center justify-center gap-3 py-2.5 px-4 border border-slate-300 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-100 font-semibold text-sm shadow-sm transition-colors disabled:opacity-50 cursor-pointer"
+            className="w-full flex items-center justify-center gap-3 py-2.5 px-4 border border-[var(--border-color)] rounded-lg bg-[var(--bg-card)] hover:bg-[var(--bg-hover)] text-[var(--text-primary)] font-semibold text-sm shadow-xs transition-colors disabled:opacity-50 cursor-pointer"
           >
             <svg className="w-5 h-5" viewBox="0 0 24 24" aria-hidden="true">
               <path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z" />
@@ -260,10 +244,10 @@ export default function Register() {
 
           <div className="relative my-5">
             <div className="absolute inset-0 flex items-center">
-              <div className="w-full border-t border-slate-200 dark:border-slate-700" />
+              <div className="w-full border-t border-[var(--border-color)]" />
             </div>
             <div className="relative flex justify-center text-xs uppercase">
-              <span className="bg-white dark:bg-slate-900 px-3 text-slate-500 dark:text-slate-400 font-medium">
+              <span className="bg-[var(--bg-card)] px-3 text-[var(--text-secondary)] font-medium">
                 Or Step 2: Register with email
               </span>
             </div>

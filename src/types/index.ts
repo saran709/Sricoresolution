@@ -242,8 +242,13 @@ export interface InternshipProgram {
 export interface InternshipApplication {
   id?: string;
   candidateId: string;
+  candidateName?: string;
+  candidateEmail?: string;
   programId: string;
+  programTitle?: string;
   resumeUrl?: string;
+  portfolioUrl?: string;
+  skills?: string;
   education?: string;
   status: 
     | 'internship_enquiry' 
@@ -263,6 +268,7 @@ export interface InternshipApplication {
     | 'certificate'
     | 'rejected';
   createdAt: any;
+  updatedAt?: any;
 }
 
 export interface Enquiry {

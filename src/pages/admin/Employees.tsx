@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { collection, query, where, onSnapshot, doc, updateDoc, deleteDoc, serverTimestamp, setDoc } from 'firebase/firestore';
+import { collection, query, where, onSnapshot, doc, updateDoc, deleteDoc, serverTimestamp, setDoc, limit } from 'firebase/firestore';
 import { db } from '../../lib/firebase';
 import { UserRole, User, Department } from '../../types';
 import { Button } from '../../components/ui/Button';
@@ -44,12 +44,13 @@ export default function Employees() {
   const [error, setError] = useState('');
   const [feedback, setFeedback] = useState<{ message: string; type: 'success' | 'error' } | null>(null);
 
-  // 1. Real-time employees listener
+  // 1. Real-time employees listener (bounded)
   useEffect(() => {
     setLoading(true);
     const q = query(
       collection(db, 'users'),
-      where('role', 'in', ['EMPLOYEE', 'MENTOR', 'ADMINISTRATOR'])
+      where('role', 'in', ['EMPLOYEE', 'MENTOR', 'ADMINISTRATOR']),
+      limit(400)
     );
 
     const unsubscribeEmps = onSnapshot(q, (snapshot) => {
@@ -65,16 +66,16 @@ export default function Employees() {
       setLoading(false);
     });
 
-    // 2. Real-time departments listener
-    const unsubscribeDepts = onSnapshot(collection(db, 'departments'), (snapshot) => {
+    // 2. Real-time departments listener (bounded)
+    const unsubscribeDepts = onSnapshot(query(collection(db, 'departments'), limit(150)), (snapshot) => {
       const depts: Department[] = snapshot.docs.map(d => ({ id: d.id, ...d.data() } as Department));
       setDepartments(depts);
     }, (err) => {
       console.warn("Realtime departments listener error:", err);
     });
 
-    // 3. Real-time mentors listener
-    const qMentors = query(collection(db, 'users'), where('role', '==', 'MENTOR'));
+    // 3. Real-time mentors listener (bounded)
+    const qMentors = query(collection(db, 'users'), where('role', '==', 'MENTOR'), limit(200));
     const unsubscribeMentors = onSnapshot(qMentors, (snapshot) => {
       const mentorList: User[] = snapshot.docs.map(d => ({ id: d.id, ...d.data() } as User));
       setMentors(mentorList);
@@ -143,6 +144,13 @@ export default function Employees() {
     setError('');
 
     try {
+      const canonicalRole =
+        formData.role === 'ADMINISTRATOR'
+          ? 'ADMIN'
+          : formData.role === 'MENTOR'
+          ? 'MENTOR'
+          : 'EMPLOYEE';
+
       if (editingEmployee && editingEmployee.id) {
         // Update existing employee
         const userRef = doc(db, 'users', editingEmployee.id);
@@ -156,6 +164,7 @@ export default function Employees() {
           lastName: cleanLast,
           phone: formData.phone.trim(),
           role: formData.role,
+          canonicalRole,
           departmentId: formData.departmentId,
           mentorId: formData.mentorId || '',
           position: formData.position.trim(),
@@ -183,11 +192,14 @@ export default function Employees() {
         // Create new employee
         const userRef = doc(collection(db, 'users'));
         const newPayload = {
+          uid: userRef.id,
+          id: userRef.id,
           email: cleanEmail,
           firstName: cleanFirst,
           lastName: cleanLast,
           phone: formData.phone.trim(),
           role: formData.role,
+          canonicalRole,
           departmentId: formData.departmentId,
           mentorId: formData.mentorId || '',
           position: formData.position.trim(),

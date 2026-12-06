@@ -1,154 +1,214 @@
-import React, { useState, useEffect } from 'react';
-import { collection, query, orderBy, getDocs, doc, updateDoc, serverTimestamp } from 'firebase/firestore';
+import React, { useMemo, useState } from 'react';
+import { doc, updateDoc, serverTimestamp } from 'firebase/firestore';
 import { db } from '../../lib/firebase';
 import { Payment } from '../../types';
-import { DollarSign, Search, CheckCircle, XCircle, AlertCircle, RefreshCw } from 'lucide-react';
+import { DollarSign, Search, CheckCircle, AlertCircle, RefreshCw, CheckCircle2, ShieldAlert } from 'lucide-react';
 import { Button } from '../../components/ui/Button';
 import { logActivity } from '../../lib/activityLogger';
 import { useAuth } from '../../contexts/AuthContext';
 import { ShimmerTableRows } from '../../components/ui/DashboardSuspense';
 import { sanitizeSafeHttpUrl } from '../../components/ui/DriveLinkInput';
+import { queryClient } from '../../lib/queryClient';
+import { dashboardQueryKeys, invalidateAdminCaches, useAdminPayments } from '../../hooks/useDashboardQueries';
 
 export default function AdminPayments() {
   const { userProfile } = useAuth();
-  const [payments, setPayments] = useState<Payment[]>([]);
-  const [loading, setLoading] = useState(true);
+  const { data: rawPayments = [], isLoading: loading } = useAdminPayments();
+  const payments = rawPayments as Payment[];
   const [searchTerm, setSearchTerm] = useState('');
+  const [feedback, setFeedback] = useState<{ message: string; type: 'success' | 'error' } | null>(null);
 
-  // Dashboard stats
-  const [stats, setStats] = useState({
-    totalCollected: 0,
-    pending: 0,
-    successful: 0,
-    failed: 0,
-    refunds: 0,
-    internshipRevenue: 0,
-    projectRevenue: 0
-  });
+  const stats = useMemo(() => {
+    let totalCollected = 0;
+    let pending = 0;
+    let successful = 0;
+    let failed = 0;
+    let refunds = 0;
+    let internshipRevenue = 0;
+    let projectRevenue = 0;
 
-  useEffect(() => {
-    fetchPayments();
-  }, []);
-
-  const fetchPayments = async () => {
-    setLoading(true);
-    try {
-      const q = query(collection(db, 'payments'), orderBy('createdAt', 'desc'));
-      const snapshot = await getDocs(q);
-      const items: Payment[] = [];
-      
-      let totalCollected = 0;
-      let pending = 0;
-      let successful = 0;
-      let failed = 0;
-      let refunds = 0;
-      let internshipRevenue = 0;
-      let projectRevenue = 0;
-
-      snapshot.forEach(doc => {
-        const data = doc.data() as Payment;
-        items.push({ id: doc.id, ...data });
-        
-        if (data.status === 'SUCCESS') {
-          totalCollected += data.amount || 0;
-          successful++;
-          if (data.paymentType === 'internship_fee') internshipRevenue += data.amount || 0;
-          if (data.paymentType === 'advance' || data.paymentType === 'milestone' || data.paymentType === 'final') projectRevenue += data.amount || 0;
-        } else if (data.status === 'PENDING' || data.status === 'INITIATED') {
-          pending++;
-        } else if (data.status === 'FAILED') {
-          failed++;
-        } else if (data.status === 'REFUNDED') {
-          refunds++;
+    payments.forEach((data) => {
+      if (data.status === 'SUCCESS') {
+        totalCollected += data.amount || 0;
+        successful++;
+        if (data.paymentType === 'internship_fee') internshipRevenue += data.amount || 0;
+        if (
+          data.paymentType === 'advance' ||
+          data.paymentType === 'milestone' ||
+          data.paymentType === 'final'
+        ) {
+          projectRevenue += data.amount || 0;
         }
-      });
-      
-      setPayments(items);
-      setStats({
-        totalCollected, pending, successful, failed, refunds, internshipRevenue, projectRevenue
-      });
-    } catch (error) {
-      console.error("Error fetching payments:", error);
-    } finally {
-      setLoading(false);
-    }
+      } else if (data.status === 'PENDING' || data.status === 'INITIATED') {
+        pending++;
+      } else if (data.status === 'FAILED') {
+        failed++;
+      } else if (data.status === 'REFUNDED') {
+        refunds++;
+      }
+    });
+
+    return {
+      totalCollected,
+      pending,
+      successful,
+      failed,
+      refunds,
+      internshipRevenue,
+      projectRevenue,
+    };
+  }, [payments]);
+
+  const patchPaymentInCache = (paymentId: string, patch: Partial<Payment>) => {
+    queryClient.setQueryData<Record<string, any>[]>(
+      dashboardQueryKeys.adminPayments,
+      (prev) =>
+        (prev || []).map((item) =>
+          item.id === paymentId ? { ...item, ...patch } : item
+        )
+    );
   };
 
   const handleVerifyPayment = async (payment: Payment) => {
+    if (!payment.id) return;
+    const previousSnapshot = queryClient.getQueryData<Record<string, any>[]>(
+      dashboardQueryKeys.adminPayments
+    );
+
+    patchPaymentInCache(payment.id, {
+      status: 'SUCCESS',
+      verificationStatus: 'verified' as any,
+      approvedBy: userProfile?.uid || undefined,
+    });
+    setFeedback({
+      message: `Payment of ₹${payment.amount?.toLocaleString() || 0} approved and marked as SUCCESS.`,
+      type: 'success',
+    });
+
     try {
-      await updateDoc(doc(db, 'payments', payment.id!), {
+      await updateDoc(doc(db, 'payments', payment.id), {
         status: 'SUCCESS',
         verificationStatus: 'verified',
         approvedAt: serverTimestamp(),
         approvedBy: userProfile?.uid || null,
-        updatedAt: serverTimestamp()
+        updatedAt: serverTimestamp(),
       });
 
-      if (userProfile?.uid) {
-        await logActivity('PAYMENT_VERIFIED', userProfile.uid, payment.id!, 'payment', `Verified payment of ₹${payment.amount} (Ref: ${payment.transactionId || payment.paymentId})`);
-      }
+      invalidateAdminCaches(['overview']);
 
-      fetchPayments();
-      alert("Payment approved and marked as SUCCESS!");
+      if (userProfile?.uid) {
+        void logActivity(
+          'PAYMENT_VERIFIED',
+          userProfile.uid,
+          payment.id,
+          'payment',
+          `Verified payment of ₹${payment.amount} (Ref: ${payment.transactionId || payment.paymentId})`
+        );
+      }
     } catch (error) {
-      console.error("Error verifying payment", error);
-      alert("Failed to verify payment");
+      console.error('Error verifying payment', error);
+      if (previousSnapshot) {
+        queryClient.setQueryData(dashboardQueryKeys.adminPayments, previousSnapshot);
+      }
+      setFeedback({ message: 'Failed to verify payment.', type: 'error' });
     }
   };
 
   const handleRejectPayment = async (payment: Payment) => {
-    const reason = prompt("Enter rejection reason (optional):") || "Invalid UTR / Payment not received";
+    if (!payment.id) return;
+    const reason = 'Invalid UTR / Payment not received';
+    const previousSnapshot = queryClient.getQueryData<Record<string, any>[]>(
+      dashboardQueryKeys.adminPayments
+    );
+
+    patchPaymentInCache(payment.id, {
+      status: 'FAILED',
+      verificationStatus: 'failed' as any,
+      notes: reason,
+    });
+    setFeedback({
+      message: 'Payment proof rejected.',
+      type: 'success',
+    });
+
     try {
-      await updateDoc(doc(db, 'payments', payment.id!), {
+      await updateDoc(doc(db, 'payments', payment.id), {
         status: 'FAILED',
         verificationStatus: 'failed',
         notes: reason,
-        updatedAt: serverTimestamp()
+        updatedAt: serverTimestamp(),
       });
 
-      if (userProfile?.uid) {
-        await logActivity('PAYMENT_REJECTED', userProfile.uid, payment.id!, 'payment', `Rejected payment of ₹${payment.amount}: ${reason}`);
-      }
+      invalidateAdminCaches(['overview']);
 
-      fetchPayments();
-      alert("Payment proof rejected.");
+      if (userProfile?.uid) {
+        void logActivity(
+          'PAYMENT_REJECTED',
+          userProfile.uid,
+          payment.id,
+          'payment',
+          `Rejected payment of ₹${payment.amount}: ${reason}`
+        );
+      }
     } catch (error) {
-      console.error("Error rejecting payment", error);
-      alert("Failed to reject payment");
+      console.error('Error rejecting payment', error);
+      if (previousSnapshot) {
+        queryClient.setQueryData(dashboardQueryKeys.adminPayments, previousSnapshot);
+      }
+      setFeedback({ message: 'Failed to reject payment.', type: 'error' });
     }
   };
 
   const handleRefund = async (payment: Payment) => {
+    if (!payment.id) return;
     if (payment.status !== 'SUCCESS') {
-      alert("Can only refund successful payments.");
+      setFeedback({ message: 'Can only refund successful payments.', type: 'error' });
       return;
     }
-    
-    const confirmStr = prompt(`Type "REFUND" to confirm refunding ₹${payment.amount} for payment ${payment.paymentId || payment.id}`);
-    if (confirmStr !== "REFUND") return;
+
+    const previousSnapshot = queryClient.getQueryData<Record<string, any>[]>(
+      dashboardQueryKeys.adminPayments
+    );
+
+    patchPaymentInCache(payment.id, {
+      status: 'REFUNDED',
+    });
+    setFeedback({
+      message: `Refund recorded for payment ${payment.paymentId || payment.id}.`,
+      type: 'success',
+    });
 
     try {
-      await updateDoc(doc(db, 'payments', payment.id!), {
+      await updateDoc(doc(db, 'payments', payment.id), {
         status: 'REFUNDED',
-        updatedAt: serverTimestamp()
+        updatedAt: serverTimestamp(),
       });
-      
+
+      invalidateAdminCaches(['overview']);
+
       if (userProfile?.uid) {
-        await logActivity('PAYMENT_REFUNDED', userProfile.uid, payment.id!, 'payment', `Refunded ₹${payment.amount}`);
+        void logActivity(
+          'PAYMENT_REFUNDED',
+          userProfile.uid,
+          payment.id,
+          'payment',
+          `Refunded ₹${payment.amount}`
+        );
       }
-      
-      fetchPayments();
-      alert("Refund recorded successfully");
     } catch (error) {
-      console.error("Error processing refund", error);
-      alert("Failed to process refund");
+      console.error('Error processing refund', error);
+      if (previousSnapshot) {
+        queryClient.setQueryData(dashboardQueryKeys.adminPayments, previousSnapshot);
+      }
+      setFeedback({ message: 'Failed to process refund.', type: 'error' });
     }
   };
 
-  const filteredPayments = payments.filter(p => 
-    p.paymentId?.toLowerCase().includes(searchTerm.toLowerCase()) || 
-    p.orderId?.toLowerCase().includes(searchTerm.toLowerCase()) ||
-    p.status.toLowerCase().includes(searchTerm.toLowerCase())
+  const filteredPayments = payments.filter(
+    (p) =>
+      p.paymentId?.toLowerCase().includes(searchTerm.toLowerCase()) ||
+      p.orderId?.toLowerCase().includes(searchTerm.toLowerCase()) ||
+      (p.status || '').toLowerCase().includes(searchTerm.toLowerCase())
   );
 
   return (
@@ -159,6 +219,32 @@ export default function AdminPayments() {
           <p className="text-sm text-slate-500">Overview of all payment transactions and refunds</p>
         </div>
       </div>
+
+      {feedback && (
+        <div
+          className={`p-3.5 rounded-xl border flex items-center justify-between gap-3 text-sm font-medium ${
+            feedback.type === 'success'
+              ? 'bg-emerald-50 border-emerald-200 text-emerald-800'
+              : 'bg-red-50 border-red-200 text-red-800'
+          }`}
+        >
+          <div className="flex items-center gap-2">
+            {feedback.type === 'success' ? (
+              <CheckCircle2 className="w-4 h-4 shrink-0 text-emerald-600" />
+            ) : (
+              <ShieldAlert className="w-4 h-4 shrink-0 text-red-600" />
+            )}
+            <span>{feedback.message}</span>
+          </div>
+          <button
+            type="button"
+            onClick={() => setFeedback(null)}
+            className="text-xs font-semibold hover:underline"
+          >
+            Dismiss
+          </button>
+        </div>
+      )}
 
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
         <div className="bg-white rounded-xl border border-slate-200 p-6 shadow-sm">

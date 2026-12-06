@@ -463,7 +463,7 @@ export function ContactForm() {
             </Button>
             <Link 
               to="/projects"
-              className="w-full sm:w-auto inline-flex items-center justify-center gap-2 text-xs py-2.5 px-6 font-semibold text-white rounded-md shadow-xs transition-colors"
+              className="w-full sm:w-auto inline-flex items-center justify-center gap-2 text-xs py-2.5 px-6 font-bold text-[#101828] rounded-md shadow-xs transition-colors"
               style={{ backgroundColor: primaryColor }}
             >
               Explore Our Portfolio <ArrowRight className="w-3.5 h-3.5" />
@@ -848,12 +848,12 @@ export function ContactForm() {
           <button
             type="submit"
             disabled={isSubmitting}
-            className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-8 py-3 rounded-xl font-bold text-xs text-white shadow-md hover:shadow-lg disabled:opacity-60 disabled:cursor-not-allowed transition-all"
+            className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-8 py-3 rounded-xl font-bold text-xs text-[#101828] shadow-md hover:shadow-lg disabled:opacity-60 disabled:cursor-not-allowed transition-all"
             style={{ backgroundColor: primaryColor }}
           >
             {isSubmitting ? (
               <>
-                <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
+                <div className="w-4 h-4 border-2 border-[#101828] border-t-transparent rounded-full animate-spin" />
                 <span>Transmitting Inquiry...</span>
               </>
             ) : (

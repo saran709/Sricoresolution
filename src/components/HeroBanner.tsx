@@ -23,7 +23,6 @@ export function HeroBanner({
   className,
 }: HeroBannerProps) {
   const { settings } = useWebsiteSettings();
-  const primaryColor = settings?.theme?.primary || '#d97706';
   const brandName = settings?.brandName || 'Sricore Solutions';
 
   return (
@@ -37,8 +36,8 @@ export function HeroBanner({
       <Container>
         <div className="rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-6 sm:p-8 md:p-10 flex flex-col lg:flex-row lg:items-center justify-between gap-6 lg:gap-10">
           <div className="max-w-3xl">
-            <div className="flex flex-wrap items-center gap-2 text-xs font-semibold text-slate-500 dark:text-slate-400 mb-3">
-              <span style={{ color: primaryColor }}>{brandName}</span>
+            <div className="flex flex-wrap items-center gap-2 text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-3">
+              <span className="text-slate-900 dark:text-[var(--brand-yellow)]">{brandName}</span>
               <span aria-hidden="true" className="text-slate-300 dark:text-slate-700">
                 ·
               </span>
@@ -61,8 +60,7 @@ export function HeroBanner({
           <div className="flex items-center shrink-0">
             <Link
               to={ctaHref}
-              className="inline-flex items-center justify-center gap-2 px-7 py-3.5 min-h-[44px] text-sm font-semibold text-white rounded-lg transition-opacity duration-200 hover:opacity-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500 focus-visible:ring-offset-2 whitespace-nowrap shrink-0 w-full sm:w-auto"
-              style={{ backgroundColor: primaryColor }}
+              className="inline-flex items-center justify-center gap-2 px-7 py-3.5 min-h-[44px] text-sm font-bold text-[var(--brand-navy)] bg-[var(--brand-yellow)] hover:bg-[var(--brand-yellow-hover)] rounded-lg transition-colors duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand-yellow)] focus-visible:ring-offset-2 whitespace-nowrap shrink-0 w-full sm:w-auto"
             >
               <span>{ctaLabel}</span>
               <ArrowRight className="w-4 h-4 shrink-0" />

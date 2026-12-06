@@ -271,7 +271,7 @@ export function UnifiedSidebarLayout({ children }: AdminDashboardProps) {
   })();
 
   return (
-    <div className="flex h-dvh lg:h-screen w-full max-w-[100vw] bg-slate-50 dark:bg-slate-950 overflow-hidden">
+    <div className="flex h-dvh lg:h-screen w-full max-w-[100vw] bg-[var(--bg-secondary)] overflow-hidden">
       {/* Mobile Slide-Out Drawer Backdrop */}
       <div
         aria-hidden="true"
@@ -284,20 +284,20 @@ export function UnifiedSidebarLayout({ children }: AdminDashboardProps) {
         )}
       />
 
-      {/* Responsive Slide-Out Drawer (Mobile) & Persistent Sidebar (Desktop) */}
+      {/* Responsive Slide-Out Drawer (Mobile) & Persistent Navy Sidebar (Desktop: #101828 Light / #080E19 Dark) */}
       <aside
         id="workspace-sidebar-drawer"
         aria-label="Unified Workspace Sidebar Navigation"
         onTouchStart={handleDrawerTouchStart}
         onTouchEnd={handleDrawerTouchEnd}
         className={cn(
-          'fixed inset-y-0 left-0 z-50 lg:z-auto w-[min(85vw,18rem)] lg:w-64 bg-white dark:bg-slate-900 border-r border-slate-200 dark:border-slate-800 shadow-2xl lg:shadow-none transform transition-transform duration-300 ease-out lg:translate-x-0 lg:static lg:inset-0 shrink-0',
+          'fixed inset-y-0 left-0 z-50 lg:z-auto w-[min(85vw,18rem)] lg:w-64 bg-[var(--bg-sidebar)] text-white border-r border-[#1D2939] dark:border-[#263449] shadow-2xl lg:shadow-none transform transition-transform duration-300 ease-out lg:translate-x-0 lg:static lg:inset-0 shrink-0',
           isSidebarOpen ? 'translate-x-0' : '-translate-x-full'
         )}
       >
         <div className="flex flex-col h-full">
           {/* Sidebar Brand Header */}
-          <div className="flex items-center justify-between h-16 px-4 sm:px-5 border-b border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shrink-0">
+          <div className="flex items-center justify-between h-16 px-4 sm:px-5 border-b border-[#1D2939] dark:border-[#263449] bg-[var(--bg-sidebar)] shrink-0">
             <Link
               to={baseDashboardPath}
               onClick={() => setIsSidebarOpen(false)}
@@ -312,10 +312,10 @@ export function UnifiedSidebarLayout({ children }: AdminDashboardProps) {
                 }}
               />
               <div className="flex flex-col min-w-0">
-                <span className="text-sm font-bold tracking-tight text-slate-900 dark:text-white leading-tight truncate">
+                <span className="text-sm font-bold tracking-tight text-white leading-tight truncate">
                   SRICORE
                 </span>
-                <span className="text-[10px] font-semibold tracking-wider text-amber-600 dark:text-amber-400 uppercase truncate">
+                <span className="text-[10px] font-semibold tracking-wider text-[#F5B800] uppercase truncate">
                   {portalTitle}
                 </span>
               </div>
@@ -323,7 +323,7 @@ export function UnifiedSidebarLayout({ children }: AdminDashboardProps) {
             <button
               type="button"
               aria-label="Close navigation drawer"
-              className="lg:hidden inline-flex items-center justify-center w-10 h-10 -mr-1.5 rounded-lg text-slate-500 hover:text-slate-900 hover:bg-slate-100 dark:text-slate-400 dark:hover:text-white dark:hover:bg-slate-800 transition-colors cursor-pointer"
+              className="lg:hidden inline-flex items-center justify-center w-10 h-10 -mr-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-[#1D2939] dark:hover:bg-[#24344A] transition-colors cursor-pointer"
               onClick={() => {
                 setIsSidebarOpen(false);
                 mobileMenuTriggerRef.current?.focus();
@@ -343,7 +343,7 @@ export function UnifiedSidebarLayout({ children }: AdminDashboardProps) {
                 onChange={(e) => setNavFilter(e.target.value)}
                 placeholder="Filter menu items..."
                 aria-label="Filter navigation modules"
-                className="w-full pl-8 pr-3 py-2 lg:py-1.5 text-xs rounded-lg bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none focus:ring-1 focus:ring-amber-500"
+                className="w-full pl-8 pr-3 py-2 lg:py-1.5 text-xs rounded-lg bg-[#1D2939] dark:bg-[#111C2E] border border-white/10 dark:border-[#263449] text-white placeholder:text-slate-400 focus:outline-none focus:ring-1 focus:ring-[#F5B800] focus:border-[#F5B800]"
               />
             </div>
           </div>
@@ -352,7 +352,7 @@ export function UnifiedSidebarLayout({ children }: AdminDashboardProps) {
           <nav className="flex-1 overflow-y-auto overscroll-contain py-3 px-3 space-y-5">
             {filteredCategories.map((category) => (
               <div key={category.title}>
-                <h3 className="px-3 text-[11px] font-bold text-slate-400 dark:text-slate-500 uppercase tracking-wider mb-1.5">
+                <h3 className="px-3 text-[11px] font-bold text-slate-400 uppercase tracking-wider mb-1.5">
                   {category.title}
                 </h3>
                 <div className="space-y-1">
@@ -392,10 +392,10 @@ export function UnifiedSidebarLayout({ children }: AdminDashboardProps) {
                           })
                         }
                         className={cn(
-                          'group flex items-center gap-2.5 px-2.5 py-2 lg:py-1.5 min-h-[42px] lg:min-h-0 rounded-lg text-sm font-medium transition-colors whitespace-nowrap',
+                          'group relative flex items-center gap-2.5 px-2.5 py-2 lg:py-1.5 min-h-[42px] lg:min-h-0 rounded-lg text-sm font-medium transition-colors whitespace-nowrap',
                           isActive
-                            ? 'bg-amber-50 dark:bg-amber-950/40 text-amber-900 dark:text-amber-300 font-semibold'
-                            : 'text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800/80 hover:text-slate-900 dark:hover:text-white'
+                            ? 'bg-[#1D2939] dark:bg-[#19283D] text-[#F5B800] font-semibold border-l-3 border-[#F5B800]'
+                            : 'text-slate-300 hover:bg-[#1D2939]/80 dark:hover:bg-[#24344A] hover:text-white'
                         )}
                       >
                         <span
@@ -403,13 +403,13 @@ export function UnifiedSidebarLayout({ children }: AdminDashboardProps) {
                           className={cn(
                             'w-7 h-7 rounded-md flex items-center justify-center shrink-0 transition-colors',
                             isActive
-                              ? 'bg-amber-100/90 dark:bg-amber-900/50 text-amber-700 dark:text-amber-300'
-                              : 'bg-slate-100/80 dark:bg-slate-800/70 text-slate-500 dark:text-slate-400 group-hover:bg-slate-200/70 dark:group-hover:bg-slate-700/80 group-hover:text-slate-900 dark:group-hover:text-white'
+                              ? 'bg-[#F5B800] text-[#101828]'
+                              : 'bg-[#1D2939] dark:bg-[#111C2E] text-slate-300 group-hover:text-[#F5B800]'
                           )}
                         >
                           <item.icon
                             className="w-4 h-4 shrink-0"
-                            strokeWidth={isActive ? 2.1 : 1.75}
+                            strokeWidth={isActive ? 2.2 : 1.75}
                           />
                         </span>
                         <span className="truncate">{item.name}</span>
@@ -421,26 +421,26 @@ export function UnifiedSidebarLayout({ children }: AdminDashboardProps) {
             ))}
 
             {filteredCategories.length === 0 && (
-              <p className="px-3 py-4 text-xs text-slate-400 dark:text-slate-500 text-center">
+              <p className="px-3 py-4 text-xs text-slate-400 text-center">
                 No accessible menu items match your filter.
               </p>
             )}
           </nav>
 
           {/* Sidebar Footer: Admin Role Simulator (if Admin), Quick Site Link, Theme Switch, User Profile & Sign Out */}
-          <div className="p-3.5 sm:p-4 border-t border-slate-200 dark:border-slate-800 space-y-2.5 shrink-0">
+          <div className="p-3.5 sm:p-4 border-t border-[#1D2939] dark:border-[#263449] bg-[var(--bg-sidebar)] space-y-2.5 shrink-0">
             {isAdminUser && (
               <div className="space-y-1">
                 <div className="flex items-center justify-between px-1">
-                  <span className="text-[11px] font-semibold text-slate-500 dark:text-slate-400 flex items-center gap-1">
-                    <Eye className="w-3 h-3 text-indigo-500" />
+                  <span className="text-[11px] font-semibold text-slate-300 flex items-center gap-1">
+                    <Eye className="w-3 h-3 text-[#F5B800]" />
                     Role View
                   </span>
                   {simulatedRole && (
                     <button
                       type="button"
                       onClick={() => setSimulatedRole(null)}
-                      className="text-[10px] font-semibold text-amber-600 dark:text-amber-400 hover:underline inline-flex items-center gap-0.5 cursor-pointer"
+                      className="text-[10px] font-semibold text-[#F5B800] hover:underline inline-flex items-center gap-0.5 cursor-pointer"
                     >
                       <RefreshCw className="w-2.5 h-2.5" />
                       Reset
@@ -473,7 +473,7 @@ export function UnifiedSidebarLayout({ children }: AdminDashboardProps) {
                       userProfile: userProfile as any,
                     });
                   }}
-                  className="w-full px-2.5 py-2 lg:py-1.5 rounded-lg bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-semibold text-slate-800 dark:text-slate-200 focus:outline-none focus:ring-1 focus:ring-amber-500"
+                  className="w-full px-2.5 py-2 lg:py-1.5 rounded-lg bg-[#1D2939] dark:bg-[#111C2E] border border-white/10 dark:border-[#263449] text-xs font-semibold text-white focus:outline-none focus:ring-1 focus:ring-[#F5B800]"
                 >
                   {FIVE_ROLES.map((r) => (
                     <option key={r} value={r}>
@@ -485,19 +485,19 @@ export function UnifiedSidebarLayout({ children }: AdminDashboardProps) {
             )}
 
             <div className="flex items-center justify-between px-1">
-              <span className="text-xs font-semibold text-slate-500 dark:text-slate-400">
+              <span className="text-xs font-semibold text-slate-300">
                 Theme
               </span>
-              <ThemeToggle variant="pill" />
+              <ThemeToggle variant="pill" surface="sidebar" />
             </div>
 
             <Link
               to="/"
               onClick={() => setIsSidebarOpen(false)}
-              className="sm:hidden flex w-full items-center justify-between px-3 py-2 text-xs font-semibold text-slate-700 dark:text-slate-200 rounded-lg bg-slate-50 dark:bg-slate-800/60 border border-slate-200/80 dark:border-slate-700/60 hover:border-amber-400 transition-colors"
+              className="sm:hidden flex w-full items-center justify-between px-3 py-2 text-xs font-semibold text-white rounded-lg bg-[#1D2939] dark:bg-[#111C2E] border border-white/10 dark:border-[#263449] hover:border-[#F5B800] transition-colors"
             >
               <span>View Live Site</span>
-              <ExternalLink className="w-3.5 h-3.5 text-slate-400" />
+              <ExternalLink className="w-3.5 h-3.5 text-[#F5B800]" />
             </Link>
 
             <button
@@ -511,16 +511,16 @@ export function UnifiedSidebarLayout({ children }: AdminDashboardProps) {
                 }
               }}
               aria-expanded={showProfileDrawer}
-              className="w-full flex items-center gap-3 px-3 py-2 bg-slate-50 dark:bg-slate-800/60 rounded-lg border border-slate-200/80 dark:border-slate-700/60 hover:border-amber-400 transition-colors text-left cursor-pointer"
+              className="w-full flex items-center gap-3 px-3 py-2 bg-[#1D2939] dark:bg-[#111C2E] rounded-lg border border-white/10 dark:border-[#263449] hover:border-[#F5B800] transition-colors text-left cursor-pointer"
             >
-              <div className="w-8 h-8 rounded-full bg-amber-600 flex items-center justify-center text-white font-bold text-sm shrink-0">
+              <div className="w-8 h-8 rounded-full bg-[#F5B800] flex items-center justify-center text-[#101828] font-bold text-sm shrink-0">
                 {avatarInitial}
               </div>
               <div className="flex-1 min-w-0">
-                <p className="text-xs font-bold text-slate-900 dark:text-slate-100 truncate">
+                <p className="text-xs font-bold text-white truncate">
                   {displayName}
                 </p>
-                <p className="text-[11px] text-slate-500 dark:text-slate-400 truncate">
+                <p className="text-[11px] text-[#F5B800] truncate">
                   {ROLE_METADATA[effectiveRole].shortLabel}
                 </p>
               </div>
@@ -535,7 +535,7 @@ export function UnifiedSidebarLayout({ children }: AdminDashboardProps) {
             <button
               type="button"
               onClick={handleLogout}
-              className="flex w-full items-center gap-3 px-3 py-2 min-h-[40px] text-sm font-medium text-red-600 dark:text-red-400 rounded-lg hover:bg-red-50 dark:hover:bg-red-950/40 transition-colors cursor-pointer"
+              className="flex w-full items-center gap-3 px-3 py-2 min-h-[40px] text-sm font-medium text-red-400 rounded-lg hover:bg-red-950/50 transition-colors cursor-pointer"
             >
               <LogOut className="w-4 h-4" />
               <span>Sign Out</span>
@@ -547,7 +547,7 @@ export function UnifiedSidebarLayout({ children }: AdminDashboardProps) {
       {/* Main Content Area */}
       <div className="flex-1 flex flex-col min-w-0 max-w-full overflow-hidden">
         {/* Top Workspace Header Bar */}
-        <header className="flex items-center justify-between gap-2 h-14 px-3 sm:px-6 w-full max-w-full min-w-0 border-b border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-xs z-20 transition-colors">
+        <header className="flex items-center justify-between gap-2 h-14 px-3 sm:px-6 w-full max-w-full min-w-0 border-b border-[var(--border-color)] bg-[var(--bg-navbar)] shadow-xs z-20 transition-colors">
           <div className="flex items-center gap-2 sm:gap-3 min-w-0">
             <button
               ref={mobileMenuTriggerRef}
@@ -556,7 +556,7 @@ export function UnifiedSidebarLayout({ children }: AdminDashboardProps) {
               aria-label="Open navigation drawer"
               aria-expanded={isSidebarOpen}
               aria-controls="workspace-sidebar-drawer"
-              className="lg:hidden inline-flex items-center justify-center w-10 h-10 -ml-1 rounded-lg text-slate-600 hover:text-slate-900 hover:bg-slate-100 dark:text-slate-300 dark:hover:text-white dark:hover:bg-slate-800 focus:outline-none focus:ring-2 focus:ring-inset focus:ring-amber-500 transition-colors cursor-pointer shrink-0"
+              className="lg:hidden inline-flex items-center justify-center w-10 h-10 -ml-1 rounded-lg text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-hover)] focus:outline-none focus:ring-2 focus:ring-inset focus:ring-[#F5B800] transition-colors cursor-pointer shrink-0"
             >
               <Menu className="w-5 h-5" />
             </button>
@@ -574,24 +574,24 @@ export function UnifiedSidebarLayout({ children }: AdminDashboardProps) {
                 }}
               />
               <div className="flex flex-col min-w-0">
-                <span className="text-xs font-bold tracking-tight text-slate-900 dark:text-white uppercase truncate">
+                <span className="text-xs font-bold tracking-tight text-[var(--text-primary)] uppercase truncate">
                   {portalTitle}
                 </span>
-                <span className="text-[11px] font-medium text-slate-500 dark:text-slate-400 capitalize truncate">
+                <span className="text-[11px] font-medium text-[var(--text-secondary)] capitalize truncate">
                   {activeBreadcrumb}
                 </span>
               </div>
             </Link>
 
-            <div className="hidden lg:flex items-center gap-2 text-xs font-medium text-slate-500 dark:text-slate-400 whitespace-nowrap">
+            <div className="hidden lg:flex items-center gap-2 text-xs font-medium text-[var(--text-secondary)] whitespace-nowrap">
               <Link
                 to={baseDashboardPath}
-                className="hover:text-slate-900 dark:hover:text-white transition-colors"
+                className="hover:text-[var(--text-primary)] transition-colors"
               >
                 {portalTitle}
               </Link>
               <span>/</span>
-              <span className="text-slate-900 dark:text-white font-semibold capitalize">
+              <span className="text-[var(--text-primary)] font-semibold capitalize">
                 {activeBreadcrumb}
               </span>
             </div>
@@ -616,7 +616,7 @@ export function UnifiedSidebarLayout({ children }: AdminDashboardProps) {
                 onClick={() => setIsMobileSearchOpen((prev) => !prev)}
                 aria-label={isMobileSearchOpen ? 'Close search bar' : 'Search workspace'}
                 aria-expanded={isMobileSearchOpen}
-                className="md:hidden inline-flex items-center justify-center w-9 h-9 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/80 text-slate-600 dark:text-slate-300 hover:border-amber-400 transition-colors cursor-pointer"
+                className="md:hidden inline-flex items-center justify-center w-9 h-9 rounded-lg border border-[var(--border-color)] bg-[var(--bg-secondary)] text-[var(--text-secondary)] hover:border-[#F5B800] transition-colors cursor-pointer"
               >
                 {isMobileSearchOpen ? <X className="w-4 h-4" /> : <Search className="w-4 h-4" />}
               </button>
@@ -624,10 +624,10 @@ export function UnifiedSidebarLayout({ children }: AdminDashboardProps) {
 
             <Link
               to="/"
-              className="hidden sm:inline-flex items-center gap-1 text-xs font-medium text-slate-600 dark:text-slate-300 hover:text-amber-600 dark:hover:text-amber-400 transition-colors whitespace-nowrap"
+              className="hidden sm:inline-flex items-center gap-1 text-xs font-semibold text-[var(--text-primary)] hover:underline transition-colors whitespace-nowrap"
             >
               <span>View Live Site</span>
-              <ExternalLink className="w-3 h-3" />
+              <ExternalLink className="w-3 h-3 text-[#F5B800]" />
             </Link>
 
             {/* User-Profile Toggle Button & Dropdown Menu */}
@@ -638,17 +638,17 @@ export function UnifiedSidebarLayout({ children }: AdminDashboardProps) {
                 aria-expanded={isProfileMenuOpen}
                 aria-haspopup="true"
                 aria-label="Toggle user profile menu"
-                className="inline-flex items-center gap-2 px-2 sm:px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/80 hover:border-amber-400 transition-colors cursor-pointer"
+                className="inline-flex items-center gap-2 px-2 sm:px-2.5 py-1.5 rounded-lg border border-[var(--border-color)] bg-[var(--bg-secondary)] hover:bg-[var(--bg-hover)] hover:border-[#F5B800] transition-colors cursor-pointer"
               >
-                <div className="w-6 h-6 rounded-full bg-amber-600 flex items-center justify-center text-white font-bold text-xs">
+                <div className="w-6 h-6 rounded-full bg-[#F5B800] flex items-center justify-center text-[#101828] font-bold text-xs">
                   {avatarInitial}
                 </div>
-                <span className="hidden sm:inline text-xs font-semibold text-slate-900 dark:text-white max-w-[140px] truncate">
+                <span className="hidden sm:inline text-xs font-semibold text-[var(--text-primary)] max-w-[140px] truncate">
                   {displayName}
                 </span>
                 <ChevronDown
                   className={cn(
-                    'w-3.5 h-3.5 text-slate-500 transition-transform',
+                    'w-3.5 h-3.5 text-[var(--text-secondary)] transition-transform',
                     isProfileMenuOpen && 'rotate-180'
                   )}
                 />
@@ -658,18 +658,25 @@ export function UnifiedSidebarLayout({ children }: AdminDashboardProps) {
                 <div
                   role="menu"
                   aria-label="User profile options"
-                  className="absolute right-0 mt-2 w-64 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-xl py-2 z-50"
+                  className="absolute right-0 mt-2 w-64 rounded-xl bg-[var(--bg-card)] border border-[var(--border-color)] shadow-xl py-2 z-50"
                 >
-                  <div className="px-4 py-2.5 border-b border-slate-100 dark:border-slate-800">
-                    <p className="text-xs font-bold text-slate-900 dark:text-white truncate">
+                  <div className="px-4 py-2.5 border-b border-[var(--border-color)]">
+                    <p className="text-xs font-bold text-[var(--text-primary)] truncate">
                       {displayName}
                     </p>
-                    <p className="text-[11px] text-slate-500 dark:text-slate-400 truncate mt-0.5">
+                    <p className="text-[11px] text-[var(--text-secondary)] truncate mt-0.5">
                       {currentUser?.email}
                     </p>
-                    <p className="mt-1 text-[11px] font-semibold text-amber-700 dark:text-amber-400">
+                    <p className="mt-1 text-[11px] font-semibold text-amber-700 dark:text-[#F5B800]">
                       {ROLE_METADATA[effectiveRole].label}
                     </p>
+                  </div>
+
+                  <div className="px-4 py-2 border-b border-[var(--border-color)] flex items-center justify-between">
+                    <span className="text-xs font-medium text-[var(--text-secondary)]">
+                      Appearance
+                    </span>
+                    <ThemeToggle variant="pill" />
                   </div>
 
                   <div className="py-1">
@@ -684,9 +691,9 @@ export function UnifiedSidebarLayout({ children }: AdminDashboardProps) {
                           navigate(`${baseDashboardPath}?tab=profile`);
                         }
                       }}
-                      className="w-full px-4 py-2 text-left text-xs font-medium text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 flex items-center gap-2.5 cursor-pointer"
+                      className="w-full px-4 py-2 text-left text-xs font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-hover)] flex items-center gap-2.5 cursor-pointer"
                     >
-                      <UserCog className="w-4 h-4 text-slate-400" />
+                      <UserCog className="w-4 h-4 text-[var(--text-secondary)]" />
                       <span>
                         {effectiveRole === 'ADMIN' && isAdminRoute && !isSimulatingNonAdmin
                           ? showProfileDrawer
@@ -702,9 +709,9 @@ export function UnifiedSidebarLayout({ children }: AdminDashboardProps) {
                           to="/admin/users"
                           role="menuitem"
                           onClick={() => setIsProfileMenuOpen(false)}
-                          className="w-full px-4 py-2 text-left text-xs font-medium text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 flex items-center gap-2.5"
+                          className="w-full px-4 py-2 text-left text-xs font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-hover)] flex items-center gap-2.5"
                         >
-                          <Users className="w-4 h-4 text-slate-400" />
+                          <Users className="w-4 h-4 text-[var(--text-secondary)]" />
                           <span>User Management</span>
                         </Link>
 
@@ -712,9 +719,9 @@ export function UnifiedSidebarLayout({ children }: AdminDashboardProps) {
                           to="/admin/settings"
                           role="menuitem"
                           onClick={() => setIsProfileMenuOpen(false)}
-                          className="w-full px-4 py-2 text-left text-xs font-medium text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 flex items-center gap-2.5"
+                          className="w-full px-4 py-2 text-left text-xs font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-hover)] flex items-center gap-2.5"
                         >
-                          <Settings2 className="w-4 h-4 text-slate-400" />
+                          <Settings2 className="w-4 h-4 text-[var(--text-secondary)]" />
                           <span>System Settings</span>
                         </Link>
 
@@ -722,16 +729,16 @@ export function UnifiedSidebarLayout({ children }: AdminDashboardProps) {
                           to="/admin/audit"
                           role="menuitem"
                           onClick={() => setIsProfileMenuOpen(false)}
-                          className="w-full px-4 py-2 text-left text-xs font-medium text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 flex items-center gap-2.5"
+                          className="w-full px-4 py-2 text-left text-xs font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-hover)] flex items-center gap-2.5"
                         >
-                          <ShieldAlert className="w-4 h-4 text-slate-400" />
+                          <ShieldAlert className="w-4 h-4 text-[var(--text-secondary)]" />
                           <span>Security & Audit Logs</span>
                         </Link>
                       </>
                     )}
                   </div>
 
-                  <div className="pt-1 border-t border-slate-100 dark:border-slate-800">
+                  <div className="pt-1 border-t border-[var(--border-color)]">
                     <button
                       type="button"
                       role="menuitem"
@@ -750,7 +757,7 @@ export function UnifiedSidebarLayout({ children }: AdminDashboardProps) {
 
         {/* Expandable Mobile Global Search Bar (Admin only, keeps 56px header clutter-free) */}
         {effectiveRole === 'ADMIN' && isMobileSearchOpen && (
-          <div className="md:hidden px-3 py-2.5 border-b border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 z-10 flex items-center">
+          <div className="md:hidden px-3 py-2.5 border-b border-[var(--border-color)] bg-[var(--bg-card)] z-10 flex items-center">
             <Suspense
               fallback={<div className="w-full h-9 rounded-lg skeleton-shimmer" />}
             >
@@ -762,25 +769,25 @@ export function UnifiedSidebarLayout({ children }: AdminDashboardProps) {
         {/* Scrollable Main Content Viewport */}
         <main
           ref={mainRef}
-          className="flex-1 overflow-y-auto overflow-x-hidden min-w-0 max-w-full bg-slate-50 dark:bg-slate-950/40 p-3 sm:p-4 lg:p-6 transition-colors"
+          className="flex-1 overflow-y-auto overflow-x-hidden min-w-0 max-w-full bg-[var(--bg-secondary)] p-3 sm:p-4 lg:p-6 transition-colors"
         >
           <div className="max-w-7xl mx-auto space-y-6 min-w-0 w-full">
             {/* Expandable Inline Profile Panel when toggled on Admin routes */}
             {showProfileDrawer && (
-              <div className="bg-white dark:bg-slate-900 rounded-xl border border-amber-200 dark:border-amber-800/60 p-4 sm:p-6 shadow-xs">
-                <div className="flex items-center justify-between pb-3 mb-4 border-b border-slate-100 dark:border-slate-800">
+              <div className="bg-[var(--bg-card)] rounded-xl border border-amber-200 dark:border-amber-800/60 p-4 sm:p-6 shadow-xs">
+                <div className="flex items-center justify-between pb-3 mb-4 border-b border-[var(--border-color)]">
                   <div>
-                    <h2 className="text-sm font-bold text-slate-900 dark:text-white">
+                    <h2 className="text-sm font-bold text-[var(--text-primary)]">
                       Profile & Account Settings
                     </h2>
-                    <p className="text-xs text-slate-500 dark:text-slate-400">
+                    <p className="text-xs text-[var(--text-secondary)]">
                       Update your profile details or close this panel to return to your workspace.
                     </p>
                   </div>
                   <button
                     type="button"
                     onClick={() => setShowProfileDrawer(false)}
-                    className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+                    className="p-1.5 rounded-lg text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-hover)] cursor-pointer"
                     aria-label="Close profile panel"
                   >
                     <X className="w-4 h-4" />

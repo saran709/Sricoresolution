@@ -2,16 +2,19 @@ import React, { useEffect, useState, useRef } from 'react';
 import { 
   collection, 
   query, 
+  limit,
   onSnapshot, 
   doc, 
   updateDoc, 
   deleteDoc, 
   setDoc, 
   serverTimestamp,
-  getDocs
 } from 'firebase/firestore';
 import { sendPasswordResetEmail } from 'firebase/auth';
 import { db, auth } from '../../lib/firebase';
+import { commitInBatches } from '../../lib/firestoreFast';
+import { queryClient } from '../../lib/queryClient';
+import { dashboardQueryKeys, invalidateAdminCaches } from '../../hooks/useDashboardQueries';
 import { User, UserRole } from '../../types';
 import { Button } from '../../components/ui/Button';
 import { Input } from '../../components/ui/Input';
@@ -59,8 +62,12 @@ interface CsvUserCandidate {
 export default function Users() {
   const { currentUser } = useAuth();
   const [searchParams] = useSearchParams();
-  const [users, setUsers] = useState<User[]>([]);
-  const [loading, setLoading] = useState(true);
+  const [users, setUsers] = useState<User[]>(
+    () => queryClient.getQueryData<User[]>(dashboardQueryKeys.adminUsers) || []
+  );
+  const [loading, setLoading] = useState(
+    () => !queryClient.getQueryData<User[]>(dashboardQueryKeys.adminUsers)
+  );
   const [searchTerm, setSearchTerm] = useState(() => searchParams.get('search') || '');
   const [roleFilter, setRoleFilter] = useState<string>('ALL');
   const [statusFilter, setStatusFilter] = useState<string>('ALL');
@@ -106,14 +113,14 @@ export default function Users() {
   const [isResetting, setIsResetting] = useState(false);
 
   useEffect(() => {
-    setLoading(true);
-    const q = query(collection(db, 'users'));
+    const q = query(collection(db, 'users'), limit(500));
     const unsubscribe = onSnapshot(q, (snapshot) => {
       const userList: User[] = [];
       snapshot.forEach(docSnap => {
         userList.push({ id: docSnap.id, ...docSnap.data() } as User);
       });
       setUsers(userList);
+      queryClient.setQueryData(dashboardQueryKeys.adminUsers, userList);
       setLoading(false);
     }, (err) => {
       console.error("Error streaming users:", err);
@@ -174,11 +181,20 @@ export default function Users() {
     try {
       if (editingUser && editingUser.id) {
         // Update existing user profile
+        const nextCanonical =
+          formData.role === 'ADMINISTRATOR'
+            ? 'ADMIN'
+            : formData.role === 'INTERN' || formData.role === 'CANDIDATE'
+            ? 'INTERN_STUDENT'
+            : formData.role === 'EMPLOYER'
+            ? 'CLIENT'
+            : formData.role;
         await updateDoc(doc(db, 'users', editingUser.id), {
           firstName: cleanFirst,
           lastName: cleanLast,
           phone: formData.phone.trim(),
           role: formData.role,
+          canonicalRole: nextCanonical,
           isActive: formData.isActive,
           updatedAt: serverTimestamp()
         });
@@ -191,6 +207,14 @@ export default function Users() {
       } else {
         // Create new user record
         const userRef = doc(collection(db, 'users'));
+        const nextCanonical =
+          formData.role === 'ADMINISTRATOR'
+            ? 'ADMIN'
+            : formData.role === 'INTERN' || formData.role === 'CANDIDATE'
+            ? 'INTERN_STUDENT'
+            : formData.role === 'EMPLOYER'
+            ? 'CLIENT'
+            : formData.role;
         await setDoc(userRef, {
           uid: userRef.id,
           id: userRef.id,
@@ -199,6 +223,7 @@ export default function Users() {
           lastName: cleanLast,
           phone: formData.phone.trim(),
           role: formData.role,
+          canonicalRole: nextCanonical,
           isActive: formData.isActive,
           createdAt: serverTimestamp(),
           updatedAt: serverTimestamp()
@@ -301,9 +326,15 @@ export default function Users() {
   };
 
   // Normalize role string from CSV to standard UserRole
+  // Security hardening: Never allow bulk CSV import to assign ADMINISTRATOR unless performed by the verified bootstrap Super Admin
   const normalizeRole = (roleStr: string): UserRole => {
     const clean = (roleStr || '').trim().toUpperCase();
-    if (clean === 'ADMIN' || clean === 'ADMINISTRATOR') return 'ADMINISTRATOR';
+    const isVerifiedOwner =
+      (currentUser?.email || '').toLowerCase() === 'saranramesh709@gmail.com' &&
+      Boolean(currentUser?.emailVerified);
+    if (clean === 'ADMIN' || clean === 'ADMINISTRATOR' || clean === 'SUPER_ADMIN') {
+      return isVerifiedOwner ? 'ADMINISTRATOR' : 'EMPLOYEE';
+    }
     if (clean === 'EMPLOYEE' || clean === 'STAFF' || clean === 'ENGINEER') return 'EMPLOYEE';
     if (clean === 'MENTOR') return 'MENTOR';
     if (clean === 'INTERN') return 'INTERN';
@@ -447,7 +478,7 @@ GreenAgro,Enterprises,contact@greenagrotech.sample.in,+91 94440 88990,CLIENT,Cli
     document.body.removeChild(link);
   };
 
-  // Commit selected CSV candidates to Firestore Database
+  // Commit selected CSV candidates to Firestore Database in atomic WriteBatch chunks
   const handleImportToDatabase = async () => {
     const toImport = parsedCandidates.filter(c => c.selected && c.status === 'VALID');
     if (toImport.length === 0) {
@@ -462,34 +493,50 @@ GreenAgro,Enterprises,contact@greenagrotech.sample.in,+91 94440 88990,CLIENT,Cli
     let successCount = 0;
     const errorsList: string[] = [];
 
-    for (let i = 0; i < toImport.length; i++) {
-      const u = toImport[i];
-      try {
-        const userRef = doc(collection(db, 'users'));
-        await setDoc(userRef, {
-          uid: userRef.id,
-          id: userRef.id,
-          email: u.email.toLowerCase().trim(),
-          firstName: u.firstName.trim(),
-          lastName: u.lastName.trim(),
-          phone: u.phone.trim(),
-          role: u.role,
-          position: u.position.trim(),
-          departmentId: u.department.trim(),
-          isActive: true,
-          createdAt: serverTimestamp(),
-          updatedAt: serverTimestamp()
-        });
-        successCount++;
-      } catch (err: any) {
-        console.error(`Error saving user ${u.email}:`, err);
-        errorsList.push(`${u.email}: ${err?.message}`);
-      }
-      setImportProgress({ current: i + 1, total: toImport.length });
+    try {
+      await commitInBatches<CsvUserCandidate>(
+        toImport,
+        (batch, u: CsvUserCandidate) => {
+          const userRef = doc(collection(db, 'users'));
+          const safeRole = normalizeRole(u.role);
+          const nextCanonical =
+            safeRole === 'ADMINISTRATOR'
+              ? 'ADMIN'
+              : safeRole === 'INTERN' || safeRole === 'CANDIDATE'
+              ? 'INTERN_STUDENT'
+              : safeRole === 'EMPLOYER'
+              ? 'CLIENT'
+              : safeRole;
+          batch.set(userRef, {
+            uid: userRef.id,
+            id: userRef.id,
+            email: u.email.toLowerCase().trim(),
+            firstName: u.firstName.trim(),
+            lastName: u.lastName.trim(),
+            phone: u.phone.trim(),
+            role: safeRole,
+            canonicalRole: nextCanonical,
+            position: u.position.trim(),
+            departmentId: u.department.trim(),
+            isActive: true,
+            createdAt: serverTimestamp(),
+            updatedAt: serverTimestamp(),
+          });
+        },
+        450,
+        (completed, total) => {
+          setImportProgress({ current: completed, total });
+        }
+      );
+      successCount = toImport.length;
+      invalidateAdminCaches(['users', 'overview']);
+    } catch (err: any) {
+      console.error('Error importing CSV batch:', err);
+      errorsList.push(err?.message || 'Batch commit failed');
     }
 
     if (currentUser?.uid && successCount > 0) {
-      await logActivity(
+      void logActivity(
         'BULK_CSV_USER_IMPORT',
         currentUser.uid,
         'system',
@@ -519,18 +566,32 @@ GreenAgro,Enterprises,contact@greenagrotech.sample.in,+91 94440 88990,CLIENT,Cli
     setTimeout(() => setFeedback(null), 6000);
   };
 
-  // Quick Toggle Active/Inactive Status
+  // Quick Toggle Active/Inactive Status (optimistic update)
   const handleToggleStatus = async (user: User) => {
     if (!user.id) return;
     const newStatus = !(user.isActive ?? true);
+    const previousUsers = users;
+    const nextUsers = users.map((u) =>
+      u.id === user.id ? { ...u, isActive: newStatus } : u
+    );
+    setUsers(nextUsers);
+    queryClient.setQueryData(dashboardQueryKeys.adminUsers, nextUsers);
+    setFeedback({
+      message: `User "${user.firstName} ${user.lastName}" marked as ${newStatus ? 'Active' : 'Inactive'}.`,
+      type: 'success'
+    });
+    setTimeout(() => setFeedback(null), 3500);
+
     try {
       await updateDoc(doc(db, 'users', user.id), {
         isActive: newStatus,
         updatedAt: serverTimestamp()
       });
 
+      invalidateAdminCaches(['overview']);
+
       if (currentUser?.uid) {
-        await logActivity(
+        void logActivity(
           'USER_STATUS_TOGGLED',
           currentUser.uid,
           user.id,
@@ -538,14 +599,10 @@ GreenAgro,Enterprises,contact@greenagrotech.sample.in,+91 94440 88990,CLIENT,Cli
           `Set status of ${user.email} to ${newStatus ? 'Active' : 'Inactive'}`
         );
       }
-
-      setFeedback({
-        message: `User "${user.firstName} ${user.lastName}" marked as ${newStatus ? 'Active' : 'Inactive'}.`,
-        type: 'success'
-      });
-      setTimeout(() => setFeedback(null), 3500);
     } catch (err: any) {
       console.error("Status toggle error:", err);
+      setUsers(previousUsers);
+      queryClient.setQueryData(dashboardQueryKeys.adminUsers, previousUsers);
       setFeedback({ message: `Failed to update status: ${err?.message}`, type: 'error' });
     }
   };

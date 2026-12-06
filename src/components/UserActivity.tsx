@@ -41,17 +41,18 @@ import {
   useAdminUsers,
 } from '../hooks/useDashboardQueries';
 import { ShimmerBlock } from './ui/DashboardSuspense';
+import { useTheme } from '../contexts/ThemeContext';
 
 type MetricMode = 'logins' | 'resources' | 'combined';
 type TimeWindow = 7 | 14 | 30;
 type RoleFilter = 'ALL' | CanonicalRole;
 
 const ROLE_CHART_COLORS: Record<CanonicalRole, string> = {
-  ADMIN: '#d97706', // amber-600
-  CLIENT: '#0891b2', // cyan-600
-  EMPLOYEE: '#2563eb', // blue-600
-  MENTOR: '#6366f1', // indigo-600
-  INTERN_STUDENT: '#10b981', // emerald-500
+  ADMIN: '#F5B800', // Brand Yellow
+  CLIENT: '#0891b2', // Cyan
+  EMPLOYEE: '#1570EF', // Brand Information Blue
+  MENTOR: '#6366f1', // Indigo
+  INTERN_STUDENT: '#16A36A', // Brand Success Green
 };
 
 const LOGIN_ACTIONS = new Set([
@@ -112,7 +113,24 @@ export interface UserActivityProps {
 
 export const UserActivity: React.FC<UserActivityProps> = ({ compact = false }) => {
   const { activeRole } = useRBAC();
+  const { isDark } = useTheme();
   const isAuthorized = activeRole === 'ADMIN' || activeRole === 'MENTOR';
+
+  const chartGridColor = isDark ? '#263449' : '#EAECF0';
+  const chartAxisColor = isDark ? '#AAB7C8' : '#667085';
+  const tooltipStyle = useMemo(
+    () => ({
+      backgroundColor: isDark ? '#19283D' : '#FFFFFF',
+      borderColor: isDark ? '#263449' : '#EAECF0',
+      borderRadius: '0.75rem',
+      color: isDark ? '#F8FAFC' : '#101828',
+      fontSize: '12px',
+      boxShadow: isDark
+        ? '0 8px 24px -4px rgba(4, 9, 18, 0.65)'
+        : '0 8px 24px -4px rgba(16, 24, 40, 0.12)',
+    }),
+    [isDark]
+  );
 
   const [metricMode, setMetricMode] = useState<MetricMode>('logins');
   const [timeWindow, setTimeWindow] = useState<TimeWindow>(30);
@@ -662,30 +680,22 @@ export const UserActivity: React.FC<UserActivityProps> = ({ compact = false }) =
                           <stop offset="95%" stopColor="#6366f1" stopOpacity={0.0} />
                         </linearGradient>
                       </defs>
-                      <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" vertical={false} />
+                      <CartesianGrid strokeDasharray="3 3" stroke={chartGridColor} vertical={false} />
                       <XAxis
                         dataKey="shortLabel"
-                        stroke="#64748b"
+                        stroke={chartAxisColor}
                         fontSize={11}
                         tickLine={false}
                         minTickGap={16}
                       />
                       <YAxis
-                        stroke="#64748b"
+                        stroke={chartAxisColor}
                         fontSize={11}
                         tickLine={false}
                         axisLine={false}
                         allowDecimals={false}
                       />
-                      <Tooltip
-                        contentStyle={{
-                          backgroundColor: '#0f172a',
-                          borderColor: '#1e293b',
-                          borderRadius: '0.75rem',
-                          color: '#f8fafc',
-                          fontSize: '12px',
-                        }}
-                      />
+                      <Tooltip contentStyle={tooltipStyle} />
                       <Legend wrapperStyle={{ fontSize: '12px', paddingTop: '8px' }} />
                       <Area
                         type="monotone"
@@ -706,7 +716,7 @@ export const UserActivity: React.FC<UserActivityProps> = ({ compact = false }) =
                             ? 'Total Login Sessions'
                             : `${ROLE_METADATA[roleFilter].shortLabel} Logins`
                         }
-                        fill="#10b981"
+                        fill="#16A36A"
                         radius={[4, 4, 0, 0]}
                         barSize={14}
                       />
@@ -716,30 +726,22 @@ export const UserActivity: React.FC<UserActivityProps> = ({ compact = false }) =
                       data={visibleSeries}
                       margin={{ top: 10, right: 12, left: -12, bottom: 0 }}
                     >
-                      <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" vertical={false} />
+                      <CartesianGrid strokeDasharray="3 3" stroke={chartGridColor} vertical={false} />
                       <XAxis
                         dataKey="shortLabel"
-                        stroke="#64748b"
+                        stroke={chartAxisColor}
                         fontSize={11}
                         tickLine={false}
                         minTickGap={16}
                       />
                       <YAxis
-                        stroke="#64748b"
+                        stroke={chartAxisColor}
                         fontSize={11}
                         tickLine={false}
                         axisLine={false}
                         allowDecimals={false}
                       />
-                      <Tooltip
-                        contentStyle={{
-                          backgroundColor: '#0f172a',
-                          borderColor: '#1e293b',
-                          borderRadius: '0.75rem',
-                          color: '#f8fafc',
-                          fontSize: '12px',
-                        }}
-                      />
+                      <Tooltip contentStyle={tooltipStyle} />
                       <Legend wrapperStyle={{ fontSize: '12px', paddingTop: '8px' }} />
                       {activeRolesToPlot.map((role) => (
                         <Line
@@ -778,36 +780,28 @@ export const UserActivity: React.FC<UserActivityProps> = ({ compact = false }) =
                     data={roleSummary}
                     margin={{ top: 4, right: 4, left: -20, bottom: 0 }}
                   >
-                    <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" vertical={false} />
+                    <CartesianGrid strokeDasharray="3 3" stroke={chartGridColor} vertical={false} />
                     <XAxis
                       dataKey="shortLabel"
-                      stroke="#64748b"
+                      stroke={chartAxisColor}
                       fontSize={10}
                       tickLine={false}
                       interval={0}
                       tickFormatter={(v: string) => v.split(' ')[0]}
                     />
                     <YAxis
-                      stroke="#64748b"
+                      stroke={chartAxisColor}
                       fontSize={10}
                       tickLine={false}
                       axisLine={false}
                       allowDecimals={false}
                     />
-                    <Tooltip
-                      contentStyle={{
-                        backgroundColor: '#0f172a',
-                        borderColor: '#1e293b',
-                        borderRadius: '0.5rem',
-                        color: '#f8fafc',
-                        fontSize: '11px',
-                      }}
-                    />
+                    <Tooltip contentStyle={tooltipStyle} />
                     <Legend wrapperStyle={{ fontSize: '11px', paddingTop: '6px' }} />
                     <Bar
                       dataKey="logins30d"
                       name="Logins"
-                      fill="#10b981"
+                      fill="#16A36A"
                       radius={[3, 3, 0, 0]}
                     />
                     <Bar

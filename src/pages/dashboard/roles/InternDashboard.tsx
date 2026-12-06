@@ -2,9 +2,9 @@ import React, { useEffect, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import { useAuth } from '../../../contexts/AuthContext';
-import { doc, updateDoc, serverTimestamp } from 'firebase/firestore';
+import { collection, addDoc, doc, setDoc, updateDoc, serverTimestamp } from 'firebase/firestore';
 import { db } from '../../../lib/firebase';
-import { ProjectTask } from '../../../types';
+import { ProjectTask, Attendance, LeaveRequest } from '../../../types';
 import {
   BookOpen,
   Target,
@@ -13,18 +13,22 @@ import {
   MessageSquare,
   CheckCircle2,
   AlertCircle,
+  Clock,
+  Megaphone,
 } from 'lucide-react';
 import { Button } from '../../../components/ui/Button';
+import { Input } from '../../../components/ui/Input';
 import { Textarea } from '../../../components/ui/Textarea';
 import { DriveLinkInput, validateShareableLink } from '../../../components/ui/DriveLinkInput';
 import { logActivity } from '../../../lib/activityLogger';
 import { useInternDashboard } from '../../../hooks/useDashboardQueries';
 import { DashboardModuleSkeleton } from '../../../components/ui/DashboardSuspense';
 
-type InternTab = 'overview' | 'assignments' | 'feedback' | 'certificates';
+type InternTab = 'overview' | 'assignments' | 'attendance' | 'feedback' | 'certificates';
 const VALID_INTERN_TABS: InternTab[] = [
   'overview',
   'assignments',
+  'attendance',
   'feedback',
   'certificates',
 ];
@@ -37,8 +41,14 @@ export default function InternDashboard() {
   const mentor = data?.mentor || null;
   const program = data?.program || null;
   const feedback = data?.feedback || [];
+  const announcements = data?.announcements || [];
   const [localTasks, setLocalTasks] = useState<ProjectTask[] | null>(null);
+  const [localAttendances, setLocalAttendances] = useState<Attendance[] | null>(null);
+  const [localLeaves, setLocalLeaves] = useState<LeaveRequest[] | null>(null);
+
   const tasks = localTasks ?? (data?.tasks || []);
+  const attendances = localAttendances ?? (data?.attendances || []);
+  const leaveRequests = localLeaves ?? (data?.leaveRequests || []);
 
   const queryTab = searchParams.get('tab') as InternTab | null;
   const [activeTab, setActiveTabState] = useState<InternTab>(
@@ -50,16 +60,21 @@ export default function InternDashboard() {
   const [submissionLink, setSubmissionLink] = useState('');
   const [openAccessConfirmed, setOpenAccessConfirmed] = useState(false);
   const [submissionNote, setSubmissionNote] = useState('');
+  const [checkingIn, setCheckingIn] = useState(false);
+  const [leaveStart, setLeaveStart] = useState('');
+  const [leaveEnd, setLeaveEnd] = useState('');
+  const [leaveReason, setLeaveReason] = useState('');
+  const [submittingLeave, setSubmittingLeave] = useState(false);
   const [statusBanner, setStatusBanner] = useState<{
     type: 'success' | 'error';
     message: string;
   } | null>(null);
 
   useEffect(() => {
-    if (data?.tasks) {
-      setLocalTasks(data.tasks);
-    }
-  }, [data?.tasks]);
+    if (data?.tasks) setLocalTasks(data.tasks);
+    if (data?.attendances) setLocalAttendances(data.attendances);
+    if (data?.leaveRequests) setLocalLeaves(data.leaveRequests);
+  }, [data?.tasks, data?.attendances, data?.leaveRequests]);
 
   useEffect(() => {
     if (queryTab && VALID_INTERN_TABS.includes(queryTab)) {
@@ -72,6 +87,103 @@ export default function InternDashboard() {
   const setActiveTab = (tab: InternTab) => {
     setActiveTabState(tab);
     setSearchParams({ tab });
+  };
+
+  const todayStr = new Date().toISOString().slice(0, 10);
+  const checkedInToday = attendances.some((a) => {
+    const dStr = typeof a.date === 'string' ? a.date.slice(0, 10) : '';
+    return dStr === todayStr;
+  });
+
+  const handleCheckInToday = async () => {
+    if (!userProfile?.uid || checkedInToday || checkingIn) return;
+    setCheckingIn(true);
+    const nowTime = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: true });
+    const recordId = `${userProfile.uid}_${todayStr}`;
+    const optimisticRecord: Attendance = {
+      id: recordId,
+      userId: userProfile.uid,
+      date: todayStr,
+      status: 'present',
+      checkIn: nowTime,
+    };
+    setLocalAttendances([optimisticRecord, ...attendances]);
+
+    try {
+      await setDoc(
+        doc(db, 'attendance', recordId),
+        {
+          userId: userProfile.uid,
+          userName: `${userProfile.firstName || ''} ${userProfile.lastName || ''}`.trim() || userProfile.email,
+          userEmail: userProfile.email,
+          userRole: 'INTERN',
+          date: todayStr,
+          status: 'present',
+          checkIn: nowTime,
+          createdAt: serverTimestamp(),
+          updatedAt: serverTimestamp(),
+        },
+        { merge: true }
+      );
+      setStatusBanner({
+        type: 'success',
+        message: `Checked in as Present for ${todayStr} at ${nowTime}.`,
+      });
+    } catch (error) {
+      console.error('Failed to check in:', error);
+      setLocalAttendances(attendances);
+      setStatusBanner({
+        type: 'error',
+        message: 'Could not record attendance check-in. Please try again.',
+      });
+    } finally {
+      setCheckingIn(false);
+    }
+  };
+
+  const handleLeaveSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!userProfile?.uid || !leaveStart || !leaveEnd || !leaveReason.trim()) return;
+    setSubmittingLeave(true);
+    const optimisticLeave: LeaveRequest = {
+      id: `temp_${Date.now()}`,
+      userId: userProfile.uid,
+      startDate: leaveStart,
+      endDate: leaveEnd,
+      reason: leaveReason.trim(),
+      status: 'pending',
+    };
+    setLocalLeaves([optimisticLeave, ...leaveRequests]);
+
+    try {
+      const ref = await addDoc(collection(db, 'leaveRequests'), {
+        userId: userProfile.uid,
+        startDate: leaveStart,
+        endDate: leaveEnd,
+        reason: leaveReason.trim(),
+        status: 'pending',
+        createdAt: serverTimestamp(),
+      });
+      setLocalLeaves((prev) =>
+        (prev || []).map((l) => (l.id === optimisticLeave.id ? { ...l, id: ref.id } : l))
+      );
+      setLeaveStart('');
+      setLeaveEnd('');
+      setLeaveReason('');
+      setStatusBanner({
+        type: 'success',
+        message: 'Leave request submitted for mentor and HR review.',
+      });
+    } catch (error) {
+      console.error('Failed to submit leave request:', error);
+      setLocalLeaves(leaveRequests);
+      setStatusBanner({
+        type: 'error',
+        message: 'Failed to submit leave request. Please try again.',
+      });
+    } finally {
+      setSubmittingLeave(false);
+    }
   };
 
   const handleSubmitAssignment = async (taskId: string) => {
@@ -99,7 +211,23 @@ export default function InternDashboard() {
       ? `Deliverable Link (Open to View): ${linkCheck.normalizedUrl}\n\nSummary: ${trimmedNote}`
       : `Deliverable Link (Open to View): ${linkCheck.normalizedUrl}`;
 
+    const previousTasks = tasks;
     setSubmittingWork(true);
+    // Optimistically update task status immediately
+    setLocalTasks(
+      tasks.map((t) =>
+        t.id === taskId ? { ...t, status: 'REVIEW', submissionNote: combinedSubmission } : t
+      )
+    );
+    setSubmittingTaskId(null);
+    setSubmissionLink('');
+    setOpenAccessConfirmed(false);
+    setSubmissionNote('');
+    setStatusBanner({
+      type: 'success',
+      message: 'Assignment link submitted (Open to View). Your mentor can now review it and leave feedback.',
+    });
+
     try {
       await updateDoc(doc(db, 'projectTasks', taskId), {
         status: 'REVIEW',
@@ -107,14 +235,8 @@ export default function InternDashboard() {
         submittedAt: serverTimestamp(),
       });
 
-      setLocalTasks(
-        tasks.map((t) =>
-          t.id === taskId ? { ...t, status: 'REVIEW', submissionNote: combinedSubmission } : t
-        )
-      );
-
       if (userProfile?.uid) {
-        await logActivity(
+        void logActivity(
           'TASK_SUBMITTED',
           userProfile.uid,
           taskId,
@@ -123,17 +245,9 @@ export default function InternDashboard() {
         );
         queryClient.invalidateQueries({ queryKey: ['intern-dashboard', userProfile.uid] });
       }
-
-      setSubmittingTaskId(null);
-      setSubmissionLink('');
-      setOpenAccessConfirmed(false);
-      setSubmissionNote('');
-      setStatusBanner({
-        type: 'success',
-        message: 'Assignment link submitted (Open to View). Your mentor can now review it and leave feedback.',
-      });
     } catch (error) {
       console.error('Failed to submit task', error);
+      setLocalTasks(previousTasks);
       setStatusBanner({
         type: 'error',
         message: 'Failed to submit assignment link. Please try again.',
@@ -181,67 +295,114 @@ export default function InternDashboard() {
       )}
 
       {activeTab === 'overview' && (
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-          <div className="bg-white dark:bg-slate-900 p-6 rounded-xl border border-slate-200 dark:border-slate-800 shadow-sm">
-            <div className="flex items-center gap-3 mb-2">
-              <BookOpen className="w-5 h-5 text-blue-500" />
-              <h3 className="font-semibold text-slate-800 dark:text-white">My Mentor</h3>
-            </div>
-            {mentor ? (
-              <div>
-                <p className="font-medium text-slate-900 dark:text-white">
-                  {mentor.firstName} {mentor.lastName}
-                </p>
-                <p className="text-sm text-slate-500 dark:text-slate-400">{mentor.email}</p>
+        <div className="space-y-6">
+          <div className="grid grid-cols-1 md:grid-cols-4 gap-6">
+            <div className="bg-white dark:bg-slate-900 p-6 rounded-xl border border-slate-200 dark:border-slate-800 shadow-sm">
+              <div className="flex items-center gap-3 mb-2">
+                <BookOpen className="w-5 h-5 text-blue-500" />
+                <h3 className="font-semibold text-slate-800 dark:text-white">My Mentor</h3>
               </div>
-            ) : (
-              <p className="text-sm text-slate-500 dark:text-slate-400">
-                Not assigned yet — new interns are matched after application approval.
-              </p>
-            )}
-          </div>
-
-          <div className="bg-white dark:bg-slate-900 p-6 rounded-xl border border-slate-200 dark:border-slate-800 shadow-sm">
-            <div className="flex items-center gap-3 mb-2">
-              <Calendar className="w-5 h-5 text-indigo-500" />
-              <h3 className="font-semibold text-slate-800 dark:text-white">Program</h3>
-            </div>
-            {program ? (
-              <div>
-                <p className="font-medium text-slate-900 dark:text-white">{program.title}</p>
+              {mentor ? (
+                <div>
+                  <p className="font-medium text-slate-900 dark:text-white">
+                    {mentor.firstName} {mentor.lastName}
+                  </p>
+                  <p className="text-sm text-slate-500 dark:text-slate-400">{mentor.email}</p>
+                </div>
+              ) : (
                 <p className="text-sm text-slate-500 dark:text-slate-400">
-                  {program.mode} · {program.durationMonths} months
+                  Not assigned yet — new interns are matched after application approval.
                 </p>
+              )}
+            </div>
+
+            <div className="bg-white dark:bg-slate-900 p-6 rounded-xl border border-slate-200 dark:border-slate-800 shadow-sm">
+              <div className="flex items-center gap-3 mb-2">
+                <Calendar className="w-5 h-5 text-indigo-500" />
+                <h3 className="font-semibold text-slate-800 dark:text-white">Program</h3>
               </div>
-            ) : (
+              {program ? (
+                <div>
+                  <p className="font-medium text-slate-900 dark:text-white">{program.title}</p>
+                  <p className="text-sm text-slate-500 dark:text-slate-400">
+                    {program.mode} · {program.durationMonths} months
+                  </p>
+                </div>
+              ) : (
+                <div>
+                  <p className="text-sm text-slate-500 dark:text-slate-400 mb-2">
+                    Not enrolled in a cohort yet.
+                  </p>
+                  <Link
+                    to="/internships/apply"
+                    className="text-xs font-semibold text-amber-700 dark:text-amber-400 hover:underline"
+                  >
+                    Apply for an Internship
+                  </Link>
+                </div>
+              )}
+            </div>
+
+            <div
+              className="bg-white dark:bg-slate-900 p-6 rounded-xl border border-slate-200 dark:border-slate-800 shadow-sm flex items-center gap-4 cursor-pointer hover:border-emerald-400 transition-colors"
+              onClick={() => setActiveTab('assignments')}
+            >
+              <div className="p-4 rounded-lg bg-emerald-50 dark:bg-emerald-950/50 text-emerald-600 dark:text-emerald-400">
+                <Target className="w-6 h-6" />
+              </div>
               <div>
-                <p className="text-sm text-slate-500 dark:text-slate-400 mb-2">
-                  Not enrolled in a cohort yet.
+                <p className="text-sm font-medium text-slate-500 dark:text-slate-400">Assignments</p>
+                <p className="text-2xl font-bold text-slate-900 dark:text-white tabular-nums">
+                  {tasks.length}
                 </p>
-                <Link
-                  to="/internships/apply"
-                  className="text-xs font-semibold text-amber-700 dark:text-amber-400 hover:underline"
-                >
-                  Apply for an Internship
-                </Link>
               </div>
-            )}
+            </div>
+
+            <div
+              className="bg-white dark:bg-slate-900 p-6 rounded-xl border border-slate-200 dark:border-slate-800 shadow-sm flex items-center gap-4 cursor-pointer hover:border-blue-400 transition-colors"
+              onClick={() => setActiveTab('attendance')}
+            >
+              <div className="p-4 rounded-lg bg-blue-50 dark:bg-blue-950/50 text-blue-600 dark:text-blue-400">
+                <Clock className="w-6 h-6" />
+              </div>
+              <div>
+                <p className="text-sm font-medium text-slate-500 dark:text-slate-400">Attendance &amp; Leave</p>
+                <p className="text-sm font-bold text-slate-900 dark:text-white mt-0.5">
+                  {checkedInToday ? 'Checked In Today' : 'Mark Attendance'}
+                </p>
+              </div>
+            </div>
           </div>
 
-          <div
-            className="bg-white dark:bg-slate-900 p-6 rounded-xl border border-slate-200 dark:border-slate-800 shadow-sm flex items-center gap-4 cursor-pointer hover:border-emerald-400 transition-colors"
-            onClick={() => setActiveTab('assignments')}
-          >
-            <div className="p-4 rounded-lg bg-emerald-50 dark:bg-emerald-950/50 text-emerald-600 dark:text-emerald-400">
-              <Target className="w-6 h-6" />
+          {announcements.length > 0 && (
+            <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 shadow-sm overflow-hidden">
+              <div className="px-6 py-4 border-b border-slate-100 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/50 flex items-center gap-2">
+                <Megaphone className="w-4 h-4 text-blue-600" />
+                <h2 className="font-semibold text-slate-800 dark:text-white text-sm">
+                  Cohort &amp; Company Announcements
+                </h2>
+              </div>
+              <ul className="divide-y divide-slate-100 dark:divide-slate-800">
+                {announcements.slice(0, 4).map((ann: any) => (
+                  <li key={ann.id} className="p-5">
+                    <div className="flex items-center justify-between gap-2 mb-1">
+                      <h4 className="font-semibold text-slate-900 dark:text-white text-sm">
+                        {ann.title}
+                      </h4>
+                      <span className="text-xs text-slate-400">
+                        {ann.createdAt?.toDate
+                          ? new Date(ann.createdAt.toDate()).toLocaleDateString()
+                          : 'Recent'}
+                      </span>
+                    </div>
+                    <p className="text-xs text-slate-600 dark:text-slate-300 whitespace-pre-line">
+                      {ann.content}
+                    </p>
+                  </li>
+                ))}
+              </ul>
             </div>
-            <div>
-              <p className="text-sm font-medium text-slate-500 dark:text-slate-400">Assignments</p>
-              <p className="text-2xl font-bold text-slate-900 dark:text-white tabular-nums">
-                {tasks.length}
-              </p>
-            </div>
-          </div>
+          )}
         </div>
       )}
 
@@ -362,6 +523,124 @@ export default function InternDashboard() {
                 </Link>
               </div>
             )}
+          </div>
+        </div>
+      )}
+
+      {activeTab === 'attendance' && (
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+          <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 shadow-sm overflow-hidden">
+            <div className="px-6 py-4 border-b border-slate-100 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/50 flex items-center justify-between">
+              <div>
+                <h2 className="font-semibold text-slate-800 dark:text-white">Daily Attendance</h2>
+                <p className="text-xs text-slate-500 dark:text-slate-400">
+                  Date: {todayStr}
+                </p>
+              </div>
+              <Button
+                size="sm"
+                disabled={checkedInToday}
+                isLoading={checkingIn}
+                onClick={handleCheckInToday}
+              >
+                {checkedInToday ? 'Checked In Today' : 'Check In Present'}
+              </Button>
+            </div>
+            <div className="p-6">
+              {attendances.length > 0 ? (
+                <ul className="divide-y divide-slate-100 dark:divide-slate-800 text-sm">
+                  {attendances.slice(0, 10).map((att) => (
+                    <li key={att.id} className="py-3 flex items-center justify-between">
+                      <div>
+                        <p className="font-medium text-slate-900 dark:text-white">
+                          {typeof att.date === 'string'
+                            ? att.date
+                            : att.date?.toDate
+                            ? new Date(att.date.toDate()).toLocaleDateString()
+                            : 'Attendance'}
+                        </p>
+                        {att.checkIn && (
+                          <p className="text-xs text-slate-500">Check-in: {att.checkIn}</p>
+                        )}
+                      </div>
+                      <span className="text-xs font-semibold uppercase px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">
+                        {att.status}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <p className="text-sm text-slate-500 text-center py-6">
+                  No attendance records yet. Click &ldquo;Check In Present&rdquo; above to log today&apos;s session.
+                </p>
+              )}
+            </div>
+          </div>
+
+          <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 shadow-sm overflow-hidden">
+            <div className="px-6 py-4 border-b border-slate-100 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/50">
+              <h2 className="font-semibold text-slate-800 dark:text-white">Leave Requests</h2>
+              <p className="text-xs text-slate-500 dark:text-slate-400">
+                Request academic exam or medical leave during your internship cohort
+              </p>
+            </div>
+            <form onSubmit={handleLeaveSubmit} className="p-6 space-y-4 border-b border-slate-100 dark:border-slate-800">
+              <div className="grid grid-cols-2 gap-3">
+                <Input
+                  label="Start Date *"
+                  type="date"
+                  required
+                  value={leaveStart}
+                  onChange={(e) => setLeaveStart(e.target.value)}
+                />
+                <Input
+                  label="End Date *"
+                  type="date"
+                  required
+                  value={leaveEnd}
+                  onChange={(e) => setLeaveEnd(e.target.value)}
+                />
+              </div>
+              <Textarea
+                label="Reason for Leave *"
+                required
+                placeholder="e.g. University semester examination or medical appointment..."
+                value={leaveReason}
+                onChange={(e) => setLeaveReason(e.target.value)}
+              />
+              <Button type="submit" size="sm" isLoading={submittingLeave}>
+                Submit Leave Request
+              </Button>
+            </form>
+            <div className="p-6">
+              {leaveRequests.length > 0 ? (
+                <ul className="divide-y divide-slate-100 dark:divide-slate-800 text-sm">
+                  {leaveRequests.map((lr) => (
+                    <li key={lr.id} className="py-3 flex items-center justify-between gap-3">
+                      <div>
+                        <p className="font-medium text-slate-900 dark:text-white">
+                          {String(lr.startDate)} → {String(lr.endDate)}
+                        </p>
+                        <p className="text-xs text-slate-500">{lr.reason}</p>
+                      </div>
+                      <span
+                        className={`text-xs font-semibold uppercase px-2.5 py-1 rounded-full ${
+                          lr.status === 'approved'
+                            ? 'bg-emerald-50 text-emerald-700'
+                            : lr.status === 'rejected'
+                            ? 'bg-red-50 text-red-700'
+                            : 'bg-amber-50 text-amber-700'
+                        }`}
+                      >
+                        {lr.status}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <p className="text-xs text-slate-500 text-center">No leave requests submitted.</p>
+              )}
+            </div>
           </div>
         </div>
       )}

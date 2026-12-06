@@ -2,6 +2,11 @@ import React, { createContext, useContext, useEffect, useState, useCallback, use
 import { User as FirebaseUser, onAuthStateChanged } from 'firebase/auth';
 import { doc, getDoc, setDoc, collection, query, where, getDocs, onSnapshot, serverTimestamp } from 'firebase/firestore';
 import { auth, db } from '../lib/firebase';
+import {
+  clearPendingGoogleSignupRole,
+  readPendingGoogleSignupRole,
+  resolveGoogleRedirectResult,
+} from '../lib/googleAuth';
 import { UserRole } from '../types';
 import { autoMarkEmployeeAttendance, getLocalDateString } from '../lib/attendanceService';
 import { CanonicalRole, normalizeToCanonicalRole } from '../lib/rbac';
@@ -210,32 +215,34 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       }
 
       const displayNameParts = (user.displayName || '').split(' ');
-      const initialRole: CanonicalRole = isConfiguredAdmin ? 'ADMIN' : 'INTERN_STUDENT';
+      const pendingRole = readPendingGoogleSignupRole();
+      const initialRole: CanonicalRole = isConfiguredAdmin
+        ? 'ADMIN'
+        : pendingRole || 'INTERN_STUDENT';
       const fallbackRaw = {
         uid: user.uid,
         email: user.email || '',
         firstName: displayNameParts[0] || 'User',
         lastName: displayNameParts.slice(1).join(' ') || '',
-        role: isConfiguredAdmin ? 'ADMINISTRATOR' : 'INTERN_STUDENT',
+        role: isConfiguredAdmin ? 'ADMINISTRATOR' : initialRole,
         canonicalRole: initialRole,
         isActive: true,
         status: 'active',
       };
 
-      if (isConfiguredAdmin) {
-        try {
-          await setDoc(
-            doc(db, 'users', user.uid),
-            {
-              ...fallbackRaw,
-              createdAt: serverTimestamp(),
-              updatedAt: serverTimestamp(),
-            },
-            { merge: true }
-          );
-        } catch {}
-      }
+      try {
+        await setDoc(
+          doc(db, 'users', user.uid),
+          {
+            ...fallbackRaw,
+            createdAt: serverTimestamp(),
+            updatedAt: serverTimestamp(),
+          },
+          { merge: true }
+        );
+      } catch {}
 
+      clearPendingGoogleSignupRole();
       hydrateProfile(user, fallbackRaw);
     },
     [hydrateProfile, syncSessionSideEffects]
@@ -262,6 +269,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   useEffect(() => {
     let profileUnsubscribe: (() => void) | null = null;
+    void resolveGoogleRedirectResult();
 
     const unsubscribeAuth = onAuthStateChanged(auth, (user) => {
       if (profileUnsubscribe) {

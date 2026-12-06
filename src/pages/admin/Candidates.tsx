@@ -1,13 +1,14 @@
 import React, { useEffect, useState } from 'react';
-import { collection, query, where, onSnapshot, updateDoc, doc, serverTimestamp } from 'firebase/firestore';
+import { collection, query, where, onSnapshot, doc, serverTimestamp, limit, writeBatch } from 'firebase/firestore';
 import { db } from '../../lib/firebase';
 import { User, InternshipApplication } from '../../types';
 import { Button } from '../../components/ui/Button';
-import { Search, UserCheck, CheckCircle2, Clock, XCircle, Mail, Phone, ShieldAlert } from 'lucide-react';
+import { Search, UserCheck, CheckCircle2, Clock, Mail, Phone, ShieldAlert } from 'lucide-react';
 import { useAuth } from '../../contexts/AuthContext';
 import { logActivity } from '../../lib/activityLogger';
 import { ConfirmModal } from '../../components/ui/ConfirmModal';
 import { ShimmerTableRows } from '../../components/ui/DashboardSuspense';
+import { invalidateAdminCaches } from '../../hooks/useDashboardQueries';
 
 export default function Candidates() {
   const { currentUser } = useAuth();
@@ -23,8 +24,8 @@ export default function Candidates() {
   useEffect(() => {
     setLoading(true);
 
-    // 1. Live stream candidates
-    const qCandidates = query(collection(db, 'users'), where('role', '==', 'CANDIDATE'));
+    // 1. Live stream candidates (bounded)
+    const qCandidates = query(collection(db, 'users'), where('role', '==', 'CANDIDATE'), limit(250));
     const unsubCandidates = onSnapshot(qCandidates, (snapshot) => {
       const list: User[] = snapshot.docs.map(d => ({ id: d.id, ...d.data() } as User));
       setCandidates(list);
@@ -35,8 +36,8 @@ export default function Candidates() {
       setLoading(false);
     });
 
-    // 2. Live stream applications
-    const unsubApps = onSnapshot(collection(db, 'internship_applications'), (snapshot) => {
+    // 2. Live stream applications (bounded)
+    const unsubApps = onSnapshot(query(collection(db, 'internship_applications'), limit(250)), (snapshot) => {
       const appList: InternshipApplication[] = snapshot.docs.map(d => ({ id: d.id, ...d.data() } as InternshipApplication));
       setApplications(appList);
     }, (err) => {
@@ -50,19 +51,61 @@ export default function Candidates() {
   }, []);
 
   const executePromoteToIntern = async () => {
-    if (!promoteConfirmCandidate || !promoteConfirmCandidate.id) return;
+    if (!promoteConfirmCandidate || !promoteConfirmCandidate.id || isPromoting) return;
+    if ((promoteConfirmCandidate.role || '').toUpperCase() === 'INTERN') {
+      setPromoteConfirmCandidate(null);
+      return;
+    }
     setIsPromoting(true);
 
     try {
-      await updateDoc(doc(db, 'users', promoteConfirmCandidate.id), {
+      const batch = writeBatch(db);
+      const candidateId = promoteConfirmCandidate.id;
+
+      batch.update(doc(db, 'users', candidateId), {
         role: 'INTERN',
-        updatedAt: serverTimestamp()
+        canonicalRole: 'INTERN_STUDENT',
+        convertedToInternAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
       });
+
+      // Sync any matching internship application documents to approved status
+      const matchingApps = applications.filter(
+        (a) =>
+          a.id &&
+          (a.candidateId === candidateId ||
+            (promoteConfirmCandidate.email &&
+              a.candidateEmail?.toLowerCase() === promoteConfirmCandidate.email.toLowerCase()))
+      );
+      matchingApps.forEach((app) => {
+        if (app.id && app.status !== 'approved') {
+          batch.update(doc(db, 'internship_applications', app.id), {
+            status: 'approved',
+            updatedAt: serverTimestamp(),
+          });
+        }
+      });
+
+      // Notify the candidate of their acceptance into the internship cohort
+      const notifRef = doc(collection(db, 'notifications'));
+      batch.set(notifRef, {
+        userId: candidateId,
+        title: 'Internship Application Accepted',
+        message: 'Congratulations! Your candidate profile has been accepted into the active Sri Core Solutions Internship cohort.',
+        type: 'internship_update',
+        read: false,
+        link: '/dashboard?tab=overview',
+        createdAt: serverTimestamp(),
+      });
+
+      await batch.commit();
+      invalidateAdminCaches(['users', 'overview']);
+
       if (currentUser) {
         await logActivity(
           'CONVERT_CANDIDATE', 
           currentUser.uid, 
-          promoteConfirmCandidate.id, 
+          candidateId, 
           'user', 
           `Converted candidate ${promoteConfirmCandidate.email} to Intern`
         );

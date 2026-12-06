@@ -801,5 +801,10 @@ service cloud.firestore {
       allow read: if hasValidRole();
       allow write: if isVerifiedBootstrapAdmin();
     }
+
+    match /test/connection {
+      allow get: if true;
+      allow list, write: if false;
+    }
   }
 }

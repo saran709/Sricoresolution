@@ -75,13 +75,28 @@ export default function EmployeeDashboard() {
 
   const updateTaskStatus = async (taskId: string, newStatus: string) => {
     setStatusBanner(null);
+    const cacheKey = ['employee-dashboard', userProfile?.uid];
+    const previousData = userProfile?.uid ? queryClient.getQueryData<any>(cacheKey) : null;
+
+    if (userProfile?.uid && previousData) {
+      queryClient.setQueryData(cacheKey, {
+        ...previousData,
+        tasks: (previousData.tasks || []).map((t: any) =>
+          t.id === taskId ? { ...t, status: newStatus } : t
+        ),
+      });
+    }
+    setStatusBanner({
+      type: 'success',
+      message: `Task status updated to ${newStatus.replace('_', ' ')}.`,
+    });
+
     try {
       await updateDoc(doc(db, 'projectTasks', taskId), {
         status: newStatus,
       });
       if (userProfile?.uid) {
-        queryClient.invalidateQueries({ queryKey: ['employee-dashboard', userProfile.uid] });
-        await logActivity(
+        void logActivity(
           'TASK_STATUS_UPDATED',
           userProfile.uid,
           taskId,
@@ -89,12 +104,11 @@ export default function EmployeeDashboard() {
           `Employee updated task to ${newStatus}`
         );
       }
-      setStatusBanner({
-        type: 'success',
-        message: `Task status updated to ${newStatus.replace('_', ' ')}.`,
-      });
     } catch (error) {
       console.error('Failed to update task', error);
+      if (userProfile?.uid && previousData) {
+        queryClient.setQueryData(cacheKey, previousData);
+      }
       setStatusBanner({
         type: 'error',
         message: 'Could not save task status change. Please try again.',
@@ -132,16 +146,42 @@ export default function EmployeeDashboard() {
       createdAt: serverTimestamp(),
     };
 
-    try {
-      await addDoc(collection(db, 'leaveRequests'), leavePayload);
-      queryClient.invalidateQueries({ queryKey: ['employee-dashboard', userProfile.uid] });
-      setShowLeaveForm(false);
-      setStatusBanner({
-        type: 'success',
-        message: 'Leave request submitted for administrator approval.',
-      });
+    const cacheKey = ['employee-dashboard', userProfile.uid];
+    const previousData = queryClient.getQueryData<any>(cacheKey);
+    const optimisticLeave = {
+      id: `temp_${Date.now()}`,
+      ...leavePayload,
+      createdAt: new Date(),
+    };
 
-      await logActivity(
+    if (previousData) {
+      queryClient.setQueryData(cacheKey, {
+        ...previousData,
+        leaveRequests: [optimisticLeave, ...(previousData.leaveRequests || [])],
+      });
+    }
+    setShowLeaveForm(false);
+    setStatusBanner({
+      type: 'success',
+      message: 'Leave request submitted for administrator approval.',
+    });
+
+    try {
+      const docRef = await addDoc(collection(db, 'leaveRequests'), leavePayload);
+      if (previousData) {
+        queryClient.setQueryData(cacheKey, (curr: any) =>
+          curr
+            ? {
+                ...curr,
+                leaveRequests: (curr.leaveRequests || []).map((lr: any) =>
+                  lr.id === optimisticLeave.id ? { ...lr, id: docRef.id } : lr
+                ),
+              }
+            : curr
+        );
+      }
+
+      void logActivity(
         'LEAVE_REQUESTED',
         userProfile.uid,
         userProfile.uid,
@@ -150,6 +190,9 @@ export default function EmployeeDashboard() {
       );
     } catch (err) {
       console.error('Failed to submit leave', err);
+      if (previousData) {
+        queryClient.setQueryData(cacheKey, previousData);
+      }
       setStatusBanner({
         type: 'error',
         message: 'Failed to submit leave request. Please try again.',
@@ -179,6 +222,9 @@ export default function EmployeeDashboard() {
     if (!userProfile?.uid) return;
     setCheckingIn(true);
     setStatusBanner(null);
+    const cacheKey = ['employee-dashboard', userProfile.uid];
+    const previousData = queryClient.getQueryData<any>(cacheKey);
+
     try {
       const now = new Date();
       const todayStr = getLocalDateString(now);
@@ -208,21 +254,33 @@ export default function EmployeeDashboard() {
         updatedAt: serverTimestamp(),
       };
 
+      if (previousData) {
+        queryClient.setQueryData(cacheKey, {
+          ...previousData,
+          attendances: [
+            { ...attData, createdAt: now, updatedAt: now },
+            ...(previousData.attendances || []).filter((a: any) => a.id !== attId),
+          ],
+        });
+      }
+      setStatusBanner({
+        type: 'success',
+        message: `Checked in for today at ${checkInTimeStr}.`,
+      });
+
       await setDoc(doc(db, 'attendance', attId), attData, { merge: true });
-      queryClient.invalidateQueries({ queryKey: ['employee-dashboard', userProfile.uid] });
-      await logActivity(
+      void logActivity(
         'MANUAL_ATTENDANCE',
         userProfile.uid,
         attId,
         'attendance' as any,
         `Employee marked attendance as present at ${checkInTimeStr}`
       );
-      setStatusBanner({
-        type: 'success',
-        message: `Checked in for today at ${checkInTimeStr}.`,
-      });
     } catch (err) {
       console.error('Failed to check in', err);
+      if (previousData) {
+        queryClient.setQueryData(cacheKey, previousData);
+      }
       setStatusBanner({
         type: 'error',
         message: 'Could not record check-in. Please try again.',

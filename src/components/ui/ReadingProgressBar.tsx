@@ -220,8 +220,7 @@ export const ReadingProgressBar: React.FC<ReadingProgressBarProps> = ({
           className="h-full w-full origin-left transition-transform duration-100 ease-out"
           style={{
             transform: `scaleX(${progress / 100})`,
-            background:
-              'linear-gradient(90deg, var(--theme-primary, #d97706) 0%, var(--theme-accent, #f59e0b) 100%)',
+            backgroundColor: 'var(--brand-yellow, #F5B800)',
           }}
         />
       </div>
@@ -240,14 +239,14 @@ export const ReadingProgressBar: React.FC<ReadingProgressBarProps> = ({
           onClick={handleScrollToTop}
           title="Back to top of page"
           aria-label={`${contextLabel} reading progress ${progress}%. Click to scroll to top.`}
-          className="group inline-flex items-center gap-2.5 px-3.5 py-2 rounded-full border border-slate-200/90 dark:border-slate-700/90 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md text-slate-800 dark:text-slate-100 shadow-lg hover:border-amber-500 dark:hover:border-amber-400 transition-all cursor-pointer"
+          className="group inline-flex items-center gap-2.5 px-3.5 py-2 rounded-full border border-[var(--border-color)] bg-white/95 dark:bg-[#101828]/95 backdrop-blur-md text-[var(--text-primary)] shadow-md hover:border-[#F5B800] transition-all cursor-pointer"
         >
           {/* Circular Progress Ring or Complete Checkmark */}
           <div className="relative w-6 h-6 flex items-center justify-center shrink-0">
             {isComplete ? (
               <CheckCircle2
                 className="w-5 h-5 transition-transform duration-200 group-hover:scale-110"
-                style={{ color: 'var(--theme-primary, #d97706)' }}
+                style={{ color: 'var(--brand-yellow, #F5B800)' }}
               />
             ) : (
               <>
@@ -266,7 +265,7 @@ export const ReadingProgressBar: React.FC<ReadingProgressBarProps> = ({
                     cy="12"
                     r={radius}
                     fill="none"
-                    stroke="var(--theme-primary, #d97706)"
+                    stroke="var(--brand-yellow, #F5B800)"
                     strokeWidth="2.5"
                     strokeLinecap="round"
                     strokeDasharray={circumference}
@@ -280,7 +279,7 @@ export const ReadingProgressBar: React.FC<ReadingProgressBarProps> = ({
                 />
                 <ArrowUp
                   className="w-3 h-3 absolute hidden group-hover:block"
-                  style={{ color: 'var(--theme-primary, #d97706)' }}
+                  style={{ color: 'var(--brand-yellow, #F5B800)' }}
                   aria-hidden="true"
                 />
               </>

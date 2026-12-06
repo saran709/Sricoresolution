@@ -47,7 +47,7 @@ export default function InternshipRegistration() {
                 href={GFORM_CONFIG.url}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex items-center justify-center gap-2 px-6 py-3 text-xs sm:text-sm font-bold rounded-xl text-white shadow-lg hover:shadow-xl transition-all"
+                className="inline-flex items-center justify-center gap-2 px-6 py-3 text-xs sm:text-sm font-bold rounded-xl text-[#101828] shadow-lg hover:shadow-xl transition-all"
                 style={{ backgroundColor: primaryColor }}
               >
                 <span>Apply for Internship</span>

@@ -63,12 +63,7 @@ export function handleFirestoreError(error: unknown, operationType: OperationTyp
   };
 
   // Structured diagnostic logging for debugging
-  console.error('[Firestore Error]', {
-    operation: operationType,
-    path,
-    rawError: rawMsg,
-    userMessage: friendly
-  });
+  console.error('Firestore Error: ', JSON.stringify(errInfo));
 
   const customError = new Error(friendly);
   (customError as any).details = errInfo;

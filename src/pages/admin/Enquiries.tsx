@@ -1,5 +1,15 @@
 import React, { useEffect, useState } from 'react';
-import { collection, query, orderBy, onSnapshot, getDocs, doc, updateDoc, addDoc, serverTimestamp } from 'firebase/firestore';
+import {
+  collection,
+  query,
+  orderBy,
+  onSnapshot,
+  doc,
+  updateDoc,
+  writeBatch,
+  serverTimestamp,
+  limit,
+} from 'firebase/firestore';
 import { db } from '../../lib/firebase';
 import { Enquiry, Project } from '../../types';
 import { Search, ArrowRightCircle } from 'lucide-react';
@@ -8,14 +18,21 @@ import { logActivity } from '../../lib/activityLogger';
 import { useAuth } from '../../contexts/AuthContext';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { ShimmerTableRows } from '../../components/ui/DashboardSuspense';
+import { queryClient } from '../../lib/queryClient';
+import { dashboardQueryKeys, invalidateAdminCaches } from '../../hooks/useDashboardQueries';
 
 export default function Enquiries() {
   const { userProfile } = useAuth();
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
-  const [enquiries, setEnquiries] = useState<Enquiry[]>([]);
-  const [loading, setLoading] = useState(true);
+  const [enquiries, setEnquiries] = useState<Enquiry[]>(
+    () => queryClient.getQueryData<Enquiry[]>(dashboardQueryKeys.adminEnquiries) || []
+  );
+  const [loading, setLoading] = useState(
+    () => !queryClient.getQueryData<Enquiry[]>(dashboardQueryKeys.adminEnquiries)
+  );
   const [searchTerm, setSearchTerm] = useState(() => searchParams.get('search') || '');
+  const [convertingId, setConvertingId] = useState<string | null>(null);
 
   useEffect(() => {
     const q = searchParams.get('search');
@@ -25,88 +42,151 @@ export default function Enquiries() {
   }, [searchParams]);
 
   useEffect(() => {
-    setLoading(true);
-    const q = query(collection(db, 'enquiries'), orderBy('createdAt', 'desc'));
-    const unsubscribe = onSnapshot(q, (snapshot) => {
-      const items: Enquiry[] = [];
-      snapshot.forEach(docSnap => {
-        items.push({ id: docSnap.id, ...docSnap.data() } as Enquiry);
-      });
-      setEnquiries(items);
-      setLoading(false);
-    }, (error) => {
-      console.warn("Realtime enquiries listener error, falling back:", error);
-      const fallbackUnsub = onSnapshot(collection(db, 'enquiries'), (snap) => {
+    let fallbackUnsub: (() => void) | null = null;
+    const q = query(collection(db, 'enquiries'), orderBy('createdAt', 'desc'), limit(250));
+    const unsubscribe = onSnapshot(
+      q,
+      (snapshot) => {
         const items: Enquiry[] = [];
-        snap.forEach(d => items.push({ id: d.id, ...d.data() } as Enquiry));
+        snapshot.forEach((docSnap) => {
+          items.push({ id: docSnap.id, ...docSnap.data() } as Enquiry);
+        });
         setEnquiries(items);
+        queryClient.setQueryData(dashboardQueryKeys.adminEnquiries, items);
         setLoading(false);
-      });
-      return () => fallbackUnsub();
-    });
+      },
+      (error) => {
+        console.warn('Realtime enquiries listener error, falling back:', error);
+        fallbackUnsub = onSnapshot(
+          query(collection(db, 'enquiries'), limit(250)),
+          (snap) => {
+            const items: Enquiry[] = [];
+            snap.forEach((d) => items.push({ id: d.id, ...d.data() } as Enquiry));
+            setEnquiries(items);
+            queryClient.setQueryData(dashboardQueryKeys.adminEnquiries, items);
+            setLoading(false);
+          }
+        );
+      }
+    );
 
-    return () => unsubscribe();
+    return () => {
+      unsubscribe();
+      if (fallbackUnsub) fallbackUnsub();
+    };
   }, []);
 
   const handleStatusChange = async (id: string, newStatus: string) => {
+    const previousList = enquiries;
+    const nextList = enquiries.map((e) =>
+      e.id === id ? ({ ...e, status: newStatus as any } as Enquiry) : e
+    );
+    setEnquiries(nextList);
+    queryClient.setQueryData(dashboardQueryKeys.adminEnquiries, nextList);
+
     try {
       await updateDoc(doc(db, 'enquiries', id), {
-        status: newStatus
+        status: newStatus,
+        updatedAt: serverTimestamp(),
       });
+      invalidateAdminCaches(['overview']);
     } catch (error) {
-      console.error("Failed to update status", error);
+      console.error('Failed to update status', error);
+      setEnquiries(previousList);
+      queryClient.setQueryData(dashboardQueryKeys.adminEnquiries, previousList);
     }
   };
 
   const convertToProject = async (enquiry: Enquiry) => {
+    if (!enquiry.id || enquiry.status === 'CONVERTED' || convertingId === enquiry.id) return;
+    setConvertingId(enquiry.id);
+    const previousList = enquiries;
     try {
       const effectiveClientId = enquiry.clientId || enquiry.id || 'guest_client';
-      
-      const pType = enquiry.enquiryType === 'student' ? 'student' : enquiry.enquiryType === 'research' ? 'research' : 'commercial';
-      
+
+      const pType =
+        enquiry.enquiryType === 'student'
+          ? 'student'
+          : enquiry.enquiryType === 'research'
+          ? 'research'
+          : 'commercial';
+
       let startingStage = 'enquiry';
       if (pType === 'student') startingStage = 'student_enquiry';
       if (pType === 'research') startingStage = 'topic_discussion';
 
+      // Deterministic project ID prevents duplicate project creation if Convert is triggered more than once
+      const deterministicProjectId = `proj_from_enq_${enquiry.id}`;
+      const newProjectRef = doc(db, 'projects', deterministicProjectId);
+      const projectName = `${enquiry.serviceInterest || 'Project'} for ${enquiry.company || enquiry.firstName || 'Client'}`;
       const newProjectData: Omit<Project, 'id'> = {
         clientId: effectiveClientId,
-        name: `${enquiry.serviceInterest || 'Project'} for ${enquiry.company || enquiry.firstName}`,
+        name: projectName,
+        projectTitle: projectName,
         description: enquiry.projectDetails || enquiry.message || '',
         projectType: pType,
         status: 'active',
         stage: startingStage as any,
+        progressPercentage: 0,
         startDate: serverTimestamp(),
         assignedEmployees: [],
         createdAt: serverTimestamp(),
-        updatedAt: serverTimestamp()
+        updatedAt: serverTimestamp(),
       };
 
-      const docRef = await addDoc(collection(db, 'projects'), newProjectData);
-      
-      // Update enquiry status
-      await updateDoc(doc(db, 'enquiries', enquiry.id!), {
-        status: 'CONVERTED'
+      // Optimistically update enquiries state & cache immediately
+      const nextEnquiries = enquiries.map((e) =>
+        e.id === enquiry.id ? { ...e, status: 'CONVERTED' as any } : e
+      );
+      setEnquiries(nextEnquiries);
+      queryClient.setQueryData(dashboardQueryKeys.adminEnquiries, nextEnquiries);
+
+      // Single atomic roundtrip creating the project, updating the enquiry status, and notifying the client
+      const batch = writeBatch(db);
+      batch.set(newProjectRef, newProjectData, { merge: true });
+      batch.update(doc(db, 'enquiries', enquiry.id), {
+        status: 'CONVERTED',
+        convertedProjectId: deterministicProjectId,
+        convertedAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
       });
-      
-      setEnquiries(enquiries.map(e => e.id === enquiry.id ? { ...e, status: 'CONVERTED' as any } : e));
-      
+      if (enquiry.clientId) {
+        const notifRef = doc(collection(db, 'notifications'));
+        batch.set(notifRef, {
+          userId: enquiry.clientId,
+          title: 'Enquiry Converted to Active Project',
+          message: `Your enquiry for "${projectName}" has been approved and converted into an active project.`,
+          type: 'project_update',
+          read: false,
+          link: '/dashboard?tab=projects',
+          createdAt: serverTimestamp(),
+        });
+      }
+      await batch.commit();
+
+      invalidateAdminCaches(['projects', 'overview']);
+
       if (userProfile?.uid) {
-        await logActivity(
+        void logActivity(
           'PROJECT_CREATED',
           userProfile.uid,
-          docRef.id,
+          newProjectRef.id,
           'project',
           `Project created from Enquiry: ${enquiry.id}`
         );
       }
-      
+
       navigate('/admin/projects');
     } catch (error) {
-      console.error("Failed to convert to project", error);
+      console.error('Failed to convert to project', error);
+      setEnquiries(previousList);
+      queryClient.setQueryData(dashboardQueryKeys.adminEnquiries, previousList);
+    } finally {
+      setConvertingId(null);
     }
   };
 
-  const filteredEnquiries = enquiries.filter(e => 
+  const filteredEnquiries = enquiries.filter((e) =>
     `${e.name || ''} ${e.firstName || ''} ${e.lastName || ''} ${e.company || ''} ${e.email || ''} ${e.subject || ''} ${e.serviceInterest || ''} ${e.message || ''}`
       .toLowerCase()
       .includes(searchTerm.toLowerCase())

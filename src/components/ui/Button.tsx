@@ -26,14 +26,14 @@ export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
     },
     ref
   ) => {
-    const baseStyles = 'inline-flex items-center justify-center font-medium transition-colors focus:outline-none focus:ring-2 focus:ring-offset-2 disabled:opacity-50 disabled:pointer-events-none rounded-md';
+    const baseStyles = 'inline-flex items-center justify-center font-semibold transition-colors focus:outline-none focus:ring-2 focus:ring-offset-2 disabled:opacity-50 disabled:pointer-events-none rounded-md';
     
     const variants = {
-      primary: 'bg-slate-900 text-white hover:bg-slate-800 focus:ring-slate-900',
-      secondary: 'bg-amber-600 text-white hover:bg-amber-700 focus:ring-amber-500',
-      outline: 'border-2 border-slate-200 text-slate-900 hover:border-slate-900 focus:ring-slate-900',
-      ghost: 'text-slate-700 hover:bg-slate-100 focus:ring-slate-500',
-      danger: 'bg-red-600 text-white hover:bg-red-700 focus:ring-red-500',
+      primary: 'bg-[var(--brand-yellow)] text-[var(--brand-navy)] hover:bg-[var(--brand-yellow-hover)] focus:ring-[var(--brand-yellow)] shadow-xs',
+      secondary: 'bg-[var(--brand-navy)] text-white hover:bg-[var(--brand-navy-secondary)] focus:ring-[var(--brand-navy)]',
+      outline: 'border-2 border-[var(--border-color)] text-[var(--text-primary)] hover:border-[var(--brand-navy)] hover:bg-[var(--bg-light)] focus:ring-[var(--brand-navy)]',
+      ghost: 'text-[var(--text-primary)] hover:bg-[var(--bg-light)] focus:ring-[var(--brand-navy)]',
+      danger: 'bg-[var(--status-error)] text-white hover:opacity-90 focus:ring-[var(--status-error)]',
     };
 
     const sizes = {

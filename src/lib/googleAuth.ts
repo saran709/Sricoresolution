@@ -1,0 +1,159 @@
+import {
+  UserCredential,
+  getRedirectResult,
+  signInWithPopup,
+  signInWithRedirect,
+} from 'firebase/auth';
+import { doc, getDoc, serverTimestamp, setDoc } from 'firebase/firestore';
+import { auth, db, googleProvider } from './firebase';
+
+const PENDING_GOOGLE_SIGNUP_ROLE_KEY = 'sricore_pending_google_role';
+
+export type PublicSignupRole = 'INTERN_STUDENT' | 'CLIENT';
+
+/**
+ * Ensures a Firestore `users/{uid}` document exists for a Google-authenticated user,
+ * respecting any role selected before a redirect or popup flow.
+ */
+export async function ensureGoogleUserDocument(
+  user: UserCredential['user'],
+  preferredRole?: PublicSignupRole
+): Promise<'ADMIN' | PublicSignupRole> {
+  const names = (user.displayName || '').trim().split(/\s+/).filter(Boolean);
+  const userEmail = (user.email || '').toLowerCase().trim();
+  const isAdminEmail = Boolean(
+    (user.emailVerified || user.providerData?.some((p) => p.providerId === 'google.com')) &&
+      userEmail === 'saranramesh709@gmail.com'
+  );
+
+  const storedRole = readPendingGoogleSignupRole();
+  const requestedRole: PublicSignupRole = preferredRole || storedRole || 'INTERN_STUDENT';
+  const assignedRole: 'ADMIN' | PublicSignupRole = isAdminEmail ? 'ADMIN' : requestedRole;
+
+  try {
+    const userRef = doc(db, 'users', user.uid);
+    const existingSnap = await getDoc(userRef);
+    if (!existingSnap.exists()) {
+      await setDoc(
+        userRef,
+        {
+          uid: user.uid,
+          email: user.email,
+          firstName: names[0] || 'User',
+          lastName: names.slice(1).join(' ') || '',
+          role: isAdminEmail ? 'ADMINISTRATOR' : assignedRole,
+          canonicalRole: assignedRole,
+          createdAt: serverTimestamp(),
+          updatedAt: serverTimestamp(),
+          isActive: true,
+          status: 'active',
+        },
+        { merge: true }
+      );
+    } else if (isAdminEmail) {
+      await setDoc(
+        userRef,
+        {
+          role: 'ADMINISTRATOR',
+          canonicalRole: 'ADMIN',
+          updatedAt: serverTimestamp(),
+        },
+        { merge: true }
+      );
+    }
+  } catch (err) {
+    console.warn('Could not persist Google user document:', err);
+  } finally {
+    clearPendingGoogleSignupRole();
+  }
+
+  return assignedRole;
+}
+
+export function savePendingGoogleSignupRole(role: PublicSignupRole) {
+  try {
+    sessionStorage.setItem(PENDING_GOOGLE_SIGNUP_ROLE_KEY, role);
+  } catch {
+    // Ignore sessionStorage restrictions
+  }
+}
+
+export function readPendingGoogleSignupRole(): PublicSignupRole | null {
+  try {
+    const raw = sessionStorage.getItem(PENDING_GOOGLE_SIGNUP_ROLE_KEY);
+    if (raw === 'CLIENT' || raw === 'INTERN_STUDENT') {
+      return raw;
+    }
+  } catch {
+    // Ignore sessionStorage restrictions
+  }
+  return null;
+}
+
+export function clearPendingGoogleSignupRole() {
+  try {
+    sessionStorage.removeItem(PENDING_GOOGLE_SIGNUP_ROLE_KEY);
+  } catch {
+    // Ignore sessionStorage restrictions
+  }
+}
+
+/**
+ * Initiates Google Sign-In synchronously on the user click event using `signInWithPopup`
+ * (using the pre-initialized `googleProvider` so the browser popup blocker does not trip).
+ * If the browser or environment still blocks the popup (`auth/popup-blocked`),
+ * automatically falls back to `signInWithRedirect` on top-level windows, or returns a clear
+ * actionable status if running inside a restricted cross-origin iframe.
+ */
+export async function signInWithGoogleResilient(options?: {
+  preferredRole?: PublicSignupRole;
+}): Promise<{
+  credential: UserCredential | null;
+  redirecting: boolean;
+}> {
+  if (options?.preferredRole) {
+    savePendingGoogleSignupRole(options.preferredRole);
+  }
+
+  try {
+    const credential = await signInWithPopup(auth, googleProvider);
+    await ensureGoogleUserDocument(credential.user, options?.preferredRole);
+    return { credential, redirecting: false };
+  } catch (err: any) {
+    const code = String(err?.code || '');
+    if (
+      code === 'auth/popup-blocked' ||
+      code === 'auth/operation-not-supported-in-this-environment'
+    ) {
+      let isEmbeddedIframe = false;
+      try {
+        isEmbeddedIframe = window.self !== window.top;
+      } catch {
+        isEmbeddedIframe = true;
+      }
+
+      if (!isEmbeddedIframe) {
+        await signInWithRedirect(auth, googleProvider);
+        return { credential: null, redirecting: true };
+      }
+    }
+    throw err;
+  }
+}
+
+/**
+ * Resolves any pending `signInWithRedirect` result when the application reloads
+ * after returning from Google OAuth.
+ */
+export async function resolveGoogleRedirectResult(): Promise<UserCredential | null> {
+  try {
+    const result = await getRedirectResult(auth);
+    if (result?.user) {
+      await ensureGoogleUserDocument(result.user);
+      return result;
+    }
+  } catch (err) {
+    console.warn('Google redirect resolution note:', err);
+  }
+  return null;
+}

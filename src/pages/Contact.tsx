@@ -169,17 +169,16 @@ export default function Contact() {
 
             {/* Quote / Formal RFP Box */}
             <div 
-              className="p-6 rounded-2xl shadow-xs text-white"
+              className="p-6 rounded-2xl shadow-xs text-[#101828]"
               style={{ backgroundColor: primaryColor }}
             >
               <h3 className="text-base font-bold mb-2">Need a Formal RFP / Quote?</h3>
-              <p className="text-white/90 mb-4 text-xs leading-relaxed">
+              <p className="text-[#101828]/85 mb-4 text-xs leading-relaxed font-medium">
                 If you already have a detailed Request for Proposal (RFP), budget allocation, or research documentation, access our multi-step RFP portal.
               </p>
               <Link 
                 to="/enquiry" 
-                className="inline-block px-5 py-2.5 bg-white text-xs rounded-xl font-bold hover:bg-slate-50 transition-colors w-full text-center shadow-xs"
-                style={{ color: primaryColor }}
+                className="inline-block px-5 py-2.5 bg-[#101828] text-white text-xs rounded-xl font-bold hover:bg-[#1D2939] transition-colors w-full text-center shadow-xs"
               >
                 Go to Structured RFP Form
               </Link>

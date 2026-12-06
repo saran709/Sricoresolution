@@ -87,7 +87,7 @@ export function QuickContactFAB() {
   const location = useLocation();
   const { currentUser, userProfile } = useAuth();
   const { settings } = useWebsiteSettings();
-  const primaryColor = settings?.theme?.primary || '#d97706';
+  const primaryColor = settings?.theme?.primary || '#F5B800';
 
   const [isOpen, setIsOpen] = useState(false);
   const [selectedTrack, setSelectedTrack] = useState<QuickServiceTrack>(() =>
@@ -345,7 +345,7 @@ export function QuickContactFAB() {
         aria-expanded={isOpen}
         aria-label="Open Quick Contact inquiry modal"
         title="Quick Contact – Software & IoT Inquiry"
-        className="fixed bottom-18 right-5 z-40 inline-flex items-center gap-2 px-4 py-2.5 rounded-full text-white font-bold text-xs shadow-lg hover:shadow-xl hover:scale-[1.02] active:scale-[0.98] transition-all cursor-pointer focus:outline-none focus:ring-2 focus:ring-amber-400 focus:ring-offset-2 dark:focus:ring-offset-slate-950"
+        className="fixed bottom-18 right-5 z-40 inline-flex items-center gap-2 px-4 py-2.5 rounded-full text-[#101828] font-bold text-xs shadow-lg hover:shadow-xl hover:scale-[1.02] active:scale-[0.98] transition-all cursor-pointer focus:outline-none focus:ring-2 focus:ring-[#F5B800] focus:ring-offset-2 dark:focus:ring-offset-slate-950"
         style={{ backgroundColor: primaryColor }}
       >
         <MessageSquare className="w-4 h-4 shrink-0" />
@@ -554,7 +554,7 @@ export function QuickContactFAB() {
                     <button
                       type="button"
                       onClick={handleClose}
-                      className="w-full sm:w-auto px-5 py-2.5 rounded-xl text-xs font-bold text-white transition-opacity hover:opacity-90 cursor-pointer"
+                      className="w-full sm:w-auto px-5 py-2.5 rounded-xl text-xs font-bold text-[#101828] transition-opacity hover:opacity-90 cursor-pointer"
                       style={{ backgroundColor: primaryColor }}
                     >
                       Done
@@ -716,12 +716,12 @@ export function QuickContactFAB() {
                     <button
                       type="submit"
                       disabled={isSubmitting}
-                      className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl text-xs font-bold text-white shadow-sm hover:opacity-95 disabled:opacity-60 transition-all cursor-pointer"
+                      className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl text-xs font-bold text-[#101828] shadow-sm hover:opacity-95 disabled:opacity-60 transition-all cursor-pointer"
                       style={{ backgroundColor: primaryColor }}
                     >
                       {isSubmitting ? (
                         <>
-                          <div className="w-3.5 h-3.5 border-2 border-white border-t-transparent rounded-full animate-spin" />
+                          <div className="w-3.5 h-3.5 border-2 border-[#101828] border-t-transparent rounded-full animate-spin" />
                           <span>Sending...</span>
                         </>
                       ) : (

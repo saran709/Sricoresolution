@@ -40,7 +40,7 @@ const SUBJECT_PRESETS = [
 
 export function GetInTouch() {
   const { settings } = useWebsiteSettings();
-  const primaryColor = settings?.theme?.primary || '#d97706';
+  const primaryColor = settings?.theme?.primary || '#F5B800';
   const brandName = settings?.brandName || 'Sricore Solutions';
 
   const contactEmail =
@@ -174,14 +174,16 @@ export function GetInTouch() {
     <section
       id="get-in-touch"
       aria-labelledby="get-in-touch-heading"
-      className="content-visibility-auto py-12 md:py-16 lg:py-20 bg-slate-50 dark:bg-slate-900/60 border-t border-slate-200 dark:border-slate-800"
+      className="content-visibility-auto py-12 md:py-16 lg:py-20 bg-[var(--bg-light)] border-t border-[var(--border-color)]"
     >
       <Container>
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-start">
           {/* Left Column: Engineering Contact Coordinates & SLA */}
           <div className="lg:col-span-5">
-            <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-widest text-slate-500 dark:text-slate-400 mb-3">
-              <span style={{ color: primaryColor }}>Get In Touch</span>
+            <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-widest text-[var(--text-secondary)] mb-3">
+              <span className="px-2.5 py-0.5 rounded bg-[#101828] text-[#F5B800]">
+                Get In Touch
+              </span>
               <span aria-hidden="true" className="text-slate-300 dark:text-slate-700">
                 ·
               </span>
@@ -190,29 +192,29 @@ export function GetInTouch() {
 
             <h2
               id="get-in-touch-heading"
-              className="text-2xl sm:text-3xl lg:text-4xl font-extrabold text-slate-900 dark:text-white tracking-tight leading-tight mb-4"
+              className="text-2xl sm:text-3xl lg:text-4xl font-extrabold text-[var(--text-primary)] tracking-tight leading-tight mb-4"
               style={{ textWrap: 'balance' } as React.CSSProperties}
             >
               Discuss Your Project or Technical Inquiry
             </h2>
 
-            <p className="text-sm md:text-base text-slate-600 dark:text-slate-300 leading-relaxed mb-6">
+            <p className="text-sm md:text-base text-[var(--text-secondary)] leading-relaxed mb-6">
               Connect with {brandName} architects regarding custom software platforms, embedded IoT hardware, applied AI systems, or mentored internship cohorts.
             </p>
 
             {/* Contact Coordinates List */}
-            <div className="space-y-4 bg-white dark:bg-slate-950 p-6 rounded-xl border border-slate-200 dark:border-slate-800 shadow-xs mb-6">
+            <div className="space-y-4 bg-white dark:bg-slate-950 p-6 rounded-xl border border-[var(--border-color)] shadow-xs mb-6">
               <div className="flex items-start gap-3.5">
-                <div className="w-9 h-9 rounded-lg bg-amber-50 dark:bg-amber-950/60 border border-amber-200/70 dark:border-amber-800/60 flex items-center justify-center shrink-0 mt-0.5">
+                <div className="w-9 h-9 rounded-lg bg-[#101828] flex items-center justify-center shrink-0 mt-0.5">
                   <Mail className="w-4 h-4" style={{ color: primaryColor }} />
                 </div>
                 <div>
-                  <div className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                  <div className="text-xs font-bold uppercase tracking-wider text-[var(--text-secondary)]">
                     Direct Email
                   </div>
                   <a
                     href={`mailto:${contactEmail}`}
-                    className="text-sm font-bold text-slate-900 dark:text-white hover:underline break-all"
+                    className="text-sm font-bold text-[var(--text-primary)] hover:underline break-all"
                   >
                     {contactEmail}
                   </a>
@@ -220,16 +222,16 @@ export function GetInTouch() {
               </div>
 
               <div className="flex items-start gap-3.5">
-                <div className="w-9 h-9 rounded-lg bg-amber-50 dark:bg-amber-950/60 border border-amber-200/70 dark:border-amber-800/60 flex items-center justify-center shrink-0 mt-0.5">
+                <div className="w-9 h-9 rounded-lg bg-[#101828] flex items-center justify-center shrink-0 mt-0.5">
                   <Phone className="w-4 h-4" style={{ color: primaryColor }} />
                 </div>
                 <div>
-                  <div className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                  <div className="text-xs font-bold uppercase tracking-wider text-[var(--text-secondary)]">
                     Engineering Desk Phone
                   </div>
                   <a
                     href={`tel:${contactPhone}`}
-                    className="text-sm font-bold text-slate-900 dark:text-white hover:underline"
+                    className="text-sm font-bold text-[var(--text-primary)] hover:underline"
                   >
                     {contactPhone}
                   </a>
@@ -237,28 +239,28 @@ export function GetInTouch() {
               </div>
 
               <div className="flex items-start gap-3.5">
-                <div className="w-9 h-9 rounded-lg bg-amber-50 dark:bg-amber-950/60 border border-amber-200/70 dark:border-amber-800/60 flex items-center justify-center shrink-0 mt-0.5">
+                <div className="w-9 h-9 rounded-lg bg-[#101828] flex items-center justify-center shrink-0 mt-0.5">
                   <MapPin className="w-4 h-4" style={{ color: primaryColor }} />
                 </div>
                 <div>
-                  <div className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                  <div className="text-xs font-bold uppercase tracking-wider text-[var(--text-secondary)]">
                     Office Location
                   </div>
-                  <p className="text-xs md:text-sm font-medium text-slate-700 dark:text-slate-300 leading-relaxed">
+                  <p className="text-xs md:text-sm font-medium text-[var(--text-primary)] leading-relaxed">
                     {officeAddress}
                   </p>
                 </div>
               </div>
 
-              <div className="flex items-start gap-3.5 pt-3 border-t border-slate-100 dark:border-slate-800">
+              <div className="flex items-start gap-3.5 pt-3 border-t border-[var(--border-color)]">
                 <Clock className="w-4 h-4 text-slate-400 shrink-0 mt-0.5" />
-                <span className="text-xs text-slate-500 dark:text-slate-400">
+                <span className="text-xs text-[var(--text-secondary)]">
                   Mon – Sat · 9:00 AM – 6:30 PM IST (24-Hour Technical Response SLA)
                 </span>
               </div>
             </div>
 
-            <div className="flex items-center gap-2 text-xs font-semibold text-slate-600 dark:text-slate-400">
+            <div className="flex items-center gap-2 text-xs font-semibold text-[var(--text-secondary)]">
               <ShieldCheck className="w-4 h-4 shrink-0" style={{ color: primaryColor }} />
               <span>All project disclosures are protected under mutual NDA confidentiality.</span>
             </div>
@@ -266,7 +268,7 @@ export function GetInTouch() {
 
           {/* Right Column: Validated 'Get In Touch' Form */}
           <div className="lg:col-span-7 w-full">
-            <div className="bg-white dark:bg-slate-950 rounded-xl border border-slate-200 dark:border-slate-800 p-6 sm:p-8 shadow-xs">
+            <div className="bg-white dark:bg-slate-950 rounded-xl border border-[var(--border-color)] p-6 sm:p-8 shadow-xs">
               {submittedRecord ? (
                 <div
                   role="status"
@@ -274,22 +276,22 @@ export function GetInTouch() {
                   className="py-6 text-center space-y-4"
                 >
                   <div className="w-12 h-12 rounded-full bg-emerald-100 dark:bg-emerald-950/70 border border-emerald-200 dark:border-emerald-800 flex items-center justify-center mx-auto">
-                    <CheckCircle2 className="w-6 h-6 text-emerald-600 dark:text-emerald-400" />
+                    <CheckCircle2 className="w-6 h-6 text-[var(--status-success)]" />
                   </div>
                   <div>
-                    <div className="font-mono text-xs font-bold uppercase tracking-widest text-emerald-600 dark:text-emerald-400 mb-1">
+                    <div className="font-mono text-xs font-bold uppercase tracking-widest text-[var(--status-success)] mb-1">
                       Reference ID: {submittedRecord.referenceId}
                     </div>
-                    <h3 className="text-xl font-extrabold text-slate-900 dark:text-white">
+                    <h3 className="text-xl font-extrabold text-[var(--text-primary)]">
                       Thank You, {submittedRecord.name}
                     </h3>
-                    <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300 max-w-md mx-auto mt-2 leading-relaxed">
+                    <p className="text-xs sm:text-sm text-[var(--text-secondary)] max-w-md mx-auto mt-2 leading-relaxed">
                       Your message regarding{' '}
-                      <strong className="font-semibold text-slate-900 dark:text-white">
+                      <strong className="font-semibold text-[var(--text-primary)]">
                         &ldquo;{submittedRecord.subject}&rdquo;
                       </strong>{' '}
                       has been routed to our engineering team. We will respond to{' '}
-                      <strong className="font-semibold text-slate-900 dark:text-white">
+                      <strong className="font-semibold text-[var(--text-primary)]">
                         {submittedRecord.email}
                       </strong>{' '}
                       within 24 business hours.
@@ -299,7 +301,7 @@ export function GetInTouch() {
                     <button
                       type="button"
                       onClick={() => setSubmittedRecord(null)}
-                      className="px-5 py-2.5 rounded-lg text-xs font-bold uppercase tracking-wider text-white transition-opacity hover:opacity-95 cursor-pointer"
+                      className="px-5 py-2.5 rounded-lg text-xs font-bold uppercase tracking-wider text-[#101828] transition-opacity hover:opacity-95 cursor-pointer"
                       style={{ backgroundColor: primaryColor }}
                     >
                       Send Another Message
@@ -308,11 +310,11 @@ export function GetInTouch() {
                 </div>
               ) : (
                 <form onSubmit={handleSubmit} noValidate className="space-y-5">
-                  <div className="border-b border-slate-100 dark:border-slate-800 pb-4">
-                    <h3 className="text-lg font-bold text-slate-900 dark:text-white">
+                  <div className="border-b border-[var(--border-color)] pb-4">
+                    <h3 className="text-lg font-bold text-[var(--text-primary)]">
                       Send Us a Message
                     </h3>
-                    <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                    <p className="text-xs text-[var(--text-secondary)] mt-0.5">
                       Complete all fields below and our technical team will respond promptly.
                     </p>
                   </div>
@@ -322,9 +324,9 @@ export function GetInTouch() {
                     <div>
                       <label
                         htmlFor="contact-name"
-                        className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1.5"
+                        className="block text-xs font-bold text-[var(--text-primary)] mb-1.5"
                       >
-                        Full Name <span className="text-red-500">*</span>
+                        Full Name <span className="text-[var(--status-error)]">*</span>
                       </label>
                       <input
                         id="contact-name"
@@ -336,13 +338,13 @@ export function GetInTouch() {
                         placeholder="Dr. / Er. Full Name"
                         aria-invalid={!!errors.name}
                         aria-describedby={errors.name ? 'contact-name-error' : undefined}
-                        className="w-full px-3.5 py-2.5 text-sm rounded-lg bg-slate-50 dark:bg-slate-900 border border-slate-300 dark:border-slate-700 text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:bg-white dark:focus:bg-slate-950"
+                        className="w-full px-3.5 py-2.5 text-sm rounded-lg bg-[var(--bg-light)] border border-[var(--border-color)] text-[var(--text-primary)] placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#F5B800] focus:border-[#F5B800] focus:bg-white dark:focus:bg-slate-950"
                       />
                       {errors.name && (
                         <p
                           id="contact-name-error"
                           role="alert"
-                          className="mt-1.5 flex items-center gap-1 text-xs font-medium text-red-600 dark:text-red-400"
+                          className="mt-1.5 flex items-center gap-1 text-xs font-medium text-[var(--status-error)]"
                         >
                           <AlertCircle className="w-3.5 h-3.5 shrink-0" />
                           <span>{errors.name}</span>
@@ -354,9 +356,9 @@ export function GetInTouch() {
                     <div>
                       <label
                         htmlFor="contact-email"
-                        className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1.5"
+                        className="block text-xs font-bold text-[var(--text-primary)] mb-1.5"
                       >
-                        Email Address <span className="text-red-500">*</span>
+                        Email Address <span className="text-[var(--status-error)]">*</span>
                       </label>
                       <input
                         id="contact-email"
@@ -368,13 +370,13 @@ export function GetInTouch() {
                         placeholder="you@organization.com"
                         aria-invalid={!!errors.email}
                         aria-describedby={errors.email ? 'contact-email-error' : undefined}
-                        className="w-full px-3.5 py-2.5 text-sm rounded-lg bg-slate-50 dark:bg-slate-900 border border-slate-300 dark:border-slate-700 text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:bg-white dark:focus:bg-slate-950"
+                        className="w-full px-3.5 py-2.5 text-sm rounded-lg bg-[var(--bg-light)] border border-[var(--border-color)] text-[var(--text-primary)] placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#F5B800] focus:border-[#F5B800] focus:bg-white dark:focus:bg-slate-950"
                       />
                       {errors.email && (
                         <p
                           id="contact-email-error"
                           role="alert"
-                          className="mt-1.5 flex items-center gap-1 text-xs font-medium text-red-600 dark:text-red-400"
+                          className="mt-1.5 flex items-center gap-1 text-xs font-medium text-[var(--status-error)]"
                         >
                           <AlertCircle className="w-3.5 h-3.5 shrink-0" />
                           <span>{errors.email}</span>
@@ -387,9 +389,9 @@ export function GetInTouch() {
                   <div>
                     <label
                       htmlFor="contact-subject"
-                      className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1.5"
+                      className="block text-xs font-bold text-[var(--text-primary)] mb-1.5"
                     >
-                      Subject <span className="text-red-500">*</span>
+                      Subject <span className="text-[var(--status-error)]">*</span>
                     </label>
                     <input
                       id="contact-subject"
@@ -401,13 +403,13 @@ export function GetInTouch() {
                       placeholder="e.g., Custom IoT Telemetry & Cloud Dashboard"
                       aria-invalid={!!errors.subject}
                       aria-describedby={errors.subject ? 'contact-subject-error' : undefined}
-                      className="w-full px-3.5 py-2.5 text-sm rounded-lg bg-slate-50 dark:bg-slate-900 border border-slate-300 dark:border-slate-700 text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:bg-white dark:focus:bg-slate-950"
+                      className="w-full px-3.5 py-2.5 text-sm rounded-lg bg-[var(--bg-light)] border border-[var(--border-color)] text-[var(--text-primary)] placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#F5B800] focus:border-[#F5B800] focus:bg-white dark:focus:bg-slate-950"
                     />
                     {errors.subject && (
                       <p
                         id="contact-subject-error"
                         role="alert"
-                        className="mt-1.5 flex items-center gap-1 text-xs font-medium text-red-600 dark:text-red-400"
+                        className="mt-1.5 flex items-center gap-1 text-xs font-medium text-[var(--status-error)]"
                       >
                         <AlertCircle className="w-3.5 h-3.5 shrink-0" />
                         <span>{errors.subject}</span>
@@ -415,7 +417,7 @@ export function GetInTouch() {
                     )}
 
                     <div className="mt-2 flex flex-wrap items-center gap-1.5">
-                      <span className="text-[11px] font-semibold text-slate-400 dark:text-slate-500 mr-1">
+                      <span className="text-[11px] font-semibold text-[var(--text-secondary)] mr-1">
                         Quick Topics:
                       </span>
                       {SUBJECT_PRESETS.map((preset) => (
@@ -426,7 +428,7 @@ export function GetInTouch() {
                             handleChange('subject', preset);
                             setErrors((prev) => ({ ...prev, subject: undefined }));
                           }}
-                          className="text-[11px] font-medium px-2 py-0.5 rounded border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900 text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:border-slate-300 transition-colors cursor-pointer"
+                          className="text-[11px] font-medium px-2 py-0.5 rounded border border-[var(--border-color)] bg-[var(--bg-light)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:border-[#F5B800] transition-colors cursor-pointer"
                         >
                           {preset}
                         </button>
@@ -438,9 +440,9 @@ export function GetInTouch() {
                   <div>
                     <label
                       htmlFor="contact-message"
-                      className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1.5"
+                      className="block text-xs font-bold text-[var(--text-primary)] mb-1.5"
                     >
-                      Project Details / Message <span className="text-red-500">*</span>
+                      Project Details / Message <span className="text-[var(--status-error)]">*</span>
                     </label>
                     <textarea
                       id="contact-message"
@@ -452,13 +454,13 @@ export function GetInTouch() {
                       placeholder="Describe your technical requirements, target timeline, or internship inquiry..."
                       aria-invalid={!!errors.message}
                       aria-describedby={errors.message ? 'contact-message-error' : undefined}
-                      className="w-full px-3.5 py-2.5 text-sm rounded-lg bg-slate-50 dark:bg-slate-900 border border-slate-300 dark:border-slate-700 text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:bg-white dark:focus:bg-slate-950 resize-y"
+                      className="w-full px-3.5 py-2.5 text-sm rounded-lg bg-[var(--bg-light)] border border-[var(--border-color)] text-[var(--text-primary)] placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#F5B800] focus:border-[#F5B800] focus:bg-white dark:focus:bg-slate-950 resize-y"
                     />
                     {errors.message && (
                       <p
                         id="contact-message-error"
                         role="alert"
-                        className="mt-1.5 flex items-center gap-1 text-xs font-medium text-red-600 dark:text-red-400"
+                        className="mt-1.5 flex items-center gap-1 text-xs font-medium text-[var(--status-error)]"
                       >
                         <AlertCircle className="w-3.5 h-3.5 shrink-0" />
                         <span>{errors.message}</span>
@@ -469,7 +471,7 @@ export function GetInTouch() {
                   {submitError && (
                     <div
                       role="alert"
-                      className="p-3 rounded-lg bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-800/60 flex items-start gap-2 text-xs text-red-700 dark:text-red-300"
+                      className="p-3 rounded-lg bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-800/60 flex items-start gap-2 text-xs text-[var(--status-error)]"
                     >
                       <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
                       <span>{submitError}</span>
@@ -478,13 +480,13 @@ export function GetInTouch() {
 
                   {/* Submit Action */}
                   <div className="pt-1 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                    <span className="text-[11px] text-slate-500 dark:text-slate-400">
-                      Fields marked with <span className="text-red-500">*</span> are required.
+                    <span className="text-[11px] text-[var(--text-secondary)]">
+                      Fields marked with <span className="text-[var(--status-error)]">*</span> are required.
                     </span>
                     <button
                       type="submit"
                       disabled={isSubmitting}
-                      className="inline-flex items-center justify-center gap-2 px-6 py-3 rounded-lg text-xs font-bold uppercase tracking-wider text-white shadow-xs transition-opacity hover:opacity-95 disabled:opacity-60 cursor-pointer"
+                      className="inline-flex items-center justify-center gap-2 px-6 py-3 rounded-lg text-xs font-bold uppercase tracking-wider text-[#101828] shadow-xs transition-opacity hover:opacity-95 disabled:opacity-60 cursor-pointer"
                       style={{ backgroundColor: primaryColor }}
                     >
                       <Send className="w-3.5 h-3.5" />

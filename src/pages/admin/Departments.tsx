@@ -1,10 +1,10 @@
 import React, { useEffect, useState } from 'react';
-import { collection, onSnapshot, addDoc, updateDoc, deleteDoc, doc, serverTimestamp, query, where } from 'firebase/firestore';
+import { collection, onSnapshot, addDoc, updateDoc, deleteDoc, doc, serverTimestamp, query, limit } from 'firebase/firestore';
 import { db } from '../../lib/firebase';
 import { Department, User } from '../../types';
 import { Button } from '../../components/ui/Button';
 import { Input } from '../../components/ui/Input';
-import { Plus, Building2, Edit2, Trash2, Users, CheckCircle2, ShieldAlert, X } from 'lucide-react';
+import { Plus, Building2, Edit2, Trash2, CheckCircle2, ShieldAlert, X } from 'lucide-react';
 import { useAuth } from '../../contexts/AuthContext';
 import { logActivity } from '../../lib/activityLogger';
 import { ConfirmModal } from '../../components/ui/ConfirmModal';
@@ -29,8 +29,8 @@ export default function Departments() {
   useEffect(() => {
     setLoading(true);
 
-    // 1. Live real-time listener for departments
-    const unsubDept = onSnapshot(collection(db, 'departments'), (snapshot) => {
+    // 1. Live real-time listener for departments (bounded)
+    const unsubDept = onSnapshot(query(collection(db, 'departments'), limit(150)), (snapshot) => {
       const depts: Department[] = snapshot.docs.map(d => ({ id: d.id, ...d.data() } as Department));
       setDepartments(depts);
       setLoading(false);
@@ -40,8 +40,8 @@ export default function Departments() {
       setLoading(false);
     });
 
-    // 2. Live real-time listener for employees
-    const qStaff = query(collection(db, 'users'));
+    // 2. Live real-time listener for employees (bounded)
+    const qStaff = query(collection(db, 'users'), limit(500));
     const unsubStaff = onSnapshot(qStaff, (snapshot) => {
       const allUsers: User[] = snapshot.docs.map(d => ({ id: d.id, ...d.data() } as User));
       setEmployees(allUsers);

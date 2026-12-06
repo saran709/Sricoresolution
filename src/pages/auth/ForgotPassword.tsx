@@ -43,18 +43,18 @@ export default function ForgotPassword() {
   };
 
   return (
-    <div className="min-h-[80vh] flex items-center justify-center bg-slate-50 dark:bg-slate-950 py-12 px-4 sm:px-6 lg:px-8 transition-colors">
-      <div className="max-w-md w-full space-y-6 bg-white dark:bg-slate-900 p-8 sm:p-10 rounded-2xl shadow-xl border border-slate-100 dark:border-slate-800">
+    <div className="min-h-[80vh] flex items-center justify-center bg-[var(--bg-secondary)] py-12 px-4 sm:px-6 lg:px-8 transition-colors">
+      <div className="max-w-md w-full space-y-6 bg-[var(--bg-card)] p-8 sm:p-10 rounded-2xl shadow-xl border border-[var(--border-color)]">
         <div className="text-center">
           <Link to="/" className="inline-block mb-3">
-            <span className="text-2xl font-black tracking-tight text-slate-900 dark:text-white">
-              SRICORE<span className="text-amber-600 dark:text-amber-400">SOLUTIONS</span>
+            <span className="text-2xl font-black tracking-tight text-[var(--text-primary)]">
+              SRICORE<span className="text-[#F5B800]">SOLUTIONS</span>
             </span>
           </Link>
-          <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-900 dark:text-white">
+          <h1 className="text-2xl sm:text-3xl font-extrabold text-[var(--text-primary)]">
             Reset Your Password
           </h1>
-          <p className="mt-2 text-sm text-slate-600 dark:text-slate-400">
+          <p className="mt-2 text-sm text-[var(--text-secondary)]">
             Enter your account email address and we will send you a secure link to set a new password immediately.
           </p>
         </div>
@@ -92,8 +92,8 @@ export default function ForgotPassword() {
             {loading ? 'Sending Reset Link...' : 'Send Password Reset Email'}
           </Button>
 
-          <div className="p-3 rounded-lg bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 flex items-start gap-2 text-xs text-slate-600 dark:text-slate-300">
-            <Info className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
+          <div className="p-3 rounded-lg bg-[var(--bg-secondary)] border border-[var(--border-color)] flex items-start gap-2 text-xs text-[var(--text-secondary)]">
+            <Info className="w-4 h-4 text-[#F5B800] shrink-0 mt-0.5" />
             <span>
               Usually sign in with Google? Click <strong>Sign in with Google</strong> on the Sign In
               page instead of resetting a password.
@@ -103,13 +103,13 @@ export default function ForgotPassword() {
           <div className="flex items-center justify-between pt-2 text-sm">
             <Link
               to="/login"
-              className="font-semibold text-amber-700 dark:text-amber-400 hover:underline transition-colors"
+              className="font-semibold text-amber-700 dark:text-[#F5B800] hover:underline transition-colors"
             >
               Back to Sign In
             </Link>
             <Link
               to="/contact"
-              className="font-medium text-slate-600 dark:text-slate-400 hover:underline transition-colors"
+              className="font-medium text-[var(--text-secondary)] hover:underline transition-colors"
             >
               Still need help?
             </Link>

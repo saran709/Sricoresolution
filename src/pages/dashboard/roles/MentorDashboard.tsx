@@ -84,31 +84,36 @@ export default function MentorDashboard() {
     setStatusBanner(null);
 
     const formData = new FormData(e.currentTarget);
+    const newTaskRef = doc(collection(db, 'projectTasks'));
     const taskPayload = {
       projectId: 'internship_program',
       title: (formData.get('title') as string).trim(),
       description: (formData.get('description') as string).trim(),
       assignedTo: selectedInternId,
-      status: 'TODO',
+      status: 'TODO' as const,
       createdAt: serverTimestamp(),
     };
 
+    const previousTasks = tasks;
+    const optimisticTask = { id: newTaskRef.id, ...taskPayload } as ProjectTask;
+    setLocalTasks([...tasks, optimisticTask]);
+    setShowAssignForm(false);
+    setStatusBanner({ type: 'success', message: 'Task assigned to intern.' });
+
     try {
-      const docRef = await addDoc(collection(db, 'projectTasks'), taskPayload);
-      setLocalTasks([...tasks, { id: docRef.id, ...taskPayload } as ProjectTask]);
-      setShowAssignForm(false);
-      setStatusBanner({ type: 'success', message: 'Task assigned to intern.' });
+      await addDoc(collection(db, 'projectTasks'), taskPayload);
       queryClient.invalidateQueries({ queryKey: ['mentor-dashboard', userProfile.uid] });
 
-      await logActivity(
+      void logActivity(
         'TASK_ASSIGNED',
         userProfile.uid,
-        docRef.id,
+        newTaskRef.id,
         'task',
         `Mentor assigned task "${taskPayload.title}" to Intern ${selectedInternId}`
       );
     } catch (err) {
       console.error(err);
+      setLocalTasks(previousTasks);
       setStatusBanner({
         type: 'error',
         message: 'Failed to assign task. Please try again.',
@@ -133,7 +138,24 @@ export default function MentorDashboard() {
       return;
     }
 
+    const previousTasks = tasks;
     setSubmittingEval(true);
+    // Optimistically update task status immediately
+    setLocalTasks(
+      tasks.map((t) =>
+        t.id === taskId ? ({ ...t, status: outcome, mentorFeedback: trimmedFeedback } as any) : t
+      )
+    );
+    setEvaluatingTaskId(null);
+    setFeedback('');
+    setStatusBanner({
+      type: 'success',
+      message:
+        outcome === 'COMPLETED'
+          ? 'Evaluation approved and task marked Complete.'
+          : 'Revision feedback sent back to intern (status set to In Progress).',
+    });
+
     try {
       await updateDoc(doc(db, 'projectTasks', taskId), {
         status: outcome,
@@ -141,28 +163,13 @@ export default function MentorDashboard() {
         evaluatedAt: serverTimestamp(),
       });
 
-      setLocalTasks(
-        tasks.map((t) =>
-          t.id === taskId ? ({ ...t, status: outcome, mentorFeedback: trimmedFeedback } as any) : t
-        )
-      );
-
       if (userProfile?.uid) {
-        await logActivity('INTERN_EVALUATION', userProfile.uid, internId, 'user', trimmedFeedback);
+        void logActivity('INTERN_EVALUATION', userProfile.uid, internId, 'user', trimmedFeedback);
         queryClient.invalidateQueries({ queryKey: ['mentor-dashboard', userProfile.uid] });
       }
-
-      setEvaluatingTaskId(null);
-      setFeedback('');
-      setStatusBanner({
-        type: 'success',
-        message:
-          outcome === 'COMPLETED'
-            ? 'Evaluation approved and task marked Complete.'
-            : 'Revision feedback sent back to intern (status set to In Progress).',
-      });
     } catch (error) {
       console.error(error);
+      setLocalTasks(previousTasks);
       setStatusBanner({
         type: 'error',
         message: 'Failed to submit evaluation. Please try again.',

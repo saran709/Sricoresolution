@@ -31,7 +31,7 @@ function getProjectTrack(project: FeaturedProjectSummary): 'software' | 'iot' | 
 
 export const FeaturedProjects = React.memo(function FeaturedProjects() {
   const { settings } = useWebsiteSettings();
-  const primaryColor = settings?.theme?.primary || '#d97706';
+  const primaryColor = settings?.theme?.primary || '#F5B800';
 
   const allCaseStudies = FEATURED_CASE_STUDIES;
 
@@ -68,14 +68,16 @@ export const FeaturedProjects = React.memo(function FeaturedProjects() {
     <section
       id="featured-projects"
       aria-labelledby="featured-projects-heading"
-      className="content-visibility-auto py-12 md:py-16 lg:py-20 bg-slate-50 dark:bg-slate-900/60 border-b border-slate-200 dark:border-slate-800"
+      className="content-visibility-auto py-12 md:py-16 lg:py-20 bg-[var(--bg-light)] border-b border-[var(--border-color)]"
     >
       <Container>
         {/* Section Header & Domain Filter Controls */}
         <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-6 mb-8 md:mb-10">
           <div className="max-w-2xl">
-            <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-widest text-slate-500 dark:text-slate-400 mb-3">
-              <span style={{ color: primaryColor }}>Proof of Impact · Case Studies</span>
+            <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-widest text-[var(--text-secondary)] mb-3">
+              <span className="px-2.5 py-0.5 rounded bg-[#101828] text-[#F5B800]">
+                Proof of Impact · Case Studies
+              </span>
               <span aria-hidden="true" className="text-slate-300 dark:text-slate-700">
                 ·
               </span>
@@ -83,12 +85,12 @@ export const FeaturedProjects = React.memo(function FeaturedProjects() {
             </div>
             <h2
               id="featured-projects-heading"
-              className="text-2xl sm:text-3xl lg:text-4xl font-extrabold text-slate-900 dark:text-white tracking-tight leading-tight mb-3"
+              className="text-2xl sm:text-3xl lg:text-4xl font-extrabold text-[var(--text-primary)] tracking-tight leading-tight mb-3"
               style={{ textWrap: 'balance' } as React.CSSProperties}
             >
               Featured Engineering Case Studies
             </h2>
-            <p className="text-sm md:text-base text-slate-600 dark:text-slate-300 leading-relaxed">
+            <p className="text-sm md:text-base text-[var(--text-secondary)] leading-relaxed">
               Verified software architectures, industrial IoT telemetry networks, and edge AI computer vision pipelines engineered and deployed by Sricore Solutions.
             </p>
           </div>
@@ -113,8 +115,8 @@ export const FeaturedProjects = React.memo(function FeaturedProjects() {
                   aria-pressed={isSelected}
                   className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-bold border transition-all cursor-pointer ${
                     isSelected
-                      ? 'bg-slate-900 text-white border-slate-900 dark:bg-white dark:text-slate-900 dark:border-white shadow-xs'
-                      : 'bg-white text-slate-600 border-slate-200 hover:border-slate-300 dark:bg-slate-900 dark:text-slate-300 dark:border-slate-800'
+                      ? 'bg-[#101828] text-[#F5B800] border-[#101828] shadow-xs'
+                      : 'bg-white text-[var(--text-secondary)] border-[var(--border-color)] hover:border-[#101828] dark:bg-slate-900 dark:text-slate-300 dark:border-slate-800'
                   }`}
                 >
                   {IconComponent && (
