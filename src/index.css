@@ -178,6 +178,30 @@ button {
   }
 }
 
+/* Subtle Page Navigation Fade-In Transition */
+@keyframes pageFadeIn {
+  0% {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  100% {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.page-fade-transition {
+  animation: pageFadeIn 240ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .page-fade-transition {
+    animation: none !important;
+    opacity: 1 !important;
+    transform: none !important;
+  }
+}
+
 /* Defer layout and paint for below-the-fold sections while preserving scroll geometry. */
 .content-visibility-auto {
   content-visibility: auto;

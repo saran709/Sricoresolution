@@ -25,6 +25,7 @@ import {
   BookOpen,
   FileCheck2,
   RotateCcw,
+  FilterX,
 } from 'lucide-react';
 import { collection, getDocs, query, where } from 'firebase/firestore';
 import { db } from '../lib/firebase';
@@ -46,6 +47,8 @@ export interface UnifiedOpportunity {
   badgeText: string;
   locationOrMode: string;
   locationGroup: 'Namakkal, Tamil Nadu' | 'Online / Remote' | 'Hybrid' | 'On-Site Lab';
+  employmentType: 'Full-Time' | 'Internship';
+  workArrangement: 'Hybrid' | 'On-Site' | 'Remote / Online';
   duration: string;
   compensationOrProjects: string;
   experienceOrEligibility: string;
@@ -60,19 +63,23 @@ export interface UnifiedOpportunity {
   rawInternship?: FormInternshipDomain;
 }
 
-const SKILL_FILTER_OPTIONS = [
+const CURATED_SKILL_OPTIONS = [
   'All Skills',
   'Python',
   'Java',
   'React',
   'TypeScript',
   'Node.js',
-  'Embedded C',
+  'Embedded C / C++',
   'ESP32 / STM32',
+  'FreeRTOS',
   'IoT / MQTT',
   'PyTorch / AI-ML',
+  'OpenCV',
+  'FastAPI',
   'Docker / DevOps',
-  'KiCad / PCB',
+  'PostgreSQL / SQL',
+  'KiCad / PCB Design',
   'Figma / UI-UX',
   'Marketing & SEO',
 ] as const;
@@ -85,12 +92,13 @@ const LOCATION_FILTER_OPTIONS = [
   'On-Site Lab',
 ] as const;
 
-const DURATION_FILTER_OPTIONS = [
-  'All Durations',
+const EMPLOYMENT_TYPE_OPTIONS = [
+  'All Employment Types',
   'Full-Time',
-  '1 Month',
-  '3 Months',
-  '6 Months',
+  'Internship',
+  'Hybrid',
+  'On-Site',
+  'Remote / Online',
 ] as const;
 
 function classifyLocationGroup(rawLocationOrMode: string): UnifiedOpportunity['locationGroup'] {
@@ -107,9 +115,26 @@ function classifyLocationGroup(rawLocationOrMode: string): UnifiedOpportunity['l
   return 'Namakkal, Tamil Nadu';
 }
 
+function classifyWorkArrangement(rawLocationOrMode: string): UnifiedOpportunity['workArrangement'] {
+  const normalized = rawLocationOrMode.toLowerCase();
+  if (normalized.includes('hybrid')) {
+    return 'Hybrid';
+  }
+  if (normalized.includes('online') || normalized.includes('remote')) {
+    return 'Remote / Online';
+  }
+  return 'On-Site';
+}
+
 function matchesSelectedSkill(technologies: string[], title: string, selectedSkill: string): boolean {
   if (selectedSkill === 'All Skills') return true;
+  const normalizedSkill = selectedSkill.toLowerCase();
   const haystack = `${title} ${technologies.join(' ')}`.toLowerCase();
+
+  // Direct exact match against any technology chip
+  if (technologies.some((t) => t.toLowerCase() === normalizedSkill)) {
+    return true;
+  }
 
   switch (selectedSkill) {
     case 'Python':
@@ -122,24 +147,32 @@ function matchesSelectedSkill(technologies: string[], title: string, selectedSki
       return haystack.includes('typescript');
     case 'Node.js':
       return haystack.includes('node');
-    case 'Embedded C':
+    case 'Embedded C / C++':
       return haystack.includes('embedded c') || haystack.includes('c++');
     case 'ESP32 / STM32':
       return haystack.includes('esp32') || haystack.includes('stm32') || haystack.includes('arduino');
+    case 'FreeRTOS':
+      return haystack.includes('freertos');
     case 'IoT / MQTT':
-      return haystack.includes('mqtt') || haystack.includes('iot') || haystack.includes('freertos');
+      return haystack.includes('mqtt') || haystack.includes('iot') || haystack.includes('modbus') || haystack.includes('ble');
     case 'PyTorch / AI-ML':
-      return haystack.includes('pytorch') || haystack.includes('opencv') || haystack.includes('scikit') || haystack.includes('machine learning');
+      return haystack.includes('pytorch') || haystack.includes('scikit') || haystack.includes('machine learning') || haystack.includes('hugging face');
+    case 'OpenCV':
+      return haystack.includes('opencv');
+    case 'FastAPI':
+      return haystack.includes('fastapi');
     case 'Docker / DevOps':
-      return haystack.includes('docker') || haystack.includes('kubernetes') || haystack.includes('devops') || haystack.includes('aws');
-    case 'KiCad / PCB':
-      return haystack.includes('kicad') || haystack.includes('altium') || haystack.includes('pcb');
+      return haystack.includes('docker') || haystack.includes('kubernetes') || haystack.includes('devops') || haystack.includes('aws') || haystack.includes('terraform');
+    case 'PostgreSQL / SQL':
+      return haystack.includes('postgresql') || haystack.includes('sql') || haystack.includes('mysql') || haystack.includes('jdbc');
+    case 'KiCad / PCB Design':
+      return haystack.includes('kicad') || haystack.includes('altium') || haystack.includes('pcb') || haystack.includes('spice');
     case 'Figma / UI-UX':
-      return haystack.includes('figma') || haystack.includes('wireframing') || haystack.includes('ui/ux');
+      return haystack.includes('figma') || haystack.includes('wireframing') || haystack.includes('ui/ux') || haystack.includes('design systems');
     case 'Marketing & SEO':
       return haystack.includes('seo') || haystack.includes('marketing') || haystack.includes('growth');
     default:
-      return haystack.includes(selectedSkill.toLowerCase());
+      return haystack.includes(normalizedSkill);
   }
 }
 
@@ -151,9 +184,8 @@ export function Careers({ defaultType }: CareersProps = {}) {
   const location = useLocation();
   const [searchParams, setSearchParams] = useSearchParams();
 
-  // Determine initial type filter from prop, URL pathname (/internships), or query param (?type=internship | ?type=job)
-  const resolveInitialType = (): OpportunityTypeFilter => {
-    if (defaultType) return defaultType;
+  // Resolve initial type filter from prop, URL pathname (/internships), or query param (?type=internship | ?type=job)
+  const resolveTypeFromUrl = (): OpportunityTypeFilter => {
     const paramType = (searchParams.get('type') || searchParams.get('tab') || '').toLowerCase();
     if (paramType === 'intern' || paramType === 'internship' || paramType === 'internships') {
       return 'internship';
@@ -161,16 +193,21 @@ export function Careers({ defaultType }: CareersProps = {}) {
     if (paramType === 'job' || paramType === 'jobs' || paramType === 'full-time') {
       return 'job';
     }
+    if (defaultType) {
+      return defaultType;
+    }
     if (location.pathname.startsWith('/internships')) {
       return 'internship';
     }
     return 'all';
   };
 
-  // The 5 necessary filters requested: Type (Intern / Job), Job (Role search/title), Location, Skills, Duration
-  const [selectedType, setSelectedType] = useState<OpportunityTypeFilter>(resolveInitialType);
-  const [jobQuery, setJobQuery] = useState<string>(searchParams.get('job') || '');
+  // React State for all unified filter controls:
+  // 1. Job/Internship Type, 2. Location, 3. Employment Type, 4. Required Skills, 5. Duration, plus Role/Keyword search
+  const [selectedType, setSelectedType] = useState<OpportunityTypeFilter>(resolveTypeFromUrl);
+  const [jobQuery, setJobQuery] = useState<string>(searchParams.get('job') || searchParams.get('q') || '');
   const [selectedLocation, setSelectedLocation] = useState<string>('All Locations');
+  const [selectedEmploymentType, setSelectedEmploymentType] = useState<string>('All Employment Types');
   const [selectedSkill, setSelectedSkill] = useState<string>('All Skills');
   const [selectedDuration, setSelectedDuration] = useState<string>('All Durations');
 
@@ -180,19 +217,14 @@ export function Careers({ defaultType }: CareersProps = {}) {
   const [selectedJobForModal, setSelectedJobForModal] = useState<JobOpening | null>(null);
   const [liveFirestoreInternships, setLiveFirestoreInternships] = useState<FormInternshipDomain[]>([]);
 
-  // Sync type filter if route changes between /careers and /internships
+  // Synchronize state when navigating between /careers and /internships or external query links
   useEffect(() => {
-    const paramType = (searchParams.get('type') || searchParams.get('tab') || '').toLowerCase();
-    if (paramType === 'intern' || paramType === 'internship' || paramType === 'internships') {
-      setSelectedType('internship');
-    } else if (paramType === 'job' || paramType === 'jobs') {
-      setSelectedType('job');
-    } else if (defaultType) {
-      setSelectedType(defaultType);
-    }
-  }, [location.pathname, searchParams, defaultType]);
+    const nextType = resolveTypeFromUrl();
+    setSelectedType(nextType);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [location.pathname, location.search, defaultType]);
 
-  // Fetch any live active internships added in Firestore Admin so the unified Careers catalog stays in sync
+  // Load any live active internships from Firestore so admin-created tracks appear in the unified list
   useEffect(() => {
     let isMounted = true;
     async function loadLiveInternships() {
@@ -216,32 +248,40 @@ export function Careers({ defaultType }: CareersProps = {}) {
             tagline: String(data.description || 'Hands-on industrial engineering internship track.'),
             duration: String(data.duration || '1 Month'),
             projectsCount: '2+ Projects',
-            mode: String(data.location || data.mode || 'Online / Hybrid'),
-            description: String(data.description || 'Practical engineering internship with mentor code reviews and live project delivery.'),
+            mode: String(data.location || data.mode || 'Online (Self-Paced & Mentor Support)'),
+            description: String(
+              data.description ||
+                'Practical engineering internship with mentor code reviews and live project delivery.'
+            ),
             technologies: Array.isArray(data.skills)
               ? data.skills
               : Array.isArray(data.technologies)
               ? data.technologies
               : ['Engineering', 'Project Delivery'],
-            keyTopics: Array.isArray(data.topics) && data.topics.length > 0
-              ? data.topics
-              : [
-                  'Core domain architecture & technical fundamentals',
-                  'Guided implementation of production-grade modules',
-                  'Testing, code review, and documentation standards',
-                ],
-            projectExamples: [
-              `${title} Capstone Implementation Project`,
+            keyTopics:
+              Array.isArray(data.topics) && data.topics.length > 0
+                ? data.topics
+                : [
+                    'Core domain architecture & technical fundamentals',
+                    'Guided implementation of production-grade modules',
+                    'Testing, code review, and documentation standards',
+                  ],
+            projectExamples: [`${title} Capstone Implementation Project`],
+            eligibility: String(
+              data.eligibility || 'Open to engineering and computer science students.'
+            ),
+            perks: [
+              'Verified Internship Certificate',
+              'Mentor Code Review',
+              'Offer Letter in 24-48h',
             ],
-            eligibility: String(data.eligibility || 'Open to engineering and computer science students.'),
-            perks: ['Verified Internship Certificate', 'Mentor Code Review', 'Offer Letter in 24-48h'],
           });
         });
         if (isMounted && extraTracks.length > 0) {
           setLiveFirestoreInternships(extraTracks);
         }
       } catch {
-        // Fallback silently to curated official catalog if offline
+        // Fallback cleanly to official static catalog if offline
       }
     }
     void loadLiveInternships();
@@ -255,7 +295,7 @@ export function Careers({ defaultType }: CareersProps = {}) {
     [liveFirestoreInternships]
   );
 
-  // Merge Full-Time Jobs and Internships into a single unified dataset
+  // Build unified list of both Jobs and Internships
   const allOpportunities: UnifiedOpportunity[] = useMemo(() => {
     const jobItems: UnifiedOpportunity[] = OFFICIAL_JOB_OPENINGS.map((job) => ({
       id: `job-${job.id}`,
@@ -266,7 +306,9 @@ export function Careers({ defaultType }: CareersProps = {}) {
       badgeText: job.postedDate,
       locationOrMode: job.location,
       locationGroup: classifyLocationGroup(job.location),
-      duration: job.type, // 'Full-Time'
+      employmentType: 'Full-Time',
+      workArrangement: classifyWorkArrangement(job.location),
+      duration: 'Full-Time (Permanent)',
       compensationOrProjects: job.salary,
       experienceOrEligibility: `${job.experience} Experience`,
       summary: job.overview,
@@ -288,7 +330,9 @@ export function Careers({ defaultType }: CareersProps = {}) {
       badgeText: intern.popular ? 'Popular Track' : 'Open Cohort',
       locationOrMode: intern.mode,
       locationGroup: classifyLocationGroup(intern.mode),
-      duration: intern.duration, // '1 Month'
+      employmentType: 'Internship',
+      workArrangement: classifyWorkArrangement(intern.mode),
+      duration: intern.duration, // e.g. '1 Month'
       compensationOrProjects: `${intern.projectsCount} • Verified Certificate`,
       experienceOrEligibility: intern.eligibility,
       summary: intern.description,
@@ -304,34 +348,49 @@ export function Careers({ defaultType }: CareersProps = {}) {
     return [...jobItems, ...internshipItems];
   }, [allInternshipTracks]);
 
-  // Dynamic duration options including any custom durations from live Firestore internships
+  // Dynamic duration options derived from the unified catalog
   const durationOptions = useMemo(() => {
-    const set = new Set<string>(['All Durations', 'Full-Time', '1 Month']);
+    const set = new Set<string>(['All Durations', 'Full-Time (Permanent)', '1 Month']);
     allOpportunities.forEach((item) => {
       if (item.duration) set.add(item.duration);
     });
     return Array.from(set);
   }, [allOpportunities]);
 
-  // Filter opportunities using ONLY the 5 requested filters: Type, Job, Location, Skills, Duration
+  // Dynamic skill options combining curated categories and any custom skills from the catalog
+  const skillOptions = useMemo(() => {
+    const base = new Set<string>(CURATED_SKILL_OPTIONS);
+    allOpportunities.forEach((item) => {
+      item.technologies.forEach((tech) => {
+        if (tech && !base.has(tech)) {
+          base.add(tech);
+        }
+      });
+    });
+    return Array.from(base);
+  }, [allOpportunities]);
+
+  // Reactive filter logic across all 5 filter controls + search query
   const filteredOpportunities = useMemo(() => {
     return allOpportunities.filter((item) => {
-      // 1. Type filter (Job vs Internship)
+      // 1. Job / Internship Type Filter
       if (selectedType === 'job' && item.type !== 'job') return false;
       if (selectedType === 'internship' && item.type !== 'internship') return false;
 
-      // 2. Job / Role filter
+      // 2. Role / Keyword Search Filter
       if (jobQuery.trim() !== '') {
         const q = jobQuery.toLowerCase().trim();
-        const matchesJobTitle =
+        const matchesQuery =
           item.title.toLowerCase().includes(q) ||
+          item.category.toLowerCase().includes(q) ||
           item.departmentOrTrack.toLowerCase().includes(q) ||
           item.summary.toLowerCase().includes(q) ||
+          item.locationOrMode.toLowerCase().includes(q) ||
           item.technologies.some((t) => t.toLowerCase().includes(q));
-        if (!matchesJobTitle) return false;
+        if (!matchesQuery) return false;
       }
 
-      // 3. Location filter
+      // 3. Location Filter
       if (selectedLocation !== 'All Locations') {
         const locLower = item.locationOrMode.toLowerCase();
         if (selectedLocation === 'Namakkal, Tamil Nadu') {
@@ -347,26 +406,62 @@ export function Careers({ defaultType }: CareersProps = {}) {
         }
       }
 
-      // 4. Skills filter
+      // 4. Employment Type Filter
+      if (selectedEmploymentType !== 'All Employment Types') {
+        if (selectedEmploymentType === 'Full-Time') {
+          if (item.employmentType !== 'Full-Time') return false;
+        } else if (selectedEmploymentType === 'Internship') {
+          if (item.employmentType !== 'Internship') return false;
+        } else if (selectedEmploymentType === 'Hybrid') {
+          if (item.workArrangement !== 'Hybrid') return false;
+        } else if (selectedEmploymentType === 'On-Site') {
+          if (item.workArrangement !== 'On-Site' && !item.locationOrMode.toLowerCase().includes('on-site')) {
+            return false;
+          }
+        } else if (selectedEmploymentType === 'Remote / Online') {
+          if (
+            item.workArrangement !== 'Remote / Online' &&
+            !item.locationOrMode.toLowerCase().includes('remote') &&
+            !item.locationOrMode.toLowerCase().includes('online')
+          ) {
+            return false;
+          }
+        }
+      }
+
+      // 5. Required Skills Filter
       if (!matchesSelectedSkill(item.technologies, item.title, selectedSkill)) {
         return false;
       }
 
-      // 5. Duration filter
+      // 6. Duration Filter
       if (selectedDuration !== 'All Durations') {
-        if (item.duration.toLowerCase() !== selectedDuration.toLowerCase()) {
+        const durLower = item.duration.toLowerCase();
+        const selDurLower = selectedDuration.toLowerCase();
+        if (selDurLower.includes('full-time')) {
+          if (!durLower.includes('full-time')) return false;
+        } else if (durLower !== selDurLower) {
           return false;
         }
       }
 
       return true;
     });
-  }, [allOpportunities, selectedType, jobQuery, selectedLocation, selectedSkill, selectedDuration]);
+  }, [
+    allOpportunities,
+    selectedType,
+    jobQuery,
+    selectedLocation,
+    selectedEmploymentType,
+    selectedSkill,
+    selectedDuration,
+  ]);
 
   const hasActiveFilters =
     selectedType !== 'all' ||
     jobQuery.trim() !== '' ||
     selectedLocation !== 'All Locations' ||
+    selectedEmploymentType !== 'All Employment Types' ||
     selectedSkill !== 'All Skills' ||
     selectedDuration !== 'All Durations';
 
@@ -374,20 +469,41 @@ export function Careers({ defaultType }: CareersProps = {}) {
     setSelectedType('all');
     setJobQuery('');
     setSelectedLocation('All Locations');
+    setSelectedEmploymentType('All Employment Types');
     setSelectedSkill('All Skills');
     setSelectedDuration('All Durations');
-    if (searchParams.has('type') || searchParams.has('tab') || searchParams.has('job')) {
-      setSearchParams({});
+    if (
+      searchParams.has('type') ||
+      searchParams.has('tab') ||
+      searchParams.has('job') ||
+      searchParams.has('q')
+    ) {
+      setSearchParams({}, { replace: true });
     }
   };
 
   const handleTypeChange = (nextType: OpportunityTypeFilter) => {
     setSelectedType(nextType);
-    // If user switches to Job and had '1 Month' selected, reset duration to 'All Durations' so results aren't hidden
-    if (nextType === 'job' && selectedDuration === '1 Month') {
-      setSelectedDuration('All Durations');
-    } else if (nextType === 'internship' && selectedDuration === 'Full-Time') {
-      setSelectedDuration('All Durations');
+
+    // Keep URL searchParams in sync so external query params don't overwrite user selection
+    if (searchParams.has('type') || searchParams.has('tab')) {
+      const nextParams = new URLSearchParams(searchParams);
+      nextParams.delete('tab');
+      if (nextType === 'all') {
+        nextParams.delete('type');
+      } else {
+        nextParams.set('type', nextType);
+      }
+      setSearchParams(nextParams, { replace: true });
+    }
+
+    // Prevent contradictory sub-filters when switching top-level Job vs Internship type
+    if (nextType === 'job') {
+      if (selectedDuration === '1 Month') setSelectedDuration('All Durations');
+      if (selectedEmploymentType === 'Internship') setSelectedEmploymentType('All Employment Types');
+    } else if (nextType === 'internship') {
+      if (selectedDuration.toLowerCase().includes('full-time')) setSelectedDuration('All Durations');
+      if (selectedEmploymentType === 'Full-Time') setSelectedEmploymentType('All Employment Types');
     }
   };
 
@@ -526,14 +642,17 @@ export function Careers({ defaultType }: CareersProps = {}) {
         </Container>
       </section>
 
-      {/* Essential 5-Filter Bar: Job, Location, Type, Skills, Duration */}
+      {/* Unified Filter Bar: Search, Job/Internship Type, Location, Employment Type, Required Skills, Duration */}
       <section id="careers-filter-bar" className="relative -mt-8 z-20 mb-10">
         <Container>
           <div className="bg-[var(--bg-card)] rounded-2xl shadow-lg border border-[var(--border-color)] p-4 sm:p-6 transition-colors">
-            <div className="flex items-center justify-between gap-2 mb-4">
+            <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
               <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-[var(--text-secondary)]">
                 <SlidersHorizontal className="w-4 h-4 text-[#F5B800]" />
-                <span>Filter Opportunities</span>
+                <span>Filter Jobs & Internships</span>
+                <span className="text-[11px] font-semibold text-[var(--text-secondary)] normal-case">
+                  ({filteredOpportunities.length} of {allOpportunities.length} shown)
+                </span>
               </div>
               {hasActiveFilters && (
                 <button
@@ -542,19 +661,19 @@ export function Careers({ defaultType }: CareersProps = {}) {
                   className="inline-flex items-center gap-1.5 text-xs font-bold text-[var(--text-primary)] hover:text-[#F5B800] transition-colors cursor-pointer"
                 >
                   <RotateCcw className="w-3.5 h-3.5" />
-                  <span>Reset Filters</span>
+                  <span>Reset All Filters</span>
                 </button>
               )}
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3.5">
-              {/* 1. Job / Role Filter */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3.5">
+              {/* 1. Search by Role / Title / Keyword */}
               <div>
                 <label
                   htmlFor="filter-job"
                   className="block text-[11px] font-bold uppercase tracking-wider text-[var(--text-secondary)] mb-1.5"
                 >
-                  Job / Role
+                  Job / Role Search
                 </label>
                 <div className="relative">
                   <Search className="w-4 h-4 text-[var(--text-secondary)] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
@@ -563,7 +682,7 @@ export function Careers({ defaultType }: CareersProps = {}) {
                     type="text"
                     value={jobQuery}
                     onChange={(e) => setJobQuery(e.target.value)}
-                    placeholder="Search role or title..."
+                    placeholder="Search title or role..."
                     className="w-full pl-9 pr-8 py-2.5 bg-[var(--bg-secondary)] border border-[var(--border-color)] rounded-xl text-xs sm:text-sm text-[var(--text-primary)] placeholder:text-[var(--text-secondary)] focus:outline-none focus:ring-2 focus:ring-[#F5B800] transition-all"
                   />
                   {jobQuery && (
@@ -571,7 +690,7 @@ export function Careers({ defaultType }: CareersProps = {}) {
                       type="button"
                       onClick={() => setJobQuery('')}
                       aria-label="Clear job search"
-                      className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+                      className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[var(--text-secondary)] hover:text-[var(--text-primary)] cursor-pointer"
                     >
                       <X className="w-3.5 h-3.5" />
                     </button>
@@ -579,13 +698,13 @@ export function Careers({ defaultType }: CareersProps = {}) {
                 </div>
               </div>
 
-              {/* 2. Type Filter (Intern or Job) */}
+              {/* 2. Job / Internship Type Filter */}
               <div>
                 <label
                   htmlFor="filter-type"
                   className="block text-[11px] font-bold uppercase tracking-wider text-[var(--text-secondary)] mb-1.5"
                 >
-                  Type
+                  Job / Internship Type
                 </label>
                 <select
                   id="filter-type"
@@ -593,9 +712,9 @@ export function Careers({ defaultType }: CareersProps = {}) {
                   onChange={(e) => handleTypeChange(e.target.value as OpportunityTypeFilter)}
                   className="w-full px-3 py-2.5 bg-[var(--bg-secondary)] border border-[var(--border-color)] rounded-xl text-xs sm:text-sm font-semibold text-[var(--text-primary)] focus:outline-none focus:ring-2 focus:ring-[#F5B800] cursor-pointer transition-all"
                 >
-                  <option value="all">All Types (Job & Intern)</option>
+                  <option value="all">All (Jobs & Internships)</option>
                   <option value="job">Job (Full-Time Role)</option>
-                  <option value="internship">Intern (Internship Program)</option>
+                  <option value="internship">Internship Program</option>
                 </select>
               </div>
 
@@ -621,13 +740,35 @@ export function Careers({ defaultType }: CareersProps = {}) {
                 </select>
               </div>
 
-              {/* 4. Skills Filter */}
+              {/* 4. Employment Type Filter */}
+              <div>
+                <label
+                  htmlFor="filter-employment-type"
+                  className="block text-[11px] font-bold uppercase tracking-wider text-[var(--text-secondary)] mb-1.5"
+                >
+                  Employment Type
+                </label>
+                <select
+                  id="filter-employment-type"
+                  value={selectedEmploymentType}
+                  onChange={(e) => setSelectedEmploymentType(e.target.value)}
+                  className="w-full px-3 py-2.5 bg-[var(--bg-secondary)] border border-[var(--border-color)] rounded-xl text-xs sm:text-sm font-semibold text-[var(--text-primary)] focus:outline-none focus:ring-2 focus:ring-[#F5B800] cursor-pointer transition-all"
+                >
+                  {EMPLOYMENT_TYPE_OPTIONS.map((emp) => (
+                    <option key={emp} value={emp}>
+                      {emp}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              {/* 5. Required Skills Filter */}
               <div>
                 <label
                   htmlFor="filter-skills"
                   className="block text-[11px] font-bold uppercase tracking-wider text-[var(--text-secondary)] mb-1.5"
                 >
-                  Skills
+                  Required Skills
                 </label>
                 <select
                   id="filter-skills"
@@ -635,7 +776,7 @@ export function Careers({ defaultType }: CareersProps = {}) {
                   onChange={(e) => setSelectedSkill(e.target.value)}
                   className="w-full px-3 py-2.5 bg-[var(--bg-secondary)] border border-[var(--border-color)] rounded-xl text-xs sm:text-sm font-semibold text-[var(--text-primary)] focus:outline-none focus:ring-2 focus:ring-[#F5B800] cursor-pointer transition-all"
                 >
-                  {SKILL_FILTER_OPTIONS.map((skill) => (
+                  {skillOptions.map((skill) => (
                     <option key={skill} value={skill}>
                       {skill}
                     </option>
@@ -643,7 +784,7 @@ export function Careers({ defaultType }: CareersProps = {}) {
                 </select>
               </div>
 
-              {/* 5. Duration Filter */}
+              {/* 6. Duration Filter */}
               <div>
                 <label
                   htmlFor="filter-duration"
@@ -665,11 +806,86 @@ export function Careers({ defaultType }: CareersProps = {}) {
                 </select>
               </div>
             </div>
+
+            {/* Active Filter Pills Bar */}
+            {hasActiveFilters && (
+              <div className="mt-4 pt-3.5 border-t border-[var(--border-color)] flex flex-wrap items-center gap-2">
+                <span className="text-[11px] font-bold uppercase tracking-wider text-[var(--text-secondary)] mr-1">
+                  Active Filters:
+                </span>
+
+                {selectedType !== 'all' && (
+                  <button
+                    type="button"
+                    onClick={() => handleTypeChange('all')}
+                    className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-[#FFF7DB] dark:bg-[#F5B800]/15 text-[#101828] dark:text-[#F5B800] border border-[#F5B800]/40 text-xs font-bold cursor-pointer hover:opacity-90"
+                  >
+                    <span>Type: {selectedType === 'job' ? 'Job' : 'Internship'}</span>
+                    <X className="w-3 h-3" />
+                  </button>
+                )}
+
+                {jobQuery.trim() !== '' && (
+                  <button
+                    type="button"
+                    onClick={() => setJobQuery('')}
+                    className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-[var(--bg-secondary)] text-[var(--text-primary)] border border-[var(--border-color)] text-xs font-semibold cursor-pointer hover:border-[#F5B800]"
+                  >
+                    <span>Role: &ldquo;{jobQuery.trim()}&rdquo;</span>
+                    <X className="w-3 h-3" />
+                  </button>
+                )}
+
+                {selectedLocation !== 'All Locations' && (
+                  <button
+                    type="button"
+                    onClick={() => setSelectedLocation('All Locations')}
+                    className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-[var(--bg-secondary)] text-[var(--text-primary)] border border-[var(--border-color)] text-xs font-semibold cursor-pointer hover:border-[#F5B800]"
+                  >
+                    <span>Location: {selectedLocation}</span>
+                    <X className="w-3 h-3" />
+                  </button>
+                )}
+
+                {selectedEmploymentType !== 'All Employment Types' && (
+                  <button
+                    type="button"
+                    onClick={() => setSelectedEmploymentType('All Employment Types')}
+                    className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-[var(--bg-secondary)] text-[var(--text-primary)] border border-[var(--border-color)] text-xs font-semibold cursor-pointer hover:border-[#F5B800]"
+                  >
+                    <span>Employment: {selectedEmploymentType}</span>
+                    <X className="w-3 h-3" />
+                  </button>
+                )}
+
+                {selectedSkill !== 'All Skills' && (
+                  <button
+                    type="button"
+                    onClick={() => setSelectedSkill('All Skills')}
+                    className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-[var(--bg-secondary)] text-[var(--text-primary)] border border-[var(--border-color)] text-xs font-semibold cursor-pointer hover:border-[#F5B800]"
+                  >
+                    <span>Skill: {selectedSkill}</span>
+                    <X className="w-3 h-3" />
+                  </button>
+                )}
+
+                {selectedDuration !== 'All Durations' && (
+                  <button
+                    type="button"
+                    onClick={() => setSelectedDuration('All Durations')}
+                    className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-[var(--bg-secondary)] text-[var(--text-primary)] border border-[var(--border-color)] text-xs font-semibold cursor-pointer hover:border-[#F5B800]"
+                  >
+                    <span>Duration: {selectedDuration}</span>
+                    <X className="w-3 h-3" />
+                  </button>
+                )}
+              </div>
+            )}
           </div>
         </Container>
       </section>
 
-      {/* Main Listings Feed */}
+      {/* Main Unified Listings Feed */}
       <section id="openings-feed">
         <Container>
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6">
@@ -683,7 +899,7 @@ export function Careers({ defaultType }: CareersProps = {}) {
                 </span>
               </h2>
               <p className="text-xs sm:text-sm text-[var(--text-secondary)] mt-1">
-                Filter by Job, Type (Intern or Job), Location, Skills, or Duration to find your match.
+                Click any skill badge or use the filter controls above to narrow down opportunities by type, location, employment type, skills, or duration.
               </p>
             </div>
 
@@ -700,24 +916,119 @@ export function Careers({ defaultType }: CareersProps = {}) {
             )}
           </div>
 
+          {/* Graceful 'No Results' Empty State */}
           {filteredOpportunities.length === 0 ? (
-            <div className="bg-[var(--bg-card)] rounded-2xl border border-[var(--border-color)] p-12 text-center max-w-xl mx-auto my-6">
-              <div className="w-12 h-12 rounded-full bg-[var(--bg-secondary)] flex items-center justify-center mx-auto mb-4 text-[var(--text-secondary)]">
-                <Search className="w-6 h-6" />
+            <div
+              role="status"
+              aria-live="polite"
+              className="bg-[var(--bg-card)] rounded-2xl border border-[var(--border-color)] p-8 sm:p-12 text-center max-w-2xl mx-auto my-6 shadow-xs"
+            >
+              <div className="w-14 h-14 rounded-2xl bg-[#FFF7DB] dark:bg-[#F5B800]/15 border border-[#F5B800]/40 flex items-center justify-center mx-auto mb-4 text-[#101828] dark:text-[#F5B800]">
+                <FilterX className="w-7 h-7" />
               </div>
-              <h3 className="text-lg font-bold text-[var(--text-primary)] mb-2">
-                No matching roles or internships found
+              <h3 className="text-lg sm:text-xl font-extrabold text-[var(--text-primary)] mb-2">
+                No matching jobs or internships found
               </h3>
-              <p className="text-sm text-[var(--text-secondary)] mb-6">
-                Try clearing one of your selected filters (Job, Type, Location, Skills, or Duration) to view all available openings.
+              <p className="text-sm text-[var(--text-secondary)] max-w-md mx-auto mb-6">
+                No opportunities matched your current combination of filters. Remove an individual filter below or reset all filters to browse our full catalog of {allOpportunities.length} openings.
               </p>
-              <button
-                type="button"
-                onClick={resetAllFilters}
-                className="px-5 py-2.5 bg-[#F5B800] text-[#101828] text-xs font-bold rounded-xl hover:bg-[#DCA500] transition-colors cursor-pointer"
-              >
-                Reset All Filters
-              </button>
+
+              {/* Show active filters inside empty state so user can relax one constraint */}
+              {hasActiveFilters && (
+                <div className="flex flex-wrap items-center justify-center gap-2 mb-6">
+                  {selectedType !== 'all' && (
+                    <button
+                      type="button"
+                      onClick={() => handleTypeChange('all')}
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[var(--bg-secondary)] border border-[var(--border-color)] text-xs font-semibold text-[var(--text-primary)] hover:border-[#F5B800] cursor-pointer"
+                    >
+                      <span>Clear Type ({selectedType === 'job' ? 'Job' : 'Internship'})</span>
+                      <X className="w-3.5 h-3.5" />
+                    </button>
+                  )}
+                  {jobQuery.trim() !== '' && (
+                    <button
+                      type="button"
+                      onClick={() => setJobQuery('')}
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[var(--bg-secondary)] border border-[var(--border-color)] text-xs font-semibold text-[var(--text-primary)] hover:border-[#F5B800] cursor-pointer"
+                    >
+                      <span>Clear Search (&ldquo;{jobQuery.trim()}&rdquo;)</span>
+                      <X className="w-3.5 h-3.5" />
+                    </button>
+                  )}
+                  {selectedLocation !== 'All Locations' && (
+                    <button
+                      type="button"
+                      onClick={() => setSelectedLocation('All Locations')}
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[var(--bg-secondary)] border border-[var(--border-color)] text-xs font-semibold text-[var(--text-primary)] hover:border-[#F5B800] cursor-pointer"
+                    >
+                      <span>Clear Location ({selectedLocation})</span>
+                      <X className="w-3.5 h-3.5" />
+                    </button>
+                  )}
+                  {selectedEmploymentType !== 'All Employment Types' && (
+                    <button
+                      type="button"
+                      onClick={() => setSelectedEmploymentType('All Employment Types')}
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[var(--bg-secondary)] border border-[var(--border-color)] text-xs font-semibold text-[var(--text-primary)] hover:border-[#F5B800] cursor-pointer"
+                    >
+                      <span>Clear Employment ({selectedEmploymentType})</span>
+                      <X className="w-3.5 h-3.5" />
+                    </button>
+                  )}
+                  {selectedSkill !== 'All Skills' && (
+                    <button
+                      type="button"
+                      onClick={() => setSelectedSkill('All Skills')}
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[var(--bg-secondary)] border border-[var(--border-color)] text-xs font-semibold text-[var(--text-primary)] hover:border-[#F5B800] cursor-pointer"
+                    >
+                      <span>Clear Skill ({selectedSkill})</span>
+                      <X className="w-3.5 h-3.5" />
+                    </button>
+                  )}
+                  {selectedDuration !== 'All Durations' && (
+                    <button
+                      type="button"
+                      onClick={() => setSelectedDuration('All Durations')}
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[var(--bg-secondary)] border border-[var(--border-color)] text-xs font-semibold text-[var(--text-primary)] hover:border-[#F5B800] cursor-pointer"
+                    >
+                      <span>Clear Duration ({selectedDuration})</span>
+                      <X className="w-3.5 h-3.5" />
+                    </button>
+                  )}
+                </div>
+              )}
+
+              <div className="flex flex-wrap items-center justify-center gap-3">
+                <button
+                  type="button"
+                  onClick={resetAllFilters}
+                  className="inline-flex items-center gap-2 px-5 py-2.5 bg-[#F5B800] text-[#101828] text-xs sm:text-sm font-bold rounded-xl hover:bg-[#DCA500] transition-colors cursor-pointer shadow-xs"
+                >
+                  <RotateCcw className="w-4 h-4" />
+                  <span>Reset All Filters</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    resetAllFilters();
+                    setSelectedType('job');
+                  }}
+                  className="px-4 py-2.5 bg-[var(--bg-secondary)] border border-[var(--border-color)] text-[var(--text-primary)] text-xs sm:text-sm font-semibold rounded-xl hover:bg-[var(--bg-hover)] transition-colors cursor-pointer"
+                >
+                  Browse Full-Time Jobs ({jobsCount})
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    resetAllFilters();
+                    setSelectedType('internship');
+                  }}
+                  className="px-4 py-2.5 bg-[var(--bg-secondary)] border border-[var(--border-color)] text-[var(--text-primary)] text-xs sm:text-sm font-semibold rounded-xl hover:bg-[var(--bg-hover)] transition-colors cursor-pointer"
+                >
+                  Browse Internships ({internshipsCount})
+                </button>
+              </div>
             </div>
           ) : (
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
@@ -750,12 +1061,16 @@ export function Careers({ defaultType }: CareersProps = {}) {
                             ) : (
                               <GraduationCap className="w-3.5 h-3.5" />
                             )}
-                            {isJob ? 'Job (Full-Time)' : 'Internship'}
+                            {isJob ? 'Job • Full-Time' : 'Internship'}
                           </span>
 
                           <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-semibold bg-[var(--bg-secondary)] text-[var(--text-primary)] border border-[var(--border-color)]">
                             {getCategoryIcon(item.category)}
                             {item.category}
+                          </span>
+
+                          <span className="inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-semibold bg-[var(--bg-secondary)] text-[var(--text-secondary)] border border-[var(--border-color)]">
+                            {item.workArrangement}
                           </span>
                         </div>
 
@@ -789,8 +1104,8 @@ export function Careers({ defaultType }: CareersProps = {}) {
                         </div>
                         <div className="flex items-center gap-2 text-[var(--text-primary)]">
                           <Clock className="w-4 h-4 text-[#F5B800] shrink-0" />
-                          <span className="truncate font-semibold">
-                            Duration: {item.duration}
+                          <span className="truncate font-semibold" title={item.duration}>
+                            {item.duration}
                           </span>
                         </div>
                         <div className="flex items-center gap-2 text-[var(--text-primary)]">
@@ -801,20 +1116,35 @@ export function Careers({ defaultType }: CareersProps = {}) {
                         </div>
                       </div>
 
-                      {/* Skills / Technologies */}
+                      {/* Interactive Clickable Skills / Technologies */}
                       <div className="mb-5">
                         <div className="text-[11px] font-bold uppercase tracking-wider text-[var(--text-secondary)] mb-2">
                           Required Skills & Technologies
                         </div>
                         <div className="flex flex-wrap gap-1.5">
-                          {item.technologies.map((tech) => (
-                            <span
-                              key={tech}
-                              className="px-2.5 py-1 bg-[var(--bg-secondary)] border border-[var(--border-color)] text-[var(--text-primary)] rounded-lg text-xs font-medium"
-                            >
-                              {tech}
-                            </span>
-                          ))}
+                          {item.technologies.map((tech) => {
+                            const isSkillActive =
+                              selectedSkill !== 'All Skills' &&
+                              (selectedSkill.toLowerCase() === tech.toLowerCase() ||
+                                matchesSelectedSkill([tech], '', selectedSkill));
+                            return (
+                              <button
+                                key={tech}
+                                type="button"
+                                onClick={() =>
+                                  setSelectedSkill((prev) => (prev === tech ? 'All Skills' : tech))
+                                }
+                                title={`Filter by ${tech}`}
+                                className={`px-2.5 py-1 rounded-lg text-xs font-medium border transition-colors cursor-pointer ${
+                                  isSkillActive
+                                    ? 'bg-[#F5B800] text-[#101828] border-[#F5B800] font-bold'
+                                    : 'bg-[var(--bg-secondary)] border-[var(--border-color)] text-[var(--text-primary)] hover:border-[#F5B800]'
+                                }`}
+                              >
+                                {tech}
+                              </button>
+                            );
+                          })}
                         </div>
                       </div>
 
@@ -934,7 +1264,7 @@ export function Careers({ defaultType }: CareersProps = {}) {
         </Container>
       </section>
 
-      {/* 4-Phase Internship Evaluation & Certification Framework (Merged from Internships page) */}
+      {/* 4-Phase Internship Evaluation & Certification Framework */}
       {(selectedType === 'all' || selectedType === 'internship') && (
         <section className="mt-16">
           <Container>

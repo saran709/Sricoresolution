@@ -799,16 +799,21 @@ export function UnifiedSidebarLayout({ children }: AdminDashboardProps) {
               </div>
             )}
 
-            {/* Route Content with localized Suspense so the unified sidebar & header stay persistent */}
-            {isSimulatingNonAdmin ? (
-              <DashboardSuspense variant="page" moduleName="Simulated Role Workspace">
-                <UnifiedUserDashboard />
-              </DashboardSuspense>
-            ) : (
-              <DashboardSuspense variant="page" moduleName="Dashboard View">
-                {children || <Outlet />}
-              </DashboardSuspense>
-            )}
+            {/* Route Content with localized Suspense & subtle fade-in transition so the unified sidebar & header stay persistent */}
+            <div
+              key={`${location.pathname}${location.search}`}
+              className="page-fade-transition min-w-0 w-full"
+            >
+              {isSimulatingNonAdmin ? (
+                <DashboardSuspense variant="page" moduleName="Simulated Role Workspace">
+                  <UnifiedUserDashboard />
+                </DashboardSuspense>
+              ) : (
+                <DashboardSuspense variant="page" moduleName="Dashboard View">
+                  {children || <Outlet />}
+                </DashboardSuspense>
+              )}
+            </div>
           </div>
         </main>
       </div>
