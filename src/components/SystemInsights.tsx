@@ -66,18 +66,19 @@ export const SystemInsights: React.FC = () => {
   const [timeWindow, setTimeWindow] = useState<TimeWindow>(30);
   const { isDark } = useTheme();
 
-  const chartGridColor = isDark ? '#263449' : '#EAECF0';
-  const chartAxisColor = isDark ? '#AAB7C8' : '#667085';
+  const chartGridColor = isDark ? '#263147' : '#E2E8F0';
+  const chartAxisColor = isDark ? '#94A3B8' : '#334155';
+  const chartAccentYellow = isDark ? '#EAB308' : '#FACC15';
   const tooltipStyle = useMemo(
     () => ({
-      backgroundColor: isDark ? '#19283D' : '#FFFFFF',
-      borderColor: isDark ? '#263449' : '#EAECF0',
+      backgroundColor: isDark ? '#151C2C' : '#FFFFFF',
+      borderColor: isDark ? '#263147' : '#E2E8F0',
       borderRadius: '0.75rem',
-      color: isDark ? '#F8FAFC' : '#101828',
+      color: isDark ? '#F8FAFC' : '#0F172A',
       fontSize: '12px',
       boxShadow: isDark
-        ? '0 8px 24px -4px rgba(4, 9, 18, 0.65)'
-        : '0 8px 24px -4px rgba(16, 24, 40, 0.12)',
+        ? '0 8px 24px -4px rgba(11, 15, 25, 0.65)'
+        : '0 8px 24px -4px rgba(15, 23, 42, 0.12)',
     }),
     [isDark]
   );
@@ -265,9 +266,9 @@ export const SystemInsights: React.FC = () => {
             <button
               type="button"
               onClick={() => setChartMode('composed')}
-              className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-xs font-semibold transition-colors cursor-pointer ${
+              className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-xs font-bold transition-colors cursor-pointer ${
                 chartMode === 'composed'
-                  ? 'bg-amber-500 text-white shadow-2xs'
+                  ? 'bg-[var(--accent-yellow)] text-[var(--accent-text)] shadow-2xs'
                   : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
               }`}
               title="Combined Registrations & Engagement View"
@@ -278,9 +279,9 @@ export const SystemInsights: React.FC = () => {
             <button
               type="button"
               onClick={() => setChartMode('area')}
-              className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-xs font-semibold transition-colors cursor-pointer ${
+              className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-xs font-bold transition-colors cursor-pointer ${
                 chartMode === 'area'
-                  ? 'bg-amber-500 text-white shadow-2xs'
+                  ? 'bg-[var(--accent-yellow)] text-[var(--accent-text)] shadow-2xs'
                   : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
               }`}
               title="Cumulative User Growth & Active Sessions Area Chart"
@@ -291,9 +292,9 @@ export const SystemInsights: React.FC = () => {
             <button
               type="button"
               onClick={() => setChartMode('bar')}
-              className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-xs font-semibold transition-colors cursor-pointer ${
+              className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-xs font-bold transition-colors cursor-pointer ${
                 chartMode === 'bar'
-                  ? 'bg-amber-500 text-white shadow-2xs'
+                  ? 'bg-[var(--accent-yellow)] text-[var(--accent-text)] shadow-2xs'
                   : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
               }`}
               title="Daily Registrations vs Active Users Bar Chart"
@@ -492,7 +493,7 @@ export const SystemInsights: React.FC = () => {
                       <YAxis
                         yAxisId="right"
                         orientation="right"
-                        stroke="#F5B800"
+                        stroke={chartAccentYellow}
                         fontSize={11}
                         tickLine={false}
                         axisLine={false}
@@ -521,7 +522,7 @@ export const SystemInsights: React.FC = () => {
                         type="monotone"
                         dataKey="portalActions"
                         name="Portal Engagement Events"
-                        stroke="#F5B800"
+                        stroke={chartAccentYellow}
                         strokeWidth={2.5}
                         dot={{ r: 2.5 }}
                         activeDot={{ r: 5 }}
@@ -677,12 +678,12 @@ export const SystemInsights: React.FC = () => {
                       >
                         <stop
                           offset="5%"
-                          stopColor="#F5B800"
+                          stopColor={chartAccentYellow}
                           stopOpacity={0.35}
                         />
                         <stop
                           offset="95%"
-                          stopColor="#F5B800"
+                          stopColor={chartAccentYellow}
                           stopOpacity={0.0}
                         />
                       </linearGradient>
@@ -714,7 +715,7 @@ export const SystemInsights: React.FC = () => {
                       type="monotone"
                       dataKey="engagementRate"
                       name="Engagement Rate %"
-                      stroke="#F5B800"
+                      stroke={chartAccentYellow}
                       strokeWidth={2}
                       fill="url(#rateGradient)"
                     />

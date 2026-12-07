@@ -596,7 +596,7 @@ export function QuickContactFAB() {
                             <div
                               className={`w-7 h-7 rounded-lg flex items-center justify-center shrink-0 mt-0.5 ${
                                 isSelected
-                                  ? 'bg-amber-500 text-white'
+                                  ? 'bg-[var(--accent-yellow)] text-[var(--accent-text)]'
                                   : 'bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700'
                               }`}
                             >

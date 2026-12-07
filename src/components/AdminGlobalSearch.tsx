@@ -350,9 +350,9 @@ export const AdminGlobalSearch: React.FC = () => {
                     key={tab.id}
                     type="button"
                     onClick={() => setActiveCategory(tab.id)}
-                    className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-semibold transition-colors cursor-pointer ${
+                    className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-bold transition-colors cursor-pointer ${
                       active
-                        ? 'bg-amber-500 text-white shadow-2xs'
+                        ? 'bg-[var(--accent-yellow)] text-[var(--accent-text)] shadow-2xs'
                         : 'text-slate-600 dark:text-slate-400 hover:bg-slate-200/70 dark:hover:bg-slate-700/60'
                     }`}
                   >
@@ -360,7 +360,7 @@ export const AdminGlobalSearch: React.FC = () => {
                     <span
                       className={`text-[10px] px-1.5 py-0.2 rounded tabular-nums ${
                         active
-                          ? 'bg-amber-600 text-white'
+                          ? 'bg-[var(--accent-hover)] text-[var(--accent-text)]'
                           : 'bg-slate-200/80 dark:bg-slate-700 text-slate-600 dark:text-slate-300'
                       }`}
                     >

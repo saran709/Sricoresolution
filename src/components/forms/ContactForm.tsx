@@ -429,7 +429,7 @@ export function ContactForm() {
             </h3>
             <div className="space-y-3.5">
               <div className="flex items-start gap-3">
-                <div className="w-6 h-6 rounded-full bg-amber-500 text-white flex items-center justify-center font-bold text-xs flex-shrink-0 mt-0.5">1</div>
+                <div className="w-6 h-6 rounded-full bg-[var(--accent-yellow)] text-[var(--accent-text)] flex items-center justify-center font-bold text-xs flex-shrink-0 mt-0.5">1</div>
                 <div>
                   <h4 className="text-xs font-bold text-slate-900">Technical Scoping Review</h4>
                   <p className="text-xs text-slate-600 mt-0.5">Our senior architects evaluate your technical constraints, tech stack preferences, and feasibility.</p>
@@ -463,8 +463,7 @@ export function ContactForm() {
             </Button>
             <Link 
               to="/projects"
-              className="w-full sm:w-auto inline-flex items-center justify-center gap-2 text-xs py-2.5 px-6 font-bold text-[#101828] rounded-md shadow-xs transition-colors"
-              style={{ backgroundColor: primaryColor }}
+              className="w-full sm:w-auto inline-flex items-center justify-center gap-2 text-xs py-2.5 px-6 font-bold bg-[var(--accent-yellow)] hover:bg-[var(--accent-hover)] text-[var(--accent-text)] rounded-md shadow-xs transition-colors"
             >
               Explore Our Portfolio <ArrowRight className="w-3.5 h-3.5" />
             </Link>
@@ -534,7 +533,7 @@ export function ContactForm() {
                   }}
                   className={`relative p-4 rounded-xl text-left border-2 transition-all flex flex-col justify-between group ${
                     isSelected 
-                      ? 'border-amber-500 bg-amber-50/40 shadow-xs ring-1 ring-amber-500/20' 
+                      ? 'border-[var(--accent-yellow)] bg-amber-50/40 shadow-xs ring-1 ring-amber-500/20' 
                       : 'border-slate-200 bg-white hover:border-slate-300 hover:bg-slate-50/50'
                   }`}
                 >
@@ -542,15 +541,15 @@ export function ContactForm() {
                     <div className="flex items-center justify-between mb-2">
                       <div className={`w-9 h-9 rounded-lg flex items-center justify-center transition-colors ${
                         isSelected 
-                          ? 'bg-amber-500 text-white shadow-xs' 
+                          ? 'bg-[var(--accent-yellow)] text-[var(--accent-text)] shadow-xs' 
                           : 'bg-slate-100 text-slate-700 group-hover:bg-slate-200'
                       }`}>
                         <Icon className="w-5 h-5" />
                       </div>
                       <div className={`w-4 h-4 rounded-full border flex items-center justify-center ${
-                        isSelected ? 'border-amber-500 bg-amber-500' : 'border-slate-300'
+                        isSelected ? 'border-[var(--accent-yellow)] bg-[var(--accent-yellow)]' : 'border-slate-300'
                       }`}>
-                        {isSelected && <div className="w-1.5 h-1.5 rounded-full bg-white" />}
+                        {isSelected && <div className="w-1.5 h-1.5 rounded-full bg-[var(--accent-text)]" />}
                       </div>
                     </div>
                     

@@ -7,6 +7,8 @@ import {
   PUBLIC_PORTFOLIO_SHOWCASE_CATALOG,
   INTERNSHIP_SHOWCASE_CATALOG,
 } from '../../data/featuredProjectsSummary';
+import { OFFICIAL_JOB_OPENINGS, JobOpening } from '../../data/careersData';
+import { OFFICIAL_GFORM_INTERNSHIPS } from '../../data/internshipsData';
 import { resolveEngineeringServiceSchemaByPath } from './ServiceSchema';
 import { resolveBreadcrumbsForPath } from '../ui/Breadcrumbs';
 
@@ -16,6 +18,18 @@ const FAQ_SCHEMA_ITEMS = [
       'What types of software, hardware, and AI engineering projects does Sricore Solutions deliver?',
     answer:
       'We deliver end-to-end engineering systems across four technical tracks: (1) Enterprise web applications, SaaS platforms, and REST/GraphQL APIs built with React, TypeScript, and Node.js; (2) Custom multi-layer PCB design, STM32/ESP32 firmware, and industrial Modbus/LoRaWAN/MQTT telemetry gateways; (3) Computer vision quality inspection, predictive maintenance models, and domain-specific LLM/RAG pipelines; and (4) Scientific simulation, algorithm benchmarking, and technical documentation.',
+  },
+  {
+    question:
+      'What engineering job roles and career openings are currently available at Sricore Solutions?',
+    answer:
+      'Sricore Solutions is actively hiring across multiple full-time engineering roles: Senior Full Stack Software Engineer (React, TypeScript, Node.js, PostgreSQL), Embedded Systems & Firmware Engineer (ESP32, STM32, FreeRTOS, C/C++), Applied AI & Machine Learning Engineer (Python, PyTorch, OpenCV, FastAPI), Hardware & PCB Design Engineer (KiCad, Altium Designer), UI/UX Designer & Product Specialist (Figma, Design Systems), and DevOps & Cloud Systems Engineer (Docker, Kubernetes, AWS/GCP).',
+  },
+  {
+    question:
+      'How can I search and apply for full-time engineering jobs or industrial internships at Sricore Solutions?',
+    answer:
+      'Visit our unified Careers & Internships portal at sricoresolutions.com/careers to search and filter all active job openings and 9 mentored internship domains by role title, opportunity type (Full-Time Job or Internship), location (Namakkal, Hybrid, Remote/Online, On-Site Lab), required technical skills, and duration. You can submit your resume directly online and receive a response or internship offer letter within 24 to 48 hours.',
   },
   {
     question:
@@ -39,7 +53,7 @@ const FAQ_SCHEMA_ITEMS = [
     question:
       'How are Sricore Solutions internship and industrial training programs structured?',
     answer:
-      'Our internship cohorts are structured around hands-on engineering execution rather than passive lectures. Trainees select a specialized track—such as Full-Stack Web Development, Embedded Systems & IoT, Applied AI & Computer Vision, Python, Java, UI/UX Design, or Business Strategy—and build production-grade modules with weekly code and architecture reviews from senior engineers.',
+      'Our internship cohorts are structured around hands-on engineering execution rather than passive lectures. Trainees select a specialized track—such as Full-Stack Web Development, Embedded Systems & IoT, Applied AI & Computer Vision, Python, Java, Frontend, Backend, UI/UX Design, or Business Strategy—and build production-grade modules with weekly code and architecture reviews from senior engineers.',
   },
   {
     question:
@@ -82,6 +96,7 @@ export interface RouteSeoMetadata {
   includeFaqSchema?: boolean;
   includeShowcaseCatalogSchema?: boolean;
   includeInternshipCatalogSchema?: boolean;
+  includeJobPostingsSchema?: boolean;
 }
 
 const SHOWCASE_PROJECT_KEYWORDS = PUBLIC_PORTFOLIO_SHOWCASE_CATALOG.flatMap((p) => [
@@ -91,6 +106,179 @@ const SHOWCASE_PROJECT_KEYWORDS = PUBLIC_PORTFOLIO_SHOWCASE_CATALOG.flatMap((p) 
 ]);
 
 const INTERNSHIP_TRACK_KEYWORDS = INTERNSHIP_SHOWCASE_CATALOG.map((i) => i.name);
+
+const JOB_ROLE_TITLE_KEYWORDS = OFFICIAL_JOB_OPENINGS.flatMap((job) => [
+  job.title,
+  `${job.title} Jobs`,
+  `${job.title} Opening`,
+  `${job.department} Careers`,
+  ...job.technologies.map((tech) => `${tech} Developer Jobs`),
+]);
+
+const INTERNSHIP_OPENING_KEYWORDS = OFFICIAL_GFORM_INTERNSHIPS.flatMap((track) => [
+  `${track.name} Internship`,
+  `${track.name} Internship Opening`,
+  `1 Month ${track.name} Industrial Training`,
+]);
+
+const CAREER_AND_JOB_SEARCH_KEYWORDS = [
+  'Sricore Solutions Careers',
+  'Sricore Solutions Job Openings',
+  'Sricore Solutions Hiring 2026',
+  'Sricore Solutions Internship Openings',
+  'Engineering Job Search India',
+  'IT Jobs in Namakkal Tamil Nadu',
+  'Software Engineer Jobs in Namakkal',
+  'Software Developer Jobs Chennai Tamil Nadu',
+  'Senior Full Stack Software Engineer Jobs',
+  'React TypeScript Node.js Developer Openings',
+  'Embedded Systems & Firmware Engineer Jobs',
+  'ESP32 STM32 FreeRTOS Firmware Jobs India',
+  'Applied AI & Machine Learning Engineer Jobs',
+  'Computer Vision OpenCV PyTorch Engineer Openings',
+  'Hardware & PCB Design Engineer Jobs',
+  'KiCad Altium PCB Layout Engineer Openings',
+  'UI/UX Designer & Product Specialist Jobs',
+  'Figma Product Designer Openings Tamil Nadu',
+  'DevOps & Cloud Systems Engineer Jobs',
+  'Docker Kubernetes AWS GCP DevOps Openings',
+  'Fresher Software Engineer Jobs Tamil Nadu',
+  'Entry Level Engineering Jobs & Internships',
+  'Hybrid & Remote Tech Jobs India',
+  'On-Site Hardware Lab Jobs Namakkal',
+  '1 Month Online Internship with Verified Certificate',
+  'Summer & Winter Engineering Internship 2026',
+  'B.E B.Tech CSE ECE EEE IT MCA BCA Internship Openings',
+  'Industrial Training with Offer Letter in 24 Hours',
+  'Live Project Internship with Letter of Recommendation',
+];
+
+function parseAnnualInrSalaryRange(salaryText: string): {
+  minValue: number;
+  maxValue: number;
+  currency: string;
+} {
+  const numericMatches = salaryText.replace(/,/g, '').match(/\d{5,8}/g);
+  if (numericMatches && numericMatches.length >= 2) {
+    return {
+      minValue: Number(numericMatches[0]),
+      maxValue: Number(numericMatches[1]),
+      currency: 'INR',
+    };
+  }
+  if (numericMatches && numericMatches.length === 1) {
+    const val = Number(numericMatches[0]);
+    return {
+      minValue: val,
+      maxValue: val,
+      currency: 'INR',
+    };
+  }
+  return {
+    minValue: 450000,
+    maxValue: 1000000,
+    currency: 'INR',
+  };
+}
+
+function buildJobPostingSchemaNode(
+  job: JobOpening,
+  origin: string,
+  orgId: string,
+  brandName: string,
+  defaultLogoUrl: string
+): Record<string, unknown> {
+  const salaryRange = parseAnnualInrSalaryRange(job.salary);
+  const isRemoteOrHybrid =
+    job.location.toLowerCase().includes('remote') ||
+    job.location.toLowerCase().includes('hybrid');
+
+  const fullDescription = [
+    `<p><strong>${job.title}</strong> (${job.department}) at ${brandName} — ${job.overview}</p>`,
+    `<p><strong>Experience Required:</strong> ${job.experience} | <strong>Compensation:</strong> ${job.salary} | <strong>Open Positions:</strong> ${job.openingsCount}</p>`,
+    `<p><strong>Key Responsibilities:</strong></p><ul>${job.keyResponsibilities.map((r) => `<li>${r}</li>`).join('')}</ul>`,
+    `<p><strong>Qualifications & Requirements:</strong></p><ul>${job.requirements.map((req) => `<li>${req}</li>`).join('')}</ul>`,
+    `<p><strong>Technology Stack & Skills:</strong> ${job.technologies.join(', ')}</p>`,
+  ].join('');
+
+  return {
+    '@type': 'JobPosting',
+    '@id': `${origin}/careers#job-${job.id}`,
+    title: job.title,
+    name: `${job.title} – ${job.department}`,
+    description: fullDescription,
+    identifier: {
+      '@type': 'PropertyValue',
+      name: brandName,
+      value: `SRICORE-JOB-${job.id.toUpperCase()}`,
+    },
+    datePosted: '2026-01-15',
+    validThrough: '2026-12-31T23:59:59+05:30',
+    employmentType: job.type === 'Contract' ? ['CONTRACTOR'] : ['FULL_TIME'],
+    hiringOrganization: {
+      '@type': 'Organization',
+      '@id': orgId,
+      name: brandName,
+      sameAs: origin,
+      logo: defaultLogoUrl,
+    },
+    industry: job.category,
+    occupationalCategory: job.department,
+    totalJobOpenings: job.openingsCount,
+    directApply: true,
+    url: `${origin}/careers?type=job&job=${encodeURIComponent(job.title)}`,
+    jobLocation: [
+      {
+        '@type': 'Place',
+        address: {
+          '@type': 'PostalAddress',
+          streetAddress: 'Sricore Solutions Engineering & R&D Hub',
+          addressLocality: 'Namakkal',
+          addressRegion: 'Tamil Nadu',
+          postalCode: '637018',
+          addressCountry: 'IN',
+        },
+      },
+      {
+        '@type': 'Place',
+        address: {
+          '@type': 'PostalAddress',
+          streetAddress: 'Sricore Solutions Chennai Operations',
+          addressLocality: 'Chennai',
+          addressRegion: 'Tamil Nadu',
+          postalCode: '600001',
+          addressCountry: 'IN',
+        },
+      },
+    ],
+    ...(isRemoteOrHybrid
+      ? {
+          jobLocationType: 'TELECOMMUTE',
+          applicantLocationRequirements: {
+            '@type': 'Country',
+            name: 'India',
+          },
+        }
+      : {}),
+    baseSalary: {
+      '@type': 'MonetaryAmount',
+      currency: salaryRange.currency,
+      value: {
+        '@type': 'QuantitativeValue',
+        minValue: salaryRange.minValue,
+        maxValue: salaryRange.maxValue,
+        unitText: 'YEAR',
+      },
+    },
+    skills: job.technologies.join(', '),
+    responsibilities: job.keyResponsibilities.join(' '),
+    qualifications: job.requirements.join(' '),
+    experienceRequirements: {
+      '@type': 'OccupationalExperienceRequirements',
+      description: job.experience,
+    },
+  };
+}
 
 const DEFAULT_KEYWORDS = [
   'Sricore Solutions',
@@ -121,27 +309,30 @@ const DEFAULT_KEYWORDS = [
   'Smart Helmet Detection & Ignition Interlock',
   'Traffic Signal Communication V2X Green Corridor',
   'Engineering Internships Tamil Nadu India',
+  'Sricore Solutions Careers & Job Openings',
   'IT & R&D Consulting Namakkal Chennai',
 ];
 
 const ROUTE_METADATA_MAP: Record<string, RouteSeoMetadata> = {
   '/': {
-    title: 'Sricore Solutions – Software, IoT, AI & Research Experts',
+    title: 'Sricore Solutions – Software, IoT, AI, Research & Tech Careers',
     description:
-      'Build scalable enterprise software, industrial IoT hardware, applied AI vision systems, and validated research prototypes with Sricore Solutions.',
+      'Build scalable enterprise software, industrial IoT hardware, applied AI vision systems, and validated R&D prototypes or explore engineering jobs & internships at Sricore Solutions.',
     keywords: [
       ...DEFAULT_KEYWORDS,
+      ...CAREER_AND_JOB_SEARCH_KEYWORDS.slice(0, 16),
       ...SHOWCASE_PROJECT_KEYWORDS.slice(0, 18),
       ...INTERNSHIP_TRACK_KEYWORDS,
     ],
     subject:
-      'Enterprise Software Development, Industrial IoT & Embedded Hardware, Applied AI/ML Computer Vision, Scientific R&D, and Mentored Engineering Internships',
-    category: 'Technology, Software Engineering, Industrial IoT, Artificial Intelligence & R&D',
+      'Enterprise Software Development, Industrial IoT & Embedded Hardware, Applied AI/ML Computer Vision, Scientific R&D, Engineering Careers, and Mentored Internships',
+    category: 'Technology, Software Engineering, Industrial IoT, Artificial Intelligence, R&D & Tech Careers',
     ogType: 'website',
     breadcrumbs: [{ name: 'Home', path: '/' }],
     includeFaqSchema: true,
     includeShowcaseCatalogSchema: true,
     includeInternshipCatalogSchema: true,
+    includeJobPostingsSchema: true,
   },
   '/services': {
     title: 'Engineering & R&D Services | Sricore Solutions',
@@ -322,9 +513,9 @@ const ROUTE_METADATA_MAP: Record<string, RouteSeoMetadata> = {
     },
   },
   '/internships': {
-    title: 'Engineering Internships & Training | Sricore Solutions',
+    title: 'Engineering Internships & Industrial Training Openings | Sricore Solutions',
     description:
-      'Join Sricore Solutions mentored internship cohorts in Full-Stack Software, Embedded IoT, Applied AI, and Cloud Engineering with live project experience.',
+      'Apply for Sricore Solutions 1-month & capstone engineering internships in Python, Java, Full-Stack Web, React, Node.js, Embedded IoT, AI/ML, UI/UX & Business Strategy.',
     keywords: [
       'Engineering Internships India',
       'Full Stack Web Development Internship',
@@ -339,15 +530,19 @@ const ROUTE_METADATA_MAP: Record<string, RouteSeoMetadata> = {
       '1 Month Industrial Training Certificate Tamil Nadu',
       'ISO 9001:2015 Certified Tech Internship',
       'Sricore Solutions Internships',
+      ...INTERNSHIP_OPENING_KEYWORDS,
+      ...CAREER_AND_JOB_SEARCH_KEYWORDS,
     ],
-    subject: 'Mentored Industrial Engineering Internships & Live Capstone Training Cohorts',
+    subject: 'Mentored Industrial Engineering Internships, Live Capstone Training Cohorts & Student Openings',
     category: 'Technical Education, Industrial Training & Engineering Internships',
     ogType: 'website',
     breadcrumbs: [
       { name: 'Home', path: '/' },
       { name: 'Internships', path: '/internships' },
     ],
+    includeFaqSchema: true,
     includeInternshipCatalogSchema: true,
+    includeJobPostingsSchema: true,
     serviceSchema: {
       name: 'Industrial Engineering Internship & Training Programs',
       serviceType: 'Mentored Technical Cohorts & Capstone Training',
@@ -362,14 +557,15 @@ const ROUTE_METADATA_MAP: Record<string, RouteSeoMetadata> = {
     },
   },
   '/internships/apply': {
-    title: 'Apply for Engineering Internships | Sricore Solutions',
+    title: 'Apply for Engineering Internships & Training | Sricore Solutions',
     description:
-      'Submit your application for Sricore Solutions hands-on engineering internships in Software Development, IoT, Embedded Systems, and AI/ML.',
+      'Submit your application for Sricore Solutions hands-on engineering internships in Software Development, IoT, Embedded Systems, AI/ML, UI/UX, and Business Strategy.',
     keywords: [
       'Apply Engineering Internship',
       'Sricore Internship Registration Portal',
       'Student Industrial Training Application',
       ...INTERNSHIP_TRACK_KEYWORDS,
+      ...INTERNSHIP_OPENING_KEYWORDS,
     ],
     subject: 'Online Registration for Sricore Solutions Engineering Internship Cohorts',
     category: 'Engineering Internship Registration',
@@ -380,6 +576,7 @@ const ROUTE_METADATA_MAP: Record<string, RouteSeoMetadata> = {
       { name: 'Apply', path: '/internships/apply' },
     ],
     includeInternshipCatalogSchema: true,
+    includeJobPostingsSchema: true,
   },
   '/projects': {
     title: 'Engineering Case Studies & Portfolio | Sricore Solutions',
@@ -406,13 +603,14 @@ const ROUTE_METADATA_MAP: Record<string, RouteSeoMetadata> = {
   '/about': {
     title: 'About Us – Engineering & R&D Partner | Sricore Solutions',
     description:
-      'Learn how Sricore Solutions bridges academic research and industrial engineering across custom software, embedded hardware, and applied AI.',
+      'Learn how Sricore Solutions bridges academic research and industrial engineering across custom software, embedded hardware, applied AI, and technical talent development.',
     keywords: [
       'About Sricore Solutions',
       'Sri core solutions Company Profile',
       'Technology & R&D Partner India',
       'Engineering Leadership Namakkal Chennai',
       'Software Hardware AI Company Tamil Nadu',
+      'Sricore Solutions Engineering Team & Careers',
     ],
     subject: 'About Sricore Solutions Pvt Ltd – Multidisciplinary Engineering & R&D Organization',
     category: 'Corporate Profile & Engineering Governance',
@@ -421,26 +619,29 @@ const ROUTE_METADATA_MAP: Record<string, RouteSeoMetadata> = {
       { name: 'Home', path: '/' },
       { name: 'About Us', path: '/about' },
     ],
+    includeJobPostingsSchema: true,
   },
   '/careers': {
-    title: 'Careers & Engineering Opportunities | Sricore Solutions',
+    title: 'Careers, Job Search & Engineering Internships | Sricore Solutions',
     description:
-      'Build your career at Sricore Solutions. Explore open engineering roles, research fellowships, and mentored industrial internship cohorts.',
+      'Search and apply for full-time engineering jobs and mentored internships at Sricore Solutions across Full-Stack Software, Embedded IoT, AI/ML, PCB Design, UI/UX & DevOps.',
     keywords: [
-      'Sricore Solutions Careers',
-      'Full-Stack Software Engineer Jobs Tamil Nadu',
-      'Embedded Systems & IoT Engineer Jobs',
-      'AI ML Computer Vision Engineer Careers',
+      ...CAREER_AND_JOB_SEARCH_KEYWORDS,
+      ...JOB_ROLE_TITLE_KEYWORDS,
+      ...INTERNSHIP_OPENING_KEYWORDS,
       ...INTERNSHIP_TRACK_KEYWORDS,
     ],
-    subject: 'Full-Time Engineering Careers & Mentored Industrial Internships at Sricore Solutions',
-    category: 'Technology Careers & Recruitment',
+    subject:
+      'Engineering Job Search, Full-Time Software/IoT/AI Roles, Career Openings & Mentored Industrial Internships at Sricore Solutions',
+    category: 'Technology Careers, Job Openings, Engineering Recruitment & Industrial Internships',
     ogType: 'website',
     breadcrumbs: [
       { name: 'Home', path: '/' },
-      { name: 'Careers', path: '/careers' },
+      { name: 'Careers & Internships', path: '/careers' },
     ],
+    includeFaqSchema: true,
     includeInternshipCatalogSchema: true,
+    includeJobPostingsSchema: true,
   },
   '/contact': {
     title: 'Contact Our Engineering Desk | Sricore Solutions',
@@ -837,6 +1038,14 @@ export function MetadataManager() {
             areaServed: 'IN',
             availableLanguage: ['English', 'Tamil'],
           },
+          {
+            '@type': 'ContactPoint',
+            telephone: contactPhone,
+            contactType: 'recruitment & careers',
+            email: contactEmail,
+            areaServed: 'IN',
+            availableLanguage: ['English', 'Tamil'],
+          },
         ],
         knowsAbout: [
           'Enterprise Software Architecture',
@@ -866,14 +1075,26 @@ export function MetadataManager() {
         alternateName: 'Sri core solutions',
         publisher: { '@id': orgId },
         inLanguage: 'en-IN',
-        potentialAction: {
-          '@type': 'SearchAction',
-          target: {
-            '@type': 'EntryPoint',
-            urlTemplate: `${origin}/projects?q={search_term_string}`,
+        potentialAction: [
+          {
+            '@type': 'SearchAction',
+            name: 'Search Engineering Jobs & Internships',
+            target: {
+              '@type': 'EntryPoint',
+              urlTemplate: `${origin}/careers?q={search_term_string}`,
+            },
+            'query-input': 'required name=search_term_string',
           },
-          'query-input': 'required name=search_term_string',
-        },
+          {
+            '@type': 'SearchAction',
+            name: 'Search Engineering Case Studies & Projects',
+            target: {
+              '@type': 'EntryPoint',
+              urlTemplate: `${origin}/projects?q={search_term_string}`,
+            },
+            'query-input': 'required name=search_term_string',
+          },
+        ],
       },
       {
         '@type': 'WebApplication',
@@ -892,7 +1113,10 @@ export function MetadataManager() {
         },
       },
       {
-        '@type': normalizedPath === '/projects' ? ['WebPage', 'CollectionPage'] : 'WebPage',
+        '@type':
+          normalizedPath === '/projects' || normalizedPath === '/careers' || normalizedPath === '/internships'
+            ? ['WebPage', 'CollectionPage']
+            : 'WebPage',
         '@id': webpageId,
         url: canonicalUrl,
         name: meta.title,
@@ -904,7 +1128,9 @@ export function MetadataManager() {
           ? { mainEntity: { '@id': `${canonicalUrl}#engineering-service` } }
           : normalizedPath === '/projects'
             ? { mainEntity: { '@id': `${origin}/#project-showcase-catalog` } }
-            : {}),
+            : normalizedPath === '/careers' || normalizedPath === '/internships'
+              ? { mainEntity: { '@id': `${origin}/#job-and-internship-openings-catalog` } }
+              : {}),
         inLanguage: 'en-IN',
       },
       {
@@ -988,7 +1214,7 @@ export function MetadataManager() {
         itemListElement: INTERNSHIP_SHOWCASE_CATALOG.map((track, index) => ({
           '@type': 'ListItem',
           position: index + 1,
-          url: `${origin}/internships#${track.id}`,
+          url: `${origin}/careers?type=internship&q=${encodeURIComponent(track.name)}`,
           item: {
             '@type': 'Course',
             '@id': `${origin}/internships#${track.id}`,
@@ -1007,6 +1233,96 @@ export function MetadataManager() {
           },
         })),
       });
+    }
+
+    // Emit Google for Jobs JobPosting structured data for all 6 full-time engineering roles and 9 internship openings
+    if (meta.includeJobPostingsSchema) {
+      const fullTimeJobPostings = OFFICIAL_JOB_OPENINGS.map((job) =>
+        buildJobPostingSchemaNode(job, origin, orgId, brandName, defaultLogoUrl)
+      );
+
+      const internshipJobPostings = OFFICIAL_GFORM_INTERNSHIPS.map((track) => {
+        const htmlDesc = [
+          `<p><strong>${track.name} Internship (${track.duration})</strong> at ${brandName} — ${track.description}</p>`,
+          `<p><strong>Mode:</strong> ${track.mode} | <strong>Required Projects:</strong> ${track.projectsCount}</p>`,
+          `<p><strong>Key Learning & Execution Topics:</strong></p><ul>${track.keyTopics.map((t) => `<li>${t}</li>`).join('')}</ul>`,
+          `<p><strong>Capstone Project Examples:</strong></p><ul>${track.projectExamples.map((p) => `<li>${p}</li>`).join('')}</ul>`,
+          `<p><strong>Eligibility:</strong> ${track.eligibility}</p>`,
+          `<p><strong>Skills & Technologies:</strong> ${track.technologies.join(', ')}</p>`,
+        ].join('');
+
+        return {
+          '@type': 'JobPosting',
+          '@id': `${origin}/careers#internship-${track.id}`,
+          title: `${track.name} Intern (${track.duration} Industrial Cohort)`,
+          name: `${track.name} Engineering Internship`,
+          description: htmlDesc,
+          identifier: {
+            '@type': 'PropertyValue',
+            name: brandName,
+            value: `SRICORE-INTERN-${track.id.toUpperCase()}`,
+          },
+          datePosted: '2026-01-15',
+          validThrough: '2026-12-31T23:59:59+05:30',
+          employmentType: ['INTERN'],
+          hiringOrganization: {
+            '@type': 'Organization',
+            '@id': orgId,
+            name: brandName,
+            sameAs: origin,
+            logo: defaultLogoUrl,
+          },
+          industry: track.category,
+          occupationalCategory: 'Engineering & Technology Internship',
+          directApply: true,
+          url: `${origin}/careers?type=internship&q=${encodeURIComponent(track.name)}`,
+          jobLocation: {
+            '@type': 'Place',
+            address: {
+              '@type': 'PostalAddress',
+              streetAddress: 'Sricore Solutions Engineering & R&D Hub',
+              addressLocality: 'Namakkal',
+              addressRegion: 'Tamil Nadu',
+              postalCode: '637018',
+              addressCountry: 'IN',
+            },
+          },
+          jobLocationType: 'TELECOMMUTE',
+          applicantLocationRequirements: {
+            '@type': 'Country',
+            name: 'India',
+          },
+          skills: track.technologies.join(', '),
+          qualifications: track.eligibility,
+          responsibilities: track.keyTopics.join(' '),
+        };
+      });
+
+      const allOpportunityPostings = [...fullTimeJobPostings, ...internshipJobPostings];
+
+      graphNodes.push({
+        '@type': 'ItemList',
+        '@id': `${origin}/#job-and-internship-openings-catalog`,
+        name: 'Sricore Solutions Active Engineering Job Roles & Internship Openings',
+        description:
+          'Unified directory of full-time engineering job openings (Full-Stack, Embedded Firmware, AI/ML, PCB Layout, UI/UX, DevOps) and 9 mentored industrial internship programs at Sricore Solutions.',
+        numberOfItems: allOpportunityPostings.length,
+        itemListElement: allOpportunityPostings.map((posting, idx) => ({
+          '@type': 'ListItem',
+          position: idx + 1,
+          url: String(posting.url || `${origin}/careers`),
+          item: posting,
+        })),
+      });
+
+      // On /careers and /internships, also attach top-level JobPosting nodes directly in @graph for Google for Jobs crawlers
+      if (
+        normalizedPath === '/careers' ||
+        normalizedPath === '/internships' ||
+        normalizedPath === '/internships/apply'
+      ) {
+        graphNodes.push(...allOpportunityPostings);
+      }
     }
 
     if (meta.includeFaqSchema && FAQ_SCHEMA_ITEMS.length > 0) {

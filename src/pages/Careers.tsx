@@ -205,11 +205,19 @@ export function Careers({ defaultType }: CareersProps = {}) {
   // React State for all unified filter controls:
   // 1. Job/Internship Type, 2. Location, 3. Employment Type, 4. Required Skills, 5. Duration, plus Role/Keyword search
   const [selectedType, setSelectedType] = useState<OpportunityTypeFilter>(resolveTypeFromUrl);
-  const [jobQuery, setJobQuery] = useState<string>(searchParams.get('job') || searchParams.get('q') || '');
-  const [selectedLocation, setSelectedLocation] = useState<string>('All Locations');
+  const [jobQuery, setJobQuery] = useState<string>(
+    searchParams.get('job') || searchParams.get('q') || searchParams.get('role') || ''
+  );
+  const [selectedLocation, setSelectedLocation] = useState<string>(
+    searchParams.get('location') || 'All Locations'
+  );
   const [selectedEmploymentType, setSelectedEmploymentType] = useState<string>('All Employment Types');
-  const [selectedSkill, setSelectedSkill] = useState<string>('All Skills');
-  const [selectedDuration, setSelectedDuration] = useState<string>('All Durations');
+  const [selectedSkill, setSelectedSkill] = useState<string>(
+    searchParams.get('skill') || 'All Skills'
+  );
+  const [selectedDuration, setSelectedDuration] = useState<string>(
+    searchParams.get('duration') || 'All Durations'
+  );
 
   const [expandedCardId, setExpandedCardId] = useState<string | null>(null);
   const [showEmbedFormModal, setShowEmbedFormModal] = useState(false);
@@ -221,6 +229,23 @@ export function Careers({ defaultType }: CareersProps = {}) {
   useEffect(() => {
     const nextType = resolveTypeFromUrl();
     setSelectedType(nextType);
+    const paramQuery =
+      searchParams.get('job') || searchParams.get('q') || searchParams.get('role');
+    if (paramQuery !== null) {
+      setJobQuery(paramQuery);
+    }
+    const paramLocation = searchParams.get('location');
+    if (paramLocation) {
+      setSelectedLocation(paramLocation);
+    }
+    const paramSkill = searchParams.get('skill');
+    if (paramSkill) {
+      setSelectedSkill(paramSkill);
+    }
+    const paramDuration = searchParams.get('duration');
+    if (paramDuration) {
+      setSelectedDuration(paramDuration);
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [location.pathname, location.search, defaultType]);
 

@@ -786,9 +786,9 @@ export function ProjectTracker({
               key={pill.key}
               type="button"
               onClick={() => setStatusFilter(pill.key)}
-              className={`px-2.5 py-1 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
+              className={`px-2.5 py-1 rounded-lg text-xs font-bold transition-colors cursor-pointer ${
                 statusFilter === pill.key
-                  ? 'bg-amber-500 text-white'
+                  ? 'bg-[var(--accent-yellow)] text-[var(--accent-text)]'
                   : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700'
               }`}
             >

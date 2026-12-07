@@ -715,8 +715,8 @@ export default function Projects() {
                         {project.projectCategory || 'Technical System'}
                       </span>
                       {project.featured && (
-                        <span className="px-2.5 py-1 rounded-full bg-amber-500/90 text-white text-[10px] font-bold flex items-center gap-1 shadow-xs backdrop-blur-md shrink-0">
-                          <Sparkles className="w-3 h-3 text-white" /> Featured
+                        <span className="px-2.5 py-1 rounded-full bg-[var(--accent-yellow)] text-[var(--accent-text)] text-[10px] font-bold flex items-center gap-1 shadow-xs backdrop-blur-md shrink-0">
+                          <Sparkles className="w-3 h-3 text-[var(--accent-text)]" /> Featured
                         </span>
                       )}
                     </div>

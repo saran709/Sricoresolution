@@ -29,11 +29,16 @@ export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
     const baseStyles = 'inline-flex items-center justify-center font-semibold transition-colors focus:outline-none focus:ring-2 focus:ring-offset-2 disabled:opacity-50 disabled:pointer-events-none rounded-md';
     
     const variants = {
-      primary: 'bg-[var(--brand-yellow)] text-[var(--brand-navy)] hover:bg-[var(--brand-yellow-hover)] focus:ring-[var(--brand-yellow)] shadow-xs',
-      secondary: 'bg-[var(--brand-navy)] text-white hover:bg-[var(--brand-navy-secondary)] focus:ring-[var(--brand-navy)]',
-      outline: 'border-2 border-[var(--border-color)] text-[var(--text-primary)] hover:border-[var(--brand-navy)] hover:bg-[var(--bg-light)] focus:ring-[var(--brand-navy)]',
-      ghost: 'text-[var(--text-primary)] hover:bg-[var(--bg-light)] focus:ring-[var(--brand-navy)]',
-      danger: 'bg-[var(--status-error)] text-white hover:opacity-90 focus:ring-[var(--status-error)]',
+      primary:
+        'bg-[var(--accent-yellow)] text-[var(--accent-text)] hover:bg-[var(--accent-hover)] focus:ring-[var(--accent-yellow)] shadow-xs',
+      secondary:
+        'bg-[#0F172A] dark:bg-[var(--bg-surface)] text-[#F8FAFC] border border-transparent dark:border-[var(--border-subtle)] hover:opacity-90 focus:ring-[var(--text-primary)]',
+      outline:
+        'border-2 border-[var(--border-subtle)] text-[var(--text-primary)] hover:border-[var(--text-primary)] hover:bg-[var(--bg-primary)] focus:ring-[var(--text-primary)]',
+      ghost:
+        'text-[var(--text-primary)] hover:bg-[var(--bg-primary)] focus:ring-[var(--text-primary)]',
+      danger:
+        'bg-[var(--status-error)] text-white hover:opacity-90 focus:ring-[var(--status-error)]',
     };
 
     const sizes = {

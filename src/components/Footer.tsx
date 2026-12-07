@@ -26,19 +26,17 @@ export function Footer() {
   const contactEmail =
     settings?.contact?.primaryEmail || 'contact@sricoresolutions.com';
   const contactPhone = settings?.contact?.primaryPhone || '+91 98402 34567';
-  const primaryColor = settings?.theme?.primary || '#F5B800';
-
   return (
     <footer
       aria-label="Site Footer"
-      className="content-visibility-auto bg-[var(--brand-navy)] text-slate-300 py-12 md:py-16 border-t border-[var(--brand-navy-secondary)]"
+      className="content-visibility-auto bg-[#0F172A] dark:bg-[#0B0F19] text-[#94A3B8] py-12 md:py-16 border-t border-[#263147]"
     >
       <Container>
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-12 gap-8 lg:gap-10 mb-10">
           {/* Column 1: Brand Identity & Mission Summary (4 cols) */}
           <div className="lg:col-span-4 space-y-4">
             <Link to="/" className="inline-flex items-center gap-3 group focus:outline-none">
-              <div className="bg-white p-1.5 rounded-lg inline-flex items-center justify-center shadow-xs border border-[var(--brand-navy-secondary)]">
+              <div className="brand-logo-badge p-1.5">
                 <img
                   src={settings?.logoUrl || '/logo.png'}
                   alt={brandName}
@@ -49,23 +47,20 @@ export function Footer() {
                 />
               </div>
               <div className="flex flex-col">
-                <span className="text-lg font-extrabold tracking-tight text-white uppercase leading-tight">
+                <span className="text-lg font-extrabold tracking-tight text-[#F8FAFC] uppercase leading-tight">
                   {brandName}
                 </span>
-                <span
-                  className="text-[10px] font-bold tracking-wider uppercase mt-0.5 text-[var(--brand-yellow)]"
-                  style={{ color: primaryColor }}
-                >
+                <span className="text-[10px] font-bold tracking-wider uppercase mt-0.5 text-[var(--accent-yellow)]">
                   {tagline}
                 </span>
               </div>
             </Link>
 
-            <p className="text-xs md:text-sm text-slate-300 max-w-sm leading-relaxed">
+            <p className="text-xs md:text-sm text-[#94A3B8] max-w-sm leading-relaxed">
               {description}
             </p>
 
-            <div className="flex items-center gap-2 text-xs font-semibold text-[var(--brand-yellow)] pt-1">
+            <div className="flex items-center gap-2 text-xs font-semibold text-[var(--accent-yellow)] pt-1">
               <ShieldCheck className="w-4 h-4 shrink-0" />
               <span>ISO-Aligned Engineering & Research Practice</span>
             </div>

@@ -142,10 +142,10 @@ export const DEFAULT_WEBSITE_SETTINGS: WebsiteSettings = {
   brandDescription: APP_CONFIG.company.description || 'A premier technology partner offering comprehensive solutions in software, hardware, AI/ML, and research.',
   logoUrl: '/logo.png',
   theme: {
-    primary: '#F5B800',       // Sri Core Solutions Premium Yellow
-    primaryHover: '#DCA500',  // Deep Yellow hover
-    primaryLight: '#FFFDF2',  // Soft Yellow tint
-    accent: '#F5B800',        // Premium Yellow Accent
+    primary: '#FACC15',       // Accent Yellow
+    primaryHover: '#EAB308',  // Accent Hover
+    primaryLight: '#FEF9C3',  // Soft Yellow tint
+    accent: '#FACC15',        // Accent Yellow
     headerBg: 'light',
     heroBg: 'dark',
     footerBg: 'dark',

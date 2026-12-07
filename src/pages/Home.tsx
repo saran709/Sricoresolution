@@ -5,9 +5,7 @@ import { Hero } from '../components/Hero';
 import { HeroBanner } from '../components/HeroBanner';
 import { ServicesSection } from '../components/ServicesSection';
 import { FeaturedProjects } from '../components/FeaturedProjects';
-import { EnterpriseOperationsSection } from '../components/EnterpriseOperationsSection';
 import { FAQ } from '../components/FAQ';
-import { GetInTouch } from '../components/GetInTouch';
 import { ArrowRight, CheckCircle2 } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { useWebsiteSettings } from '../contexts/WebsiteSettingsContext';
@@ -281,14 +279,8 @@ export default function Home() {
         </Container>
       </section>
 
-      {/* Structured Corporate Operations & Organizational Member Portals */}
-      <EnterpriseOperationsSection />
-
       {/* Frequently Asked Questions (Services & Internship Programs) */}
       <FAQ />
-
-      {/* Get In Touch Contact Section */}
-      <GetInTouch />
     </div>
   );
 }
