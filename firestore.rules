@@ -246,8 +246,9 @@ service cloud.firestore {
         existing().get('isActive', false) == false &&
         (!('verificationExpiresAt' in existing()) || existing().verificationExpiresAt > request.time) &&
         incoming().diff(existing()).affectedKeys().hasOnly([
-          'isActive', 'status', 'emailVerified', 'verifiedAt', 'updatedAt'
+          'isActive', 'status', 'emailVerified', 'verifiedAt', 'updatedAt', 'verificationExpiresAt'
         ]) &&
+        !('verificationExpiresAt' in incoming()) &&
         incoming().get('isActive', false) == true &&
         incoming().get('status', '') == 'active' &&
         incoming().get('emailVerified', false) == true

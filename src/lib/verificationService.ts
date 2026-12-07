@@ -9,6 +9,7 @@ import {
   Timestamp,
   collection,
   deleteDoc,
+  deleteField,
   doc,
   getDoc,
   getDocs,
@@ -180,6 +181,7 @@ export async function verifyAndActivateAccount(
           emailVerified: true,
           verifiedAt: serverTimestamp(),
           updatedAt: serverTimestamp(),
+          verificationExpiresAt: deleteField(),
         });
       } catch (err) {
         handleFirestoreError(err, OperationType.UPDATE, `users/${refreshedUser.uid}`, auth);
