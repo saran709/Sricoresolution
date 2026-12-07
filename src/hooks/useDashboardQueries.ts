@@ -748,7 +748,7 @@ export async function fetchClientDashboard(clientId?: string) {
         timeout,
       ]),
       Promise.race([
-        getDocs(query(collection(db, 'projectComments'), where('projectId', 'in', projectIds), limit(150))),
+        getDocs(query(collection(db, 'projectComments'), where('projectClientId', '==', clientId), limit(150))),
         timeout,
       ]),
     ]);

@@ -216,6 +216,7 @@ export default function ClientDashboard() {
 
       await addDoc(collection(db, 'projectComments'), {
         projectId: project.id,
+        projectClientId: userProfile.uid,
         authorId: userProfile.uid,
         authorName:
           `${userProfile.firstName || ''} ${userProfile.lastName || ''}`.trim() ||
@@ -261,6 +262,7 @@ export default function ClientDashboard() {
     try {
       await addDoc(collection(db, 'projectComments'), {
         projectId,
+        projectClientId: userProfile.uid,
         authorId: userProfile.uid,
         authorName:
           `${userProfile.firstName || ''} ${userProfile.lastName || ''}`.trim() ||

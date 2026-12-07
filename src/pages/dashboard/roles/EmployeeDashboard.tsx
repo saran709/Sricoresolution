@@ -396,8 +396,10 @@ export default function EmployeeDashboard() {
     if (!userProfile?.uid || !commentText.trim()) return;
     setPostingComment(true);
     try {
+      const targetProj = projects.find((p) => p.id === projectId);
       await addDoc(collection(db, 'projectComments'), {
         projectId,
+        projectClientId: targetProj?.clientId || targetProj?.employerId || '',
         authorId: userProfile.uid,
         authorName:
           `${userProfile.firstName || ''} ${userProfile.lastName || ''}`.trim() ||

@@ -334,8 +334,9 @@ service cloud.firestore {
           isInternStudent() &&
           isTaskAssignee(existing()) &&
           incoming().diff(existing()).affectedKeys().hasOnly([
-            'status', 'submissionNote', 'submittedAt', 'updatedAt', 'progressPercentage'
-          ])
+            'status', 'submissionUrl', 'submissionNote', 'submittedAt', 'updatedAt', 'progressPercentage'
+          ]) &&
+          (!('submissionUrl' in incoming()) || isSafeHttpUrl(incoming().submissionUrl))
         )
       );
 
@@ -356,8 +357,9 @@ service cloud.firestore {
           isInternStudent() &&
           isTaskAssignee(existing()) &&
           incoming().diff(existing()).affectedKeys().hasOnly([
-            'status', 'submissionNote', 'submittedAt', 'updatedAt', 'progressPercentage'
-          ])
+            'status', 'submissionUrl', 'submissionNote', 'submittedAt', 'updatedAt', 'progressPercentage'
+          ]) &&
+          (!('submissionUrl' in incoming()) || isSafeHttpUrl(incoming().submissionUrl))
         )
       );
 
@@ -959,10 +961,10 @@ service cloud.firestore {
       allow read: if isAdmin() ||
         isEmployee() ||
         isMentor() ||
-        (hasValidRole() &&
-          existing().get('projectId', '') is string &&
-          exists(/databases/$(database)/documents/projects/$(existing().projectId)) &&
-          isAssignedToProject(get(/databases/$(database)/documents/projects/$(existing().projectId)).data));
+        (hasValidRole() && (
+          existing().get('authorId', '') == request.auth.uid ||
+          existing().get('projectClientId', '') == request.auth.uid
+        ));
 
       allow create: if isValidId(commentId) &&
         hasValidRole() &&
@@ -975,8 +977,11 @@ service cloud.firestore {
           isAdmin() ||
           isEmployee() ||
           isMentor() ||
-          (exists(/databases/$(database)/documents/projects/$(incoming().projectId)) &&
-            isAssignedToProject(get(/databases/$(database)/documents/projects/$(incoming().projectId)).data))
+          (
+            incoming().get('projectClientId', '') == request.auth.uid &&
+            exists(/databases/$(database)/documents/projects/$(incoming().projectId)) &&
+            isAssignedToProject(get(/databases/$(database)/documents/projects/$(incoming().projectId)).data)
+          )
         );
 
       allow update: if false;

@@ -179,6 +179,7 @@
       "type": "object",
       "properties": {
         "projectId": { "type": "string" },
+        "projectClientId": { "type": "string" },
         "authorId": { "type": "string" },
         "authorName": { "type": "string" },
         "message": { "type": "string" }

@@ -573,6 +573,7 @@ export interface SupportRequest {
 export interface ProjectComment {
   id?: string;
   projectId: string;
+  projectClientId?: string;
   authorId: string;
   authorName: string;
   authorRole: string;
