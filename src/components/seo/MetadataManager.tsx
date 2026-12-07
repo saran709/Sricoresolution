@@ -29,7 +29,7 @@ const FAQ_SCHEMA_ITEMS = [
     question:
       'How can I search and apply for full-time engineering jobs or industrial internships at Sricore Solutions?',
     answer:
-      'Visit our unified Careers & Internships portal at sricoresolutions.com/careers to search and filter all active job openings and 9 mentored internship domains by role title, opportunity type (Full-Time Job or Internship), location (Namakkal, Hybrid, Remote/Online, On-Site Lab), required technical skills, and duration. You can submit your resume directly online and receive a response or internship offer letter within 24 to 48 hours.',
+      'Visit our unified Careers & Internships portal at sricoresolutions.com/careers to search and filter all active job openings and 9 mentored internship domains by role title, opportunity type (Full-Time Job or Internship), location (Salem, Hybrid, Remote/Online, On-Site Lab), required technical skills, and duration. You can submit your resume directly online and receive a response or internship offer letter within 24 to 48 hours.',
   },
   {
     question:
@@ -127,9 +127,9 @@ const CAREER_AND_JOB_SEARCH_KEYWORDS = [
   'Sricore Solutions Hiring 2026',
   'Sricore Solutions Internship Openings',
   'Engineering Job Search India',
-  'IT Jobs in Namakkal Tamil Nadu',
-  'Software Engineer Jobs in Namakkal',
-  'Software Developer Jobs Chennai Tamil Nadu',
+  'IT Jobs in Salem Tamil Nadu',
+  'Software Engineer Jobs in Salem',
+  'Software Developer Jobs Salem Tamil Nadu',
   'Senior Full Stack Software Engineer Jobs',
   'React TypeScript Node.js Developer Openings',
   'Embedded Systems & Firmware Engineer Jobs',
@@ -145,7 +145,7 @@ const CAREER_AND_JOB_SEARCH_KEYWORDS = [
   'Fresher Software Engineer Jobs Tamil Nadu',
   'Entry Level Engineering Jobs & Internships',
   'Hybrid & Remote Tech Jobs India',
-  'On-Site Hardware Lab Jobs Namakkal',
+  'On-Site Hardware Lab Jobs Salem',
   '1 Month Online Internship with Verified Certificate',
   'Summer & Winter Engineering Internship 2026',
   'B.E B.Tech CSE ECE EEE IT MCA BCA Internship Openings',
@@ -158,6 +158,25 @@ function parseAnnualInrSalaryRange(salaryText: string): {
   maxValue: number;
   currency: string;
 } {
+  const isLpa = /\blpa\b/i.test(salaryText);
+  if (isLpa) {
+    const lpaMatches = salaryText.replace(/,/g, '').match(/\d+(?:\.\d+)?/g);
+    if (lpaMatches && lpaMatches.length >= 2) {
+      return {
+        minValue: Math.round(Number(lpaMatches[0]) * 100000),
+        maxValue: Math.round(Number(lpaMatches[1]) * 100000),
+        currency: 'INR',
+      };
+    }
+    if (lpaMatches && lpaMatches.length === 1) {
+      const val = Math.round(Number(lpaMatches[0]) * 100000);
+      return {
+        minValue: val,
+        maxValue: val,
+        currency: 'INR',
+      };
+    }
+  }
   const numericMatches = salaryText.replace(/,/g, '').match(/\d{5,8}/g);
   if (numericMatches && numericMatches.length >= 2) {
     return {
@@ -177,6 +196,34 @@ function parseAnnualInrSalaryRange(salaryText: string): {
   return {
     minValue: 450000,
     maxValue: 1000000,
+    currency: 'INR',
+  };
+}
+
+function parseMonthlyInrStipendRange(stipendText: string): {
+  minValue: number;
+  maxValue: number;
+  currency: string;
+} {
+  const matches = stipendText.replace(/,/g, '').match(/\d{3,6}/g);
+  if (matches && matches.length >= 2) {
+    return {
+      minValue: Number(matches[0]),
+      maxValue: Number(matches[1]),
+      currency: 'INR',
+    };
+  }
+  if (matches && matches.length === 1) {
+    const val = Number(matches[0]);
+    return {
+      minValue: val,
+      maxValue: val,
+      currency: 'INR',
+    };
+  }
+  return {
+    minValue: 5000,
+    maxValue: 10000,
     currency: 'INR',
   };
 }
@@ -233,20 +280,9 @@ function buildJobPostingSchemaNode(
         address: {
           '@type': 'PostalAddress',
           streetAddress: 'Sricore Solutions Engineering & R&D Hub',
-          addressLocality: 'Namakkal',
+          addressLocality: 'Salem',
           addressRegion: 'Tamil Nadu',
-          postalCode: '637018',
-          addressCountry: 'IN',
-        },
-      },
-      {
-        '@type': 'Place',
-        address: {
-          '@type': 'PostalAddress',
-          streetAddress: 'Sricore Solutions Chennai Operations',
-          addressLocality: 'Chennai',
-          addressRegion: 'Tamil Nadu',
-          postalCode: '600001',
+          postalCode: '636001',
           addressCountry: 'IN',
         },
       },
@@ -310,7 +346,7 @@ const DEFAULT_KEYWORDS = [
   'Traffic Signal Communication V2X Green Corridor',
   'Engineering Internships Tamil Nadu India',
   'Sricore Solutions Careers & Job Openings',
-  'IT & R&D Consulting Namakkal Chennai',
+  'IT & R&D Consulting Salem Tamil Nadu',
 ];
 
 const ROUTE_METADATA_MAP: Record<string, RouteSeoMetadata> = {
@@ -608,7 +644,7 @@ const ROUTE_METADATA_MAP: Record<string, RouteSeoMetadata> = {
       'About Sricore Solutions',
       'Sri core solutions Company Profile',
       'Technology & R&D Partner India',
-      'Engineering Leadership Namakkal Chennai',
+      'Engineering Leadership Salem Tamil Nadu',
       'Software Hardware AI Company Tamil Nadu',
       'Sricore Solutions Engineering Team & Careers',
     ],
@@ -646,11 +682,11 @@ const ROUTE_METADATA_MAP: Record<string, RouteSeoMetadata> = {
   '/contact': {
     title: 'Contact Our Engineering Desk | Sricore Solutions',
     description:
-      'Connect with Sricore Solutions architects in Namakkal and Chennai for custom software, industrial IoT, AI solutions, or research collaborations.',
+      'Connect with Sricore Solutions architects in Salem, Tamil Nadu for custom software, industrial IoT, AI solutions, or research collaborations.',
     keywords: [
       'Contact Sricore Solutions',
       'Engineering Consultation India',
-      'Software IoT AI Quote Namakkal Chennai',
+      'Software IoT AI Quote Salem Tamil Nadu',
       'Technical Discovery Call',
     ],
     subject: 'Contact Sricore Solutions Engineering & R&D Desk',
@@ -865,7 +901,7 @@ export function MetadataManager() {
   const contactEmail = settings?.contact?.primaryEmail || 'contact@sricoresolutions.com';
   const contactPhone = settings?.contact?.primaryPhone || '+91-98402-34567';
   const addressText =
-    settings?.contact?.address || 'Namakkal - 637018 & Chennai, Tamil Nadu, India';
+    settings?.contact?.address || 'Salem, Tamil Nadu, India';
 
   const defaultOgImage = `${origin}/og-image.jpg`;
   const defaultLogoUrl = settings?.logoUrl?.startsWith('http')
@@ -1003,15 +1039,15 @@ export function MetadataManager() {
         address: {
           '@type': 'PostalAddress',
           streetAddress: addressText,
-          addressLocality: 'Namakkal & Chennai',
-          postalCode: '637018',
+          addressLocality: 'Salem',
+          postalCode: '636001',
           addressRegion: 'Tamil Nadu',
           addressCountry: 'IN',
         },
         geo: {
           '@type': 'GeoCoordinates',
-          latitude: 11.2189,
-          longitude: 78.1674,
+          latitude: 11.6643,
+          longitude: 78.1460,
         },
         openingHoursSpecification: [
           {
@@ -1242,9 +1278,10 @@ export function MetadataManager() {
       );
 
       const internshipJobPostings = OFFICIAL_GFORM_INTERNSHIPS.map((track) => {
+        const monthlyStipend = parseMonthlyInrStipendRange(track.stipend);
         const htmlDesc = [
           `<p><strong>${track.name} Internship (${track.duration})</strong> at ${brandName} — ${track.description}</p>`,
-          `<p><strong>Mode:</strong> ${track.mode} | <strong>Required Projects:</strong> ${track.projectsCount}</p>`,
+          `<p><strong>Mode:</strong> ${track.mode} | <strong>Stipend:</strong> ${track.stipend} | <strong>Required Projects:</strong> ${track.projectsCount}</p>`,
           `<p><strong>Key Learning & Execution Topics:</strong></p><ul>${track.keyTopics.map((t) => `<li>${t}</li>`).join('')}</ul>`,
           `<p><strong>Capstone Project Examples:</strong></p><ul>${track.projectExamples.map((p) => `<li>${p}</li>`).join('')}</ul>`,
           `<p><strong>Eligibility:</strong> ${track.eligibility}</p>`,
@@ -1265,6 +1302,16 @@ export function MetadataManager() {
           datePosted: '2026-01-15',
           validThrough: '2026-12-31T23:59:59+05:30',
           employmentType: ['INTERN'],
+          baseSalary: {
+            '@type': 'MonetaryAmount',
+            currency: monthlyStipend.currency,
+            value: {
+              '@type': 'QuantitativeValue',
+              minValue: monthlyStipend.minValue,
+              maxValue: monthlyStipend.maxValue,
+              unitText: 'MONTH',
+            },
+          },
           hiringOrganization: {
             '@type': 'Organization',
             '@id': orgId,
@@ -1281,9 +1328,9 @@ export function MetadataManager() {
             address: {
               '@type': 'PostalAddress',
               streetAddress: 'Sricore Solutions Engineering & R&D Hub',
-              addressLocality: 'Namakkal',
+              addressLocality: 'Salem',
               addressRegion: 'Tamil Nadu',
-              postalCode: '637018',
+              postalCode: '636001',
               addressCountry: 'IN',
             },
           },
@@ -1422,9 +1469,9 @@ export function MetadataManager() {
 
       {/* Geographic & Local Search Discovery Tags */}
       <meta name="geo.region" content="IN-TN" />
-      <meta name="geo.placename" content="Namakkal, Chennai, Tamil Nadu, India" />
-      <meta name="geo.position" content="11.2189;78.1674" />
-      <meta name="ICBM" content="11.2189, 78.1674" />
+      <meta name="geo.placename" content="Salem, Tamil Nadu, India" />
+      <meta name="geo.position" content="11.6643;78.1460" />
+      <meta name="ICBM" content="11.6643, 78.1460" />
       <meta name="language" content="English" />
       <meta name="revisit-after" content="3 days" />
       <meta name="rating" content="General" />
@@ -1437,7 +1484,7 @@ export function MetadataManager() {
       <meta name="DC.publisher" content={brandName} />
       <meta name="DC.type" content={meta.ogType === 'article' ? 'Text.Article' : 'InteractiveResource'} />
       <meta name="DC.language" content="en-IN" />
-      <meta name="DC.coverage" content="Namakkal, Chennai, Tamil Nadu, India & Global" />
+      <meta name="DC.coverage" content="Salem, Tamil Nadu, India & Global" />
 
       {/* Canonical & Language Alternates */}
       <link rel="canonical" href={canonicalUrl} />
@@ -1483,7 +1530,7 @@ export function MetadataManager() {
       <meta name="twitter:label1" content="Practice Areas" />
       <meta name="twitter:data1" content="Software, Industrial IoT, AI/ML & R&D" />
       <meta name="twitter:label2" content="Headquarters" />
-      <meta name="twitter:data2" content="Namakkal & Chennai, Tamil Nadu, India" />
+      <meta name="twitter:data2" content="Salem, Tamil Nadu, India" />
 
       {/* Comprehensive Schema.org JSON-LD Structured Data */}
       <script type="application/ld+json">{JSON.stringify(structuredDataGraph)}</script>

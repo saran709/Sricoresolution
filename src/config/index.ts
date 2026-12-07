@@ -6,7 +6,7 @@ export const APP_CONFIG = {
     contact: {
       email: 'contact@sricoresolutions.com',
       phone: '+91 98402 34567',
-      address: 'Namakkal - 637018, Tamil Nadu, India',
+      address: 'Salem, Tamil Nadu, India',
     },
     socials: {
       linkedin: 'https://www.linkedin.com/company/sricore-solutions',

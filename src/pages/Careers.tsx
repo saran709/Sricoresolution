@@ -46,7 +46,7 @@ export interface UnifiedOpportunity {
   departmentOrTrack: string;
   badgeText: string;
   locationOrMode: string;
-  locationGroup: 'Namakkal, Tamil Nadu' | 'Online / Remote' | 'Hybrid' | 'On-Site Lab';
+  locationGroup: 'Salem, Tamil Nadu' | 'Online / Remote' | 'Hybrid' | 'On-Site Lab';
   employmentType: 'Full-Time' | 'Internship';
   workArrangement: 'Hybrid' | 'On-Site' | 'Remote / Online';
   duration: string;
@@ -86,7 +86,7 @@ const CURATED_SKILL_OPTIONS = [
 
 const LOCATION_FILTER_OPTIONS = [
   'All Locations',
-  'Namakkal, Tamil Nadu',
+  'Salem, Tamil Nadu',
   'Online / Remote',
   'Hybrid',
   'On-Site Lab',
@@ -103,7 +103,7 @@ const EMPLOYMENT_TYPE_OPTIONS = [
 
 function classifyLocationGroup(rawLocationOrMode: string): UnifiedOpportunity['locationGroup'] {
   const normalized = rawLocationOrMode.toLowerCase();
-  if (normalized.includes('online') || (normalized.includes('remote') && !normalized.includes('namakkal'))) {
+  if (normalized.includes('online') || (normalized.includes('remote') && !normalized.includes('salem'))) {
     return 'Online / Remote';
   }
   if (normalized.includes('on-site lab')) {
@@ -112,7 +112,7 @@ function classifyLocationGroup(rawLocationOrMode: string): UnifiedOpportunity['l
   if (normalized.includes('hybrid')) {
     return 'Hybrid';
   }
-  return 'Namakkal, Tamil Nadu';
+  return 'Salem, Tamil Nadu';
 }
 
 function classifyWorkArrangement(rawLocationOrMode: string): UnifiedOpportunity['workArrangement'] {
@@ -272,6 +272,7 @@ export function Careers({ defaultType }: CareersProps = {}) {
             category: 'Software & Engineering',
             tagline: String(data.description || 'Hands-on industrial engineering internship track.'),
             duration: String(data.duration || '1 Month'),
+            stipend: String(data.stipend || '₹5,000 - ₹10,000 / month'),
             projectsCount: '2+ Projects',
             mode: String(data.location || data.mode || 'Online (Self-Paced & Mentor Support)'),
             description: String(
@@ -358,7 +359,7 @@ export function Careers({ defaultType }: CareersProps = {}) {
       employmentType: 'Internship',
       workArrangement: classifyWorkArrangement(intern.mode),
       duration: intern.duration, // e.g. '1 Month'
-      compensationOrProjects: `${intern.projectsCount} • Verified Certificate`,
+      compensationOrProjects: `${intern.stipend} • ${intern.projectsCount}`,
       experienceOrEligibility: intern.eligibility,
       summary: intern.description,
       highlightsLabel: 'What You Will Master (Syllabus)',
@@ -418,8 +419,8 @@ export function Careers({ defaultType }: CareersProps = {}) {
       // 3. Location Filter
       if (selectedLocation !== 'All Locations') {
         const locLower = item.locationOrMode.toLowerCase();
-        if (selectedLocation === 'Namakkal, Tamil Nadu') {
-          if (!locLower.includes('namakkal')) return false;
+        if (selectedLocation === 'Salem, Tamil Nadu') {
+          if (!locLower.includes('salem')) return false;
         } else if (selectedLocation === 'Online / Remote') {
           if (!locLower.includes('online') && !locLower.includes('remote')) return false;
         } else if (selectedLocation === 'Hybrid') {

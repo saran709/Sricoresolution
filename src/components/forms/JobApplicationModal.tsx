@@ -109,7 +109,7 @@ Notes: ${notes || 'None'}
             </div>
             <h3 className="text-xl font-bold text-white tracking-tight">{job.title}</h3>
             <p className="text-xs text-slate-300 mt-0.5">
-              {job.location} • {job.experience}
+              {job.location} • {job.experience} • {job.salary}
             </p>
           </div>
           <button

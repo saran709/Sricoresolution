@@ -4,6 +4,7 @@ export interface FormInternshipDomain {
   category: 'Software & Engineering' | 'Design & Creative' | 'Business & Growth';
   tagline: string;
   duration: string;
+  stipend: string;
   projectsCount: string;
   mode: string;
   description: string;
@@ -23,6 +24,7 @@ export const GFORM_CONFIG = {
   type: 'Industrial Internship Program',
   offerLetterTime: '24 - 48 Hours',
   duration: '1 Month',
+  stipend: '₹5,000 - ₹15,000 / month',
   projectsRequired: '2+ Industry Projects',
   certificates: [
     'Program Completion Certificate issued by Sricore Solutions',
@@ -56,6 +58,7 @@ export const OFFICIAL_GFORM_INTERNSHIPS: FormInternshipDomain[] = [
     category: 'Software & Engineering',
     tagline: 'Master Python syntax, OOP, automation scripts, and foundational data structures.',
     duration: '1 Month',
+    stipend: '₹5,000 - ₹10,000 / month',
     projectsCount: '2+ Projects',
     mode: 'Online (Self-Paced & Mentor Support)',
     description: 'Learn modern Python programming from fundamental syntax to Object-Oriented Design, file automation, API consumption, and modular coding practices required by software enterprises.',
@@ -82,6 +85,7 @@ export const OFFICIAL_GFORM_INTERNSHIPS: FormInternshipDomain[] = [
     category: 'Software & Engineering',
     tagline: 'Robust enterprise-grade OOP, Collections Framework, multithreading, and JDBC.',
     duration: '1 Month',
+    stipend: '₹5,000 - ₹10,000 / month',
     projectsCount: '2+ Projects',
     mode: 'Online (Self-Paced & Mentor Support)',
     description: 'Deep dive into industry-standard Java development. Master Object-Oriented principles, memory management, the Collections Framework, multithreading, and SQL database persistence using JDBC.',
@@ -106,6 +110,7 @@ export const OFFICIAL_GFORM_INTERNSHIPS: FormInternshipDomain[] = [
     category: 'Software & Engineering',
     tagline: 'Craft responsive, pixel-perfect user interfaces with HTML5, CSS3, modern JS & React.',
     duration: '1 Month',
+    stipend: '₹5,000 - ₹10,000 / month',
     projectsCount: '2+ Projects',
     mode: 'Online (Self-Paced & Mentor Support)',
     description: 'Transform design mockups into blazing-fast, responsive web applications. Master modern semantic HTML5, CSS Flexbox/Grid, Tailwind styling, JavaScript DOM manipulation, and React component architecture.',
@@ -131,6 +136,7 @@ export const OFFICIAL_GFORM_INTERNSHIPS: FormInternshipDomain[] = [
     category: 'Software & Engineering',
     tagline: 'Architect scalable server backends, RESTful APIs, databases, and authentication.',
     duration: '1 Month',
+    stipend: '₹6,000 - ₹12,000 / month',
     projectsCount: '2+ Projects',
     mode: 'Online (Self-Paced & Mentor Support)',
     description: 'Learn the engine that powers modern applications. Build secure Node.js/Express servers, design REST APIs, handle JSON payloads, implement JWT authentication, and manage SQL/NoSQL databases.',
@@ -155,6 +161,7 @@ export const OFFICIAL_GFORM_INTERNSHIPS: FormInternshipDomain[] = [
     category: 'Software & Engineering',
     tagline: 'End-to-end web engineering bridging dynamic client interfaces with cloud APIs.',
     duration: '1 Month',
+    stipend: '₹8,000 - ₹15,000 / month',
     projectsCount: '2+ Projects',
     mode: 'Online (Self-Paced & Mentor Support)',
     description: 'The complete software engineering experience. Connect modern frontend interfaces with resilient backend APIs and databases to deploy full-stack production-ready applications from scratch.',
@@ -180,6 +187,7 @@ export const OFFICIAL_GFORM_INTERNSHIPS: FormInternshipDomain[] = [
     category: 'Design & Creative',
     tagline: 'User research, wireframing, high-fidelity Figma prototyping, and design systems.',
     duration: '1 Month',
+    stipend: '₹5,000 - ₹10,000 / month',
     projectsCount: '2+ Projects',
     mode: 'Online (Self-Paced & Mentor Support)',
     description: 'Learn the craft of modern digital product design. Conduct user research, define user personas and journey maps, create low-to-high fidelity wireframes, build design systems, and present interactive Figma prototypes.',
@@ -204,6 +212,7 @@ export const OFFICIAL_GFORM_INTERNSHIPS: FormInternshipDomain[] = [
     category: 'Business & Growth',
     tagline: 'Digital marketing funnels, market research, SEO/SEM, analytics, and brand positioning.',
     duration: '1 Month',
+    stipend: '₹5,000 - ₹10,000 / month',
     projectsCount: '2+ Projects',
     mode: 'Online (Self-Paced & Mentor Support)',
     description: 'Learn how technology products scale in competitive markets. Master market analysis, customer acquisition funnels, digital content marketing, SEO/SEM principles, performance analytics, and strategic positioning.',
@@ -228,6 +237,7 @@ export const OFFICIAL_GFORM_INTERNSHIPS: FormInternshipDomain[] = [
     category: 'Software & Engineering',
     tagline: 'Microcontroller programming (ESP32/STM32), sensor telemetry, FreeRTOS, and MQTT cloud gateways.',
     duration: '1 Month',
+    stipend: '₹6,000 - ₹12,000 / month',
     projectsCount: '2+ Projects',
     mode: 'Online (Self-Paced & Mentor Support)',
     description: 'Bridge hardware and software. Learn embedded C/C++ firmware engineering, GPIO/I2C/SPI sensor drivers, FreeRTOS multitasking, and connecting edge devices to cloud IoT dashboards via MQTT and WiFi.',
@@ -253,6 +263,7 @@ export const OFFICIAL_GFORM_INTERNSHIPS: FormInternshipDomain[] = [
     category: 'Software & Engineering',
     tagline: 'Python, PyTorch, computer vision, supervised learning, and real-time model deployment.',
     duration: '1 Month',
+    stipend: '₹8,000 - ₹15,000 / month',
     projectsCount: '2+ Projects',
     mode: 'Online (Self-Paced & Mentor Support)',
     description: 'Master practical machine learning engineering. Train supervised and unsupervised models using scikit-learn and PyTorch, process image datasets with OpenCV, and deploy models as REST APIs using FastAPI and Docker.',

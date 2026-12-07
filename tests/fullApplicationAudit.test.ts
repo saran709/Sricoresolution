@@ -64,8 +64,14 @@ assert(bloodConnectProject ? !bloodConnectProject.portfolioVisibility : true, 'P
 assert(OFFICIAL_GFORM_INTERNSHIPS.length >= 8, 'Official internships catalog must have >= 8 tracks', `Found ${OFFICIAL_GFORM_INTERNSHIPS.length}`);
 for (const track of OFFICIAL_GFORM_INTERNSHIPS) {
   assert(!!track.name && track.name.length > 0, `Track ID '${track.id}' must have a name`);
+  assert(/\/\s*month/i.test(track.stipend), `Track '${track.name}' stipend must be formatted in months (/ month)`);
   assert(track.keyTopics.length >= 3, `Track '${track.name}' must have at least 3 syllabus topics`);
   assert(track.projectExamples.length >= 1, `Track '${track.name}' must provide project examples`);
+}
+
+// Check Jobs data
+for (const job of OFFICIAL_JOB_OPENINGS) {
+  assert(/\bLPA\b/.test(job.salary), `Job '${job.title}' salary must be formatted in LPA`);
 }
 
 // ----------------------------------------------------

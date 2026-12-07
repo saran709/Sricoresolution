@@ -21,7 +21,7 @@ export function Footer() {
     'A premier engineering partner delivering enterprise software architecture, industrial IoT embedded hardware, applied artificial intelligence, and scientific research services.';
 
   const officeAddress =
-    settings?.contact?.address || 'Namakkal - 637018 & Chennai, Tamil Nadu, India';
+    settings?.contact?.address || 'Salem, Tamil Nadu, India';
   const contactEmail =
     settings?.contact?.primaryEmail || 'contact@sricoresolutions.com';
   const contactPhone = settings?.contact?.primaryPhone || '+91 98402 34567';

@@ -203,9 +203,9 @@ export const DEFAULT_WEBSITE_SETTINGS: WebsiteSettings = {
     supportEmail: 'support@sricoresolutions.com',
     primaryPhone: APP_CONFIG.company.contact.phone || '+91 98402 34567',
     altPhone: '+91 98402 34568',
-    address: APP_CONFIG.company.contact.address || 'Namakkal - 637018, Tamil Nadu, India',
+    address: APP_CONFIG.company.contact.address || 'Salem, Tamil Nadu, India',
     workingHours: 'Monday - Friday: 9:00 AM - 6:30 PM IST',
-    mapEmbedUrl: 'https://www.google.com/maps/embed?pb=!1m18!1m12!1m3!1d125302.4342551608!2d78.1009185!3d11.2188849!2m3!1f0!2f0!3f0!3m2!1i1024!2i768!4f13.1!3m3!1m2!1s0x3babce5e5527756f%3A0x6b63c9b74051a89c!2sNamakkal%2C%20Tamil%20Nadu!5e0!3m2!1sen!2sin!4v1700000000000'
+    mapEmbedUrl: 'https://www.google.com/maps?q=Salem,+Tamil+Nadu,+India&output=embed'
   },
   socials: {
     linkedin: 'https://linkedin.com/company/sricore-solutions',
@@ -312,6 +312,18 @@ function normalizeSettingsPayload(
     mergedHero.cpuLoad = DEFAULT_WEBSITE_SETTINGS.hero.cpuLoad;
   }
   const mergedContact = { ...DEFAULT_WEBSITE_SETTINGS.contact, ...(parsed.contact || {}) };
+  if (
+    !mergedContact.address ||
+    /\bnamakkal\b|\b637018\b|namakkal.*chennai/i.test(mergedContact.address)
+  ) {
+    mergedContact.address = DEFAULT_WEBSITE_SETTINGS.contact.address;
+  }
+  if (
+    !mergedContact.mapEmbedUrl ||
+    /namakkal|11\.2188849/i.test(mergedContact.mapEmbedUrl)
+  ) {
+    mergedContact.mapEmbedUrl = DEFAULT_WEBSITE_SETTINGS.contact.mapEmbedUrl;
+  }
   const mergedSocials = { ...DEFAULT_WEBSITE_SETTINGS.socials, ...(parsed.socials || {}) };
 
   const rawAnnBgLower = (parsed.announcement?.bgColor || '').toLowerCase();
@@ -424,7 +436,11 @@ export function WebsiteSettingsProvider({ children }: { children: React.ReactNod
                 ...prev.contact,
                 primaryEmail: legacyData.contactEmail || prev.contact.primaryEmail,
                 primaryPhone: legacyData.contactPhone || prev.contact.primaryPhone,
-                address: legacyData.contactAddress || prev.contact.address,
+                address:
+                  legacyData.contactAddress &&
+                  !/\bnamakkal\b|\b637018\b|namakkal.*chennai/i.test(String(legacyData.contactAddress))
+                    ? legacyData.contactAddress
+                    : DEFAULT_WEBSITE_SETTINGS.contact.address,
               },
             }));
           }

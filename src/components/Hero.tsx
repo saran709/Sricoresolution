@@ -85,7 +85,7 @@ export function Hero() {
                 <span aria-hidden="true" className="text-slate-600">
                   ·
                 </span>
-                <span>Chennai, India</span>
+                <span>Salem, Tamil Nadu</span>
               </div>
 
               {/* High-impact balanced display headline */}

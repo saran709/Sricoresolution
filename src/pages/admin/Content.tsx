@@ -1385,7 +1385,7 @@ export default function AdminContent() {
                     ...formData,
                     contact: { ...formData.contact, address: e.target.value }
                   })}
-                  placeholder="Namakkal - 637018, Tamil Nadu, India"
+                  placeholder="Salem, Tamil Nadu, India"
                 />
               </div>
 

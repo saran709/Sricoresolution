@@ -141,9 +141,14 @@ export default function InternshipRegistration() {
                         <h4 className="text-xs font-bold text-[var(--text-primary)]">
                           {idx + 1}. {dom.name}
                         </h4>
-                        <span className="text-[10px] font-semibold text-[var(--text-secondary)] bg-[var(--bg-card)] px-2 py-0.5 rounded border border-[var(--border-color)] shrink-0">
-                          {dom.duration}
-                        </span>
+                        <div className="flex items-center gap-1.5 shrink-0">
+                          <span className="text-[10px] font-semibold text-[#16A36A] bg-[#16A36A]/10 px-2 py-0.5 rounded border border-[#16A36A]/30">
+                            {dom.stipend}
+                          </span>
+                          <span className="text-[10px] font-semibold text-[var(--text-secondary)] bg-[var(--bg-card)] px-2 py-0.5 rounded border border-[var(--border-color)]">
+                            {dom.duration}
+                          </span>
+                        </div>
                       </div>
                       <p className="text-[11px] text-[var(--text-secondary)] mt-1 line-clamp-2">
                         {dom.tagline}

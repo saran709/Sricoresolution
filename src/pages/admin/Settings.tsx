@@ -32,7 +32,7 @@ export default function AdminSettings() {
   );
   const [settings, setSettings] = useState<CompanySettings>({
     companyName: 'Sricore Solutions',
-    address: 'Namakkal - 637018, Tamil Nadu, India',
+    address: 'Salem, Tamil Nadu, India',
     email: 'contact@sricoresolutions.com',
     phone: '+91 98402 34567',
     taxId: '',
@@ -56,7 +56,12 @@ export default function AdminSettings() {
     try {
       const snap = await getDoc(doc(db, 'settings', 'company_billing'));
       if (snap.exists()) {
-        setSettings(prev => ({ ...prev, ...snap.data() } as CompanySettings));
+        const data = snap.data() as Partial<CompanySettings>;
+        const normalizedAddress =
+          data.address && !/\bnamakkal\b|\b637018\b|namakkal.*chennai/i.test(data.address)
+            ? data.address
+            : 'Salem, Tamil Nadu, India';
+        setSettings(prev => ({ ...prev, ...data, address: normalizedAddress } as CompanySettings));
       }
     } catch (err) {
       console.error("Failed to load settings:", err);

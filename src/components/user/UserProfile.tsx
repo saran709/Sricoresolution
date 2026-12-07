@@ -667,7 +667,7 @@ export const UserProfile: React.FC = () => {
                 label="Location"
                 value={draft.location || ''}
                 onChange={(e) => setDraft((prev) => ({ ...prev, location: e.target.value }))}
-                placeholder="e.g., Chennai, India"
+                placeholder="e.g., Salem, Tamil Nadu, India"
               />
             </div>
 

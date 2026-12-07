@@ -122,7 +122,7 @@ export default function Privacy() {
               <div className="text-xs space-y-1 text-slate-200">
                 <p><strong>Entity:</strong> Sricore Solutions</p>
                 <p><strong>Email:</strong> <a href="mailto:contact@sricoresolutions.com" className="text-amber-400 hover:underline">contact@sricoresolutions.com</a></p>
-                <p><strong>Physical Address:</strong> Namakkal - 637018, Tamil Nadu, India</p>
+                <p><strong>Physical Address:</strong> Salem, Tamil Nadu, India</p>
                 <p><strong>Telephone:</strong> +91-98402-34567</p>
               </div>
             </div>

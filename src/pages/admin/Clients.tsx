@@ -844,7 +844,7 @@ export default function AdminClients() {
                 <div>
                   <label className="block text-xs font-semibold text-slate-700 mb-1">Billing & Registered Address</label>
                   <Input
-                    placeholder="Plot 42, Tech Park, Chennai, Tamil Nadu - 600096"
+                    placeholder="Salem, Tamil Nadu, India"
                     value={formData.address}
                     onChange={e => setFormData({ ...formData, address: e.target.value })}
                   />
