@@ -5,12 +5,16 @@ import { doc, setDoc, serverTimestamp } from 'firebase/firestore';
 import { auth, db } from '../../lib/firebase';
 import { PublicSignupRole, signInWithGoogleResilient } from '../../lib/googleAuth';
 import { useAuth } from '../../contexts/AuthContext';
+import {
+  computeVerificationExpiresAt,
+  sendAccountVerificationLink,
+} from '../../lib/verificationService';
 import { Input } from '../../components/ui/Input';
 import { Button } from '../../components/ui/Button';
 import { Eye, EyeOff, AlertCircle, CheckCircle2, Info } from 'lucide-react';
 
 export default function Register() {
-  const { currentUser, isAdmin, loading: authLoading } = useAuth();
+  const { currentUser, isAdmin, isAccountActivated, loading: authLoading, profileLoading } = useAuth();
   const [firstName, setFirstName] = useState('');
   const [lastName, setLastName] = useState('');
   const [email, setEmail] = useState('');
@@ -24,12 +28,16 @@ export default function Register() {
   const [loading, setLoading] = useState(false);
   const navigate = useNavigate();
 
-  // If already logged in, guide straight to their workspace
+  // If already logged in, guide verified users to their workspace and unverified users to /verify-email
   useEffect(() => {
-    if (!authLoading && currentUser) {
-      navigate(isAdmin ? '/admin' : '/dashboard', { replace: true });
+    if (!authLoading && !profileLoading && currentUser) {
+      if (!isAccountActivated) {
+        navigate('/verify-email', { replace: true });
+      } else {
+        navigate(isAdmin ? '/admin' : '/dashboard', { replace: true });
+      }
     }
-  }, [authLoading, currentUser, isAdmin, navigate]);
+  }, [authLoading, profileLoading, currentUser, isAccountActivated, isAdmin, navigate]);
 
   const formatAuthError = (err: any) => {
     const code = err?.code || '';
@@ -95,11 +103,15 @@ export default function Register() {
         canonicalRole: assignedRole,
         createdAt: serverTimestamp(),
         updatedAt: serverTimestamp(),
-        isActive: true,
-        status: 'active',
+        isActive: false,
+        status: 'pending_verification',
+        emailVerified: false,
+        verificationExpiresAt: computeVerificationExpiresAt(),
       });
 
-      navigate('/dashboard');
+      await sendAccountVerificationLink(user);
+
+      navigate('/verify-email', { replace: true });
     } catch (err: any) {
       console.error('Registration error:', err);
       setError(formatAuthError(err));

@@ -19,7 +19,24 @@
         "firstName": { "type": "string" },
         "lastName": { "type": "string" },
         "isActive": { "type": "boolean" },
-        "status": { "type": "string", "enum": ["active", "suspended", "inactive"] }
+        "emailVerified": {
+          "type": "boolean",
+          "description": "Whether the user has verified their email via verification link"
+        },
+        "verificationExpiresAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "12-hour deadline after which unverified accounts expire and are deleted"
+        },
+        "verifiedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Timestamp when email verification succeeded and account became active"
+        },
+        "status": {
+          "type": "string",
+          "enum": ["active", "pending_verification", "suspended", "inactive"]
+        }
       },
       "required": ["email", "role"]
     },

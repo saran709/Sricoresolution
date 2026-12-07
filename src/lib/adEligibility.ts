@@ -70,6 +70,7 @@ export const STRICTLY_EXCLUDED_PATTERNS: RegExp[] = [
   /^\/dashboard(\/.*)?$/,        // All private user/client/intern dashboards
   /^\/login\/?$/,                // Authentication screens
   /^\/register\/?$/,
+  /^\/verify-email\/?$/,
   /^\/setup\/?$/,
   /^\/forgot-password\/?$/,
   /^\/unauthorized\/?$/,

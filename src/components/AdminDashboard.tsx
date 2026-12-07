@@ -39,11 +39,13 @@ import {
   SidebarItem,
 } from '../lib/sidebarConfig';
 import {
+  invalidateAdminCaches,
   prefetchDashboardForRole,
   prefetchSidebarNavigation,
   prefetchSidebarTarget,
   useSidebarNavigationQuery,
 } from '../hooks/useDashboardQueries';
+import { purgeExpiredUnverifiedUsers } from '../lib/verificationService';
 
 export {
   ADMIN_NAV_CATEGORIES,
@@ -155,6 +157,21 @@ export function UnifiedSidebarLayout({ children }: AdminDashboardProps) {
     document.addEventListener('mousedown', handleClickOutside);
     return () => document.removeEventListener('mousedown', handleClickOutside);
   }, []);
+
+  // Automatically purge any unverified accounts whose 12-hour deadline has passed
+  useEffect(() => {
+    if (!currentUser?.uid || actualRole !== 'ADMIN') return;
+    const sweepKey = `sricore_unverified_sweep_${currentUser.uid}`;
+    if (sessionStorage.getItem(sweepKey)) return;
+    sessionStorage.setItem(sweepKey, String(Date.now()));
+    void purgeExpiredUnverifiedUsers(currentUser.uid)
+      .then(({ deletedCount }) => {
+        if (deletedCount > 0) {
+          invalidateAdminCaches(['users', 'overview']);
+        }
+      })
+      .catch(() => {});
+  }, [currentUser?.uid, actualRole]);
 
   const handleDrawerTouchStart = (e: React.TouchEvent<HTMLElement>) => {
     drawerTouchStartXRef.current = e.touches[0]?.clientX ?? null;

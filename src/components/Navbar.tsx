@@ -82,7 +82,7 @@ export function preloadPublicRoute(href: string) {
 export const Navbar = React.memo(function Navbar() {
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const location = useLocation();
-  const { currentUser, userProfile, isAdmin } = useAuth();
+  const { currentUser, userProfile, isAdmin, isAccountActivated } = useAuth();
   const { settings } = useWebsiteSettings();
 
   // Hide public Navbar on Admin and User Dashboard Portal routes where workspace layouts manage their own header
@@ -253,53 +253,62 @@ export const Navbar = React.memo(function Navbar() {
             <div className="hidden md:flex items-center space-x-2 shrink-0">
               <ThemeToggle variant="icon" />
               {currentUser ? (
-                <div className="flex items-center gap-2">
-                  {isAdmin && (
+                isAccountActivated ? (
+                  <div className="flex items-center gap-2">
+                    {isAdmin && (
+                      <Link
+                        to="/admin"
+                        onMouseEnter={() =>
+                          void prefetchDashboardForRole({
+                            role: 'ADMIN',
+                            actualRole: 'ADMIN',
+                            userProfile: userProfile as any,
+                          })
+                        }
+                        onFocus={() =>
+                          void prefetchDashboardForRole({
+                            role: 'ADMIN',
+                            actualRole: 'ADMIN',
+                            userProfile: userProfile as any,
+                          })
+                        }
+                        className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 text-xs font-bold rounded-md bg-[var(--accent-yellow)] hover:bg-[var(--accent-hover)] text-[var(--accent-text)] uppercase tracking-wider transition-colors shadow-xs whitespace-nowrap"
+                      >
+                        Admin Portal
+                      </Link>
+                    )}
                     <Link
-                      to="/admin"
-                      onMouseEnter={() =>
+                      to="/dashboard"
+                      onMouseEnter={() => {
+                        const canonical = normalizeToCanonicalRole(userProfile?.role);
                         void prefetchDashboardForRole({
-                          role: 'ADMIN',
-                          actualRole: 'ADMIN',
+                          role: canonical,
+                          actualRole: canonical,
                           userProfile: userProfile as any,
-                        })
-                      }
-                      onFocus={() =>
+                        });
+                      }}
+                      onFocus={() => {
+                        const canonical = normalizeToCanonicalRole(userProfile?.role);
                         void prefetchDashboardForRole({
-                          role: 'ADMIN',
-                          actualRole: 'ADMIN',
+                          role: canonical,
+                          actualRole: canonical,
                           userProfile: userProfile as any,
-                        })
-                      }
-                      className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 text-xs font-bold rounded-md bg-[var(--accent-yellow)] hover:bg-[var(--accent-hover)] text-[var(--accent-text)] uppercase tracking-wider transition-colors shadow-xs whitespace-nowrap"
+                        });
+                      }}
+                      className="inline-flex items-center justify-center gap-2 px-4 py-2 text-sm font-semibold rounded-md text-[#F8FAFC] bg-[#0F172A] dark:bg-[var(--bg-surface)] border border-transparent dark:border-[var(--border-subtle)] hover:opacity-95 transition-colors whitespace-nowrap"
                     >
-                      Admin Portal
+                      <UserIcon className="w-4 h-4 text-[var(--accent-yellow)]" />
+                      <span>{userProfile?.firstName || 'Dashboard'}</span>
                     </Link>
-                  )}
+                  </div>
+                ) : (
                   <Link
-                    to="/dashboard"
-                    onMouseEnter={() => {
-                      const canonical = normalizeToCanonicalRole(userProfile?.role);
-                      void prefetchDashboardForRole({
-                        role: canonical,
-                        actualRole: canonical,
-                        userProfile: userProfile as any,
-                      });
-                    }}
-                    onFocus={() => {
-                      const canonical = normalizeToCanonicalRole(userProfile?.role);
-                      void prefetchDashboardForRole({
-                        role: canonical,
-                        actualRole: canonical,
-                        userProfile: userProfile as any,
-                      });
-                    }}
-                    className="inline-flex items-center justify-center gap-2 px-4 py-2 text-sm font-semibold rounded-md text-[#F8FAFC] bg-[#0F172A] dark:bg-[var(--bg-surface)] border border-transparent dark:border-[var(--border-subtle)] hover:opacity-95 transition-colors whitespace-nowrap"
+                    to="/verify-email"
+                    className="inline-flex items-center justify-center gap-2 px-4 py-2 text-xs font-bold uppercase tracking-wider rounded-md bg-[var(--accent-yellow)] hover:bg-[var(--accent-hover)] text-[var(--accent-text)] shadow-xs transition-colors whitespace-nowrap"
                   >
-                    <UserIcon className="w-4 h-4 text-[var(--accent-yellow)]" />
-                    <span>{userProfile?.firstName || 'Dashboard'}</span>
+                    Verify Email
                   </Link>
-                </div>
+                )
               ) : (
                 <div className="flex items-center gap-2">
                   <Link
@@ -389,24 +398,34 @@ export const Navbar = React.memo(function Navbar() {
 
               <div className="pt-4 mt-2 border-t border-[var(--border-subtle)] space-y-2">
                 {currentUser ? (
-                  <>
-                    {isAdmin && (
+                  isAccountActivated ? (
+                    <>
+                      {isAdmin && (
+                        <Link
+                          to="/admin"
+                          onClick={closeMobileMenu}
+                          className="block w-full text-center px-4 py-2.5 rounded-md bg-[var(--accent-yellow)] hover:bg-[var(--accent-hover)] text-[var(--accent-text)] text-sm font-bold uppercase tracking-wider"
+                        >
+                          Admin Portal
+                        </Link>
+                      )}
                       <Link
-                        to="/admin"
+                        to="/dashboard"
                         onClick={closeMobileMenu}
-                        className="block w-full text-center px-4 py-2.5 rounded-md bg-[var(--accent-yellow)] hover:bg-[var(--accent-hover)] text-[var(--accent-text)] text-sm font-bold uppercase tracking-wider"
+                        className="block w-full text-center px-4 py-2.5 bg-[#0F172A] dark:bg-[var(--bg-surface)] border border-transparent dark:border-[var(--border-subtle)] rounded-md text-sm font-semibold text-[#F8FAFC]"
                       >
-                        Admin Portal
+                        Dashboard
                       </Link>
-                    )}
+                    </>
+                  ) : (
                     <Link
-                      to="/dashboard"
+                      to="/verify-email"
                       onClick={closeMobileMenu}
-                      className="block w-full text-center px-4 py-2.5 bg-[#0F172A] dark:bg-[var(--bg-surface)] border border-transparent dark:border-[var(--border-subtle)] rounded-md text-sm font-semibold text-[#F8FAFC]"
+                      className="block w-full text-center px-4 py-2.5 rounded-md bg-[var(--accent-yellow)] hover:bg-[var(--accent-hover)] text-[var(--accent-text)] text-sm font-bold uppercase tracking-wider"
                     >
-                      Dashboard
+                      Verify Email to Activate
                     </Link>
-                  </>
+                  )
                 ) : (
                   <div className="grid grid-cols-2 gap-2.5">
                     <Link

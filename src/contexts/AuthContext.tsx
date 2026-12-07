@@ -11,6 +11,13 @@ import { UserRole } from '../types';
 import { autoMarkEmployeeAttendance, getLocalDateString } from '../lib/attendanceService';
 import { CanonicalRole, normalizeToCanonicalRole } from '../lib/rbac';
 import { logActivity } from '../lib/activityLogger';
+import {
+  computeVerificationExpiresAt,
+  deleteExpiredUnverifiedCurrentUser,
+  getVerificationExpiresAtMs,
+  isUnverifiedAccountExpired,
+  verifyAndActivateAccount,
+} from '../lib/verificationService';
 
 export interface UserProfile {
   uid: string;
@@ -21,6 +28,10 @@ export interface UserProfile {
   lastName?: string;
   photoUrl?: string;
   isActive?: boolean;
+  status?: string;
+  emailVerified?: boolean;
+  verificationExpiresAt?: any;
+  verifiedAt?: any;
   permissionOverrides?: Record<string, boolean>;
   limitOverrides?: Record<string, any>;
   [key: string]: any;
@@ -32,6 +43,8 @@ interface AuthContextType {
   loading: boolean;
   profileLoading: boolean;
   isAdmin: boolean;
+  isEmailVerified: boolean;
+  isAccountActivated: boolean;
   refreshProfile: () => Promise<void>;
 }
 
@@ -41,6 +54,8 @@ const AuthContext = createContext<AuthContextType>({
   loading: true,
   profileLoading: true,
   isAdmin: false,
+  isEmailVerified: false,
+  isAccountActivated: false,
   refreshProfile: async () => {},
 });
 
@@ -114,13 +129,25 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         ? rawData.limitOverrides
         : undefined;
 
+    const isPendingVerification =
+      rawData?.status === 'pending_verification' ||
+      (rawData?.emailVerified === false && !user.emailVerified);
+
     const profileData: UserProfile = {
       ...rawData,
       uid: user.uid,
       email: user.email || rawData?.email || '',
       role: effectiveRole,
       canonicalRole,
-      isActive: rawData?.isActive !== false && rawData?.status !== 'suspended',
+      isActive:
+        rawData?.isActive !== false &&
+        rawData?.status !== 'suspended' &&
+        !isPendingVerification,
+      status: rawData?.status || (isPendingVerification ? 'pending_verification' : 'active'),
+      emailVerified:
+        Boolean(user.emailVerified) ||
+        Boolean(user.providerData?.some((p) => p.providerId === 'google.com')) ||
+        rawData?.emailVerified !== false,
       ...(sanitizedOverrides ? { permissionOverrides: sanitizedOverrides } : {}),
       ...(sanitizedLimitOverrides ? { limitOverrides: sanitizedLimitOverrides } : {}),
     };
@@ -219,6 +246,10 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       const initialRole: CanonicalRole = isConfiguredAdmin
         ? 'ADMIN'
         : pendingRole || 'INTERN_STUDENT';
+      const isTrustedVerified =
+        Boolean(user.emailVerified) ||
+        Boolean(user.providerData?.some((p) => p.providerId === 'google.com'));
+
       const fallbackRaw = {
         uid: user.uid,
         email: user.email || '',
@@ -226,8 +257,10 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         lastName: displayNameParts.slice(1).join(' ') || '',
         role: isConfiguredAdmin ? 'ADMINISTRATOR' : initialRole,
         canonicalRole: initialRole,
-        isActive: true,
-        status: 'active',
+        isActive: isTrustedVerified,
+        status: isTrustedVerified ? 'active' : 'pending_verification',
+        emailVerified: isTrustedVerified,
+        ...(isTrustedVerified ? {} : { verificationExpiresAt: computeVerificationExpiresAt() }),
       };
 
       try {
@@ -237,6 +270,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
             ...fallbackRaw,
             createdAt: serverTimestamp(),
             updatedAt: serverTimestamp(),
+            ...(isTrustedVerified ? { verifiedAt: serverTimestamp() } : {}),
           },
           { merge: true }
         );
@@ -301,6 +335,22 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
           try {
             if (snap.exists()) {
               const rawData = snap.data();
+
+              if (isUnverifiedAccountExpired(rawData, user)) {
+                initialized = true;
+                setUserProfile(null);
+                await deleteExpiredUnverifiedCurrentUser(user);
+                return;
+              }
+
+              if (
+                user.emailVerified &&
+                (rawData.status === 'pending_verification' ||
+                  (rawData.isActive === false && rawData.emailVerified === false))
+              ) {
+                void verifyAndActivateAccount(user).catch(() => {});
+              }
+
               if (
                 !initialized &&
                 isConfiguredAdmin &&
@@ -315,7 +365,11 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
               }
 
               const profileData = hydrateProfile(user, rawData);
-              if (!initialized) {
+              if (
+                !initialized &&
+                profileData.isActive !== false &&
+                profileData.status !== 'pending_verification'
+              ) {
                 initialized = true;
                 syncSessionSideEffects(user, profileData);
               }
@@ -341,13 +395,68 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     };
   }, [hydrateProfile, resolveMissingProfile, syncSessionSideEffects]);
 
+  const isEmailVerified = useMemo(() => {
+    if (!currentUser) return false;
+    if (currentUser.emailVerified) return true;
+    if (currentUser.providerData?.some((p) => p.providerId === 'google.com')) return true;
+    return Boolean(
+      userProfile?.status === 'active' &&
+        userProfile?.isActive === true &&
+        userProfile?.emailVerified !== false
+    );
+  }, [currentUser, userProfile?.status, userProfile?.isActive, userProfile?.emailVerified]);
+
+  const isAccountActivated = useMemo(
+    () =>
+      Boolean(
+        currentUser &&
+          userProfile &&
+          userProfile.isActive !== false &&
+          userProfile.status !== 'pending_verification' &&
+          userProfile.status !== 'suspended' &&
+          isEmailVerified
+      ),
+    [currentUser, userProfile, isEmailVerified]
+  );
+
   const isAdmin = useMemo(
     () =>
-      userProfile?.role === 'ADMINISTRATOR' ||
-      userProfile?.role === 'ADMIN' ||
-      userProfile?.canonicalRole === 'ADMIN',
-    [userProfile?.role, userProfile?.canonicalRole]
+      isAccountActivated &&
+      (userProfile?.role === 'ADMINISTRATOR' ||
+        userProfile?.role === 'ADMIN' ||
+        userProfile?.canonicalRole === 'ADMIN'),
+    [isAccountActivated, userProfile?.role, userProfile?.canonicalRole]
   );
+
+  // Schedule automatic deletion at the exact 12-hour deadline if an unverified user remains signed in
+  useEffect(() => {
+    if (!currentUser || isAccountActivated) return;
+    if (
+      userProfile?.status !== 'pending_verification' &&
+      userProfile?.emailVerified !== false
+    ) {
+      return;
+    }
+
+    const expiresAtMs = getVerificationExpiresAtMs(userProfile, currentUser);
+    if (!expiresAtMs) return;
+
+    const remainingMs = Math.max(0, expiresAtMs - Date.now());
+    // Cap setTimeout to 24h max safe delay (12h is well within 32-bit int)
+    const timer = window.setTimeout(() => {
+      void (async () => {
+        const activeUser = auth.currentUser;
+        if (!activeUser) return;
+        await activeUser.reload().catch(() => {});
+        if (!activeUser.emailVerified) {
+          setUserProfile(null);
+          await deleteExpiredUnverifiedCurrentUser(activeUser);
+        }
+      })();
+    }, remainingMs);
+
+    return () => window.clearTimeout(timer);
+  }, [currentUser, userProfile, isAccountActivated]);
 
   const value = useMemo<AuthContextType>(
     () => ({
@@ -356,9 +465,20 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       loading,
       profileLoading,
       isAdmin,
+      isEmailVerified,
+      isAccountActivated,
       refreshProfile,
     }),
-    [currentUser, userProfile, loading, profileLoading, isAdmin, refreshProfile]
+    [
+      currentUser,
+      userProfile,
+      loading,
+      profileLoading,
+      isAdmin,
+      isEmailVerified,
+      isAccountActivated,
+      refreshProfile,
+    ]
   );
 
   return (

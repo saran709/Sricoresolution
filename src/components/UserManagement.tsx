@@ -47,6 +47,11 @@ import { logActivity } from '../lib/activityLogger';
 import { useAuth } from '../contexts/AuthContext';
 import { FIVE_ROLES, ROLE_METADATA, normalizeToCanonicalRole, CanonicalRole } from '../lib/rbac';
 import { invalidateAdminCaches, useAdminUsers } from '../hooks/useDashboardQueries';
+import {
+  computeVerificationExpiresAt,
+  purgeExpiredUnverifiedUsers,
+  sendAccountVerificationLink,
+} from '../lib/verificationService';
 import { ShimmerBlock } from './ui/DashboardSuspense';
 
 export interface UserManagementProps {
@@ -116,6 +121,25 @@ export const UserManagement: React.FC<UserManagementProps> = ({
     const timer = setTimeout(() => setFeedback(null), 4000);
     return () => clearTimeout(timer);
   }, [feedback]);
+
+  // Automatically sweep expired unverified users (older than 12 hours)
+  useEffect(() => {
+    if (!currentUser?.uid) return;
+    let active = true;
+    void purgeExpiredUnverifiedUsers(currentUser.uid)
+      .then(({ deletedCount }) => {
+        if (!active || deletedCount === 0) return;
+        invalidateAdminCaches(['users', 'overview']);
+        setFeedback({
+          type: 'success',
+          message: `Auto-removed ${deletedCount} expired unverified account${deletedCount === 1 ? '' : 's'} (12h limit elapsed).`,
+        });
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [currentUser?.uid]);
 
   const users = useMemo<ExtendedUser[]>(() => {
     const list = (rawUsers as ExtendedUser[]).slice();
@@ -315,7 +339,10 @@ export const UserManagement: React.FC<UserManagementProps> = ({
         const newUid = credential.user.uid;
         const fullName = `${formData.firstName.trim()} ${formData.lastName.trim()}`.trim();
 
+        await sendAccountVerificationLink(credential.user);
+
         await setDoc(doc(db, 'users', newUid), {
+          uid: newUid,
           id: newUid,
           firstName: formData.firstName.trim(),
           lastName: formData.lastName.trim(),
@@ -324,7 +351,10 @@ export const UserManagement: React.FC<UserManagementProps> = ({
           role: formData.role,
           phone: formData.phone.trim(),
           department: formData.department.trim(),
-          isActive: formData.isActive,
+          isActive: false,
+          status: 'pending_verification',
+          emailVerified: false,
+          verificationExpiresAt: computeVerificationExpiresAt(),
           createdAt: serverTimestamp(),
           updatedAt: serverTimestamp(),
         });
@@ -337,12 +367,12 @@ export const UserManagement: React.FC<UserManagementProps> = ({
           currentUser?.uid || 'admin',
           newUid,
           'user',
-          `Admin created user account ${formData.email} (${formData.role})`
+          `Admin created user account ${formData.email} (${formData.role}) with 12h email verification requirement`
         );
 
         setFeedback({
           type: 'success',
-          message: `Registered user ${fullName || formData.email}.`,
+          message: `Verification link sent to ${formData.email}. Account stays inactive until verified (expires in 12 hours).`,
         });
         invalidateAdminCaches(['users', 'overview']);
       } else if (modalMode === 'edit' && selectedUser?.id) {

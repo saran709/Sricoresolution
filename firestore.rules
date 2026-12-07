@@ -59,12 +59,14 @@ service cloud.firestore {
       return get(/databases/$(database)/documents/users/$(request.auth.uid)).data;
     }
 
-    // Verify account is not suspended or deactivated
+    // Verify account is active, verified (for new pending accounts), and not suspended
     function isAccountActive() {
       return isAuthenticated() && (
         !hasUserDoc() || (
           getUserData().get('isActive', true) != false &&
-          getUserData().get('status', 'active') != 'suspended'
+          getUserData().get('status', 'active') != 'suspended' &&
+          getUserData().get('status', 'active') != 'pending_verification' &&
+          (getUserData().get('emailVerified', true) != false || isVerifiedEmail())
         )
       );
     }
@@ -200,6 +202,8 @@ service cloud.firestore {
 
       // Self-registration is strictly limited to non-privileged roles (CLIENT or INTERN_STUDENT)
       // for BOTH `role` and `canonicalRole`, and forbids permission/limit override injection.
+      // Unverified email/password signups MUST be created inactive (`pending_verification`) until
+      // they complete email link verification within 12 hours.
       allow create: if isAdmin() || (
         isValidId(userId) &&
         isOwner(userId) &&
@@ -210,8 +214,19 @@ service cloud.firestore {
         incoming().get('canonicalRole', 'INTERN_STUDENT') in [
           'CLIENT', 'INTERN_STUDENT'
         ] &&
-        incoming().get('isActive', true) == true &&
-        incoming().get('status', 'active') == 'active' &&
+        (
+          (
+            isVerifiedEmail() &&
+            incoming().get('isActive', true) == true &&
+            incoming().get('status', 'active') == 'active'
+          ) ||
+          (
+            incoming().get('isActive', false) == false &&
+            incoming().get('status', '') == 'pending_verification' &&
+            incoming().get('emailVerified', false) == false &&
+            (!('verificationExpiresAt' in incoming()) || incoming().verificationExpiresAt is timestamp)
+          )
+        ) &&
         !('permissionOverrides' in incoming()) &&
         !('limitOverrides' in incoming()) &&
         !('accessExpirationDate' in incoming()) &&
@@ -221,8 +236,22 @@ service cloud.firestore {
         !('stipend' in incoming())
       );
 
-      // Non-admin users may only edit safe personal profile metadata and login timestamp.
+      // Owners may activate their own pending_verification account ONLY after verifying their email
+      // before the 12-hour verificationExpiresAt deadline; active verified owners may edit safe metadata.
       allow update: if isAdmin() || (
+        isValidId(userId) &&
+        isOwner(userId) &&
+        isVerifiedEmail() &&
+        existing().get('status', '') == 'pending_verification' &&
+        existing().get('isActive', false) == false &&
+        (!('verificationExpiresAt' in existing()) || existing().verificationExpiresAt > request.time) &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'isActive', 'status', 'emailVerified', 'verifiedAt', 'updatedAt'
+        ]) &&
+        incoming().get('isActive', false) == true &&
+        incoming().get('status', '') == 'active' &&
+        incoming().get('emailVerified', false) == true
+      ) || (
         isValidId(userId) &&
         isOwner(userId) &&
         isAccountActive() &&
@@ -233,8 +262,13 @@ service cloud.firestore {
         ])
       );
 
-      // Only ADMIN can delete user accounts.
-      allow delete: if isAdmin();
+      // ADMIN can delete any user; an unverified pending_verification owner can clean up their expired/unverified record.
+      allow delete: if isAdmin() || (
+        isValidId(userId) &&
+        isOwner(userId) &&
+        !isVerifiedEmail() &&
+        existing().get('status', '') == 'pending_verification'
+      );
     }
 
     // =========================================================================

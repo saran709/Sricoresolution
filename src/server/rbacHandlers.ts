@@ -466,9 +466,15 @@ async function resolveAuthoritativeUserContext(
     role = 'INTERN_STUDENT';
   }
 
+  const isPendingVerification =
+    String(userDoc?.status || '').toLowerCase() === 'pending_verification' ||
+    (userDoc?.emailVerified === false && !emailVerified) ||
+    (!userDoc && !emailVerified);
+
   const isActive =
     userDoc?.isActive !== false &&
-    String(userDoc?.status || 'active').toLowerCase() !== 'suspended';
+    String(userDoc?.status || 'active').toLowerCase() !== 'suspended' &&
+    !isPendingVerification;
 
   const configRolePerms = (
     (rbacConfigDoc?.rolePermissions as Record<string, Record<string, boolean>> | undefined)?.[

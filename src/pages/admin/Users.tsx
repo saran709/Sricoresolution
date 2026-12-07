@@ -44,6 +44,11 @@ import { useAuth } from '../../contexts/AuthContext';
 import { ConfirmModal } from '../../components/ui/ConfirmModal';
 import { useSearchParams } from 'react-router-dom';
 import { ShimmerBlock, ShimmerTableRows } from '../../components/ui/DashboardSuspense';
+import {
+  formatRemainingVerificationTime,
+  getVerificationExpiresAtMs,
+  purgeExpiredUnverifiedUsers,
+} from '../../lib/verificationService';
 
 interface CsvUserCandidate {
   id: string;
@@ -130,6 +135,25 @@ export default function Users() {
 
     return () => unsubscribe();
   }, []);
+
+  // Automatically remove unverified accounts past their 12-hour verification window
+  useEffect(() => {
+    if (!currentUser?.uid) return;
+    let active = true;
+    void purgeExpiredUnverifiedUsers(currentUser.uid)
+      .then(({ deletedCount }) => {
+        if (!active || deletedCount === 0) return;
+        invalidateAdminCaches(['users', 'overview']);
+        setFeedback({
+          message: `Automatically removed ${deletedCount} expired unverified account${deletedCount === 1 ? '' : 's'} (past 12-hour verification limit).`,
+          type: 'success',
+        });
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [currentUser?.uid]);
 
   const openAddModal = () => {
     setEditingUser(null);
@@ -1018,19 +1042,31 @@ GreenAgro,Enterprises,contact@greenagrotech.sample.in,+91 94440 88990,CLIENT,Cli
                       </span>
                     </td>
                     <td className="p-4">
-                      <button
-                        type="button"
-                        onClick={() => handleToggleStatus(u)}
-                        title="Click to toggle Active / Inactive status"
-                        className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium cursor-pointer transition-colors ${
-                          (u.isActive ?? true)
-                            ? 'bg-emerald-50 text-emerald-700 hover:bg-emerald-100 border border-emerald-200' 
-                            : 'bg-red-50 text-red-700 hover:bg-red-100 border border-red-200'
-                        }`}
-                      >
-                        <span className={`w-1.5 h-1.5 rounded-full ${(u.isActive ?? true) ? 'bg-emerald-500' : 'bg-red-500'}`}></span>
-                        {(u.isActive ?? true) ? 'Active' : 'Inactive'}
-                      </button>
+                      {u.status === 'pending_verification' ? (
+                        <div className="flex flex-col items-start gap-1">
+                          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-amber-50 text-amber-800 border border-amber-200">
+                            <span className="w-1.5 h-1.5 rounded-full bg-amber-500"></span>
+                            Pending Verification
+                          </span>
+                          <span className="text-[10px] font-mono text-slate-500">
+                            Expires in {formatRemainingVerificationTime(getVerificationExpiresAtMs(u))}
+                          </span>
+                        </div>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() => handleToggleStatus(u)}
+                          title="Click to toggle Active / Inactive status"
+                          className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium cursor-pointer transition-colors ${
+                            (u.isActive ?? true)
+                              ? 'bg-emerald-50 text-emerald-700 hover:bg-emerald-100 border border-emerald-200' 
+                              : 'bg-red-50 text-red-700 hover:bg-red-100 border border-red-200'
+                          }`}
+                        >
+                          <span className={`w-1.5 h-1.5 rounded-full ${(u.isActive ?? true) ? 'bg-emerald-500' : 'bg-red-500'}`}></span>
+                          {(u.isActive ?? true) ? 'Active' : 'Inactive'}
+                        </button>
+                      )}
                     </td>
                     <td className="p-4 text-right">
                       <div className="flex items-center justify-end gap-1.5">

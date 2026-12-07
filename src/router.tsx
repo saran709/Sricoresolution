@@ -63,6 +63,7 @@ const EditorialPolicy = lazyWithRetry(() => import('./pages/EditorialPolicy'));
 // Auth Pages
 const Login = lazyWithRetry(() => import('./pages/auth/Login'));
 const Register = lazyWithRetry(() => import('./pages/auth/Register'));
+const VerifyEmail = lazyWithRetry(() => import('./pages/auth/VerifyEmail'));
 const Setup = lazyWithRetry(() => import('./pages/auth/Setup'));
 const ForgotPassword = lazyWithRetry(() => import('./pages/auth/ForgotPassword'));
 const Unauthorized = lazyWithRetry(() => import('./pages/auth/Unauthorized'));
@@ -187,6 +188,7 @@ export function AppRouter() {
             {/* Auth Routes */}
             <Route path="login" element={<Login />} />
             <Route path="register" element={<Register />} />
+            <Route path="verify-email" element={<VerifyEmail />} />
             <Route path="setup" element={<Setup />} />
             <Route path="forgot-password" element={<ForgotPassword />} />
             <Route path="unauthorized" element={<Unauthorized />} />

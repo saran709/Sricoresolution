@@ -20,7 +20,14 @@ export const PrivateRoute: React.FC<PrivateRouteProps> = ({
   requireAdmin = false,
   redirectTo = '/login',
 }) => {
-  const { currentUser, userProfile, loading, profileLoading } = useAuth();
+  const {
+    currentUser,
+    userProfile,
+    loading,
+    profileLoading,
+    isEmailVerified,
+    isAccountActivated,
+  } = useAuth();
   const { suspended, expired, limits } = useRBAC();
   const location = useLocation();
 
@@ -30,7 +37,10 @@ export const PrivateRoute: React.FC<PrivateRouteProps> = ({
 
   const userCanonical = normalizeToCanonicalRole(userProfile?.role);
   const canPrefetch = Boolean(
-    currentUser?.uid && userProfile && (userCanonical === 'ADMIN' || (!suspended && !expired))
+    currentUser?.uid &&
+      userProfile &&
+      isAccountActivated &&
+      (userCanonical === 'ADMIN' || (!suspended && !expired))
   );
 
   // Warm TanStack Query cache for RBAC, sidebar config, and role data while lazy child chunks resolve
@@ -43,7 +53,7 @@ export const PrivateRoute: React.FC<PrivateRouteProps> = ({
     });
   }, [canPrefetch, userCanonical, userProfile]);
 
-  if (loading || (effectiveRoles && effectiveRoles.length > 0 && profileLoading)) {
+  if (loading || (currentUser && profileLoading)) {
     return (
       <div
         role="status"
@@ -62,8 +72,17 @@ export const PrivateRoute: React.FC<PrivateRouteProps> = ({
     return <Navigate to={redirectTo} state={{ from: location }} replace />;
   }
 
-  // Block suspended accounts or expired access dates (except ADMIN)
-  if (userCanonical !== 'ADMIN' && (suspended || expired)) {
+  // Block all workspace features until email verification completes and account is active
+  if (
+    !isEmailVerified ||
+    userProfile?.status === 'pending_verification' ||
+    (userProfile?.emailVerified === false && !currentUser.emailVerified)
+  ) {
+    return <Navigate to="/verify-email" state={{ from: location }} replace />;
+  }
+
+  // Block suspended, inactive, or expired accounts (except ADMIN)
+  if (userCanonical !== 'ADMIN' && (suspended || expired || !isAccountActivated)) {
     return (
       <div className="flex h-screen w-full items-center justify-center bg-slate-50 dark:bg-slate-950 p-6">
         <div className="max-w-md w-full bg-white dark:bg-slate-900 border border-rose-200 dark:border-rose-800/70 rounded-2xl p-6 shadow-xl text-center space-y-3">

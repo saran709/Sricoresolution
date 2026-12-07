@@ -21,6 +21,10 @@ export interface User {
   createdAt: any;
   updatedAt: any;
   isActive: boolean;
+  status?: 'active' | 'pending_verification' | 'suspended' | 'inactive' | string;
+  emailVerified?: boolean;
+  verificationExpiresAt?: any;
+  verifiedAt?: any;
   permissionOverrides?: Record<string, boolean>;
   limitOverrides?: Record<string, any>;
 }

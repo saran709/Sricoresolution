@@ -6,6 +6,7 @@ import {
 } from 'firebase/auth';
 import { doc, getDoc, serverTimestamp, setDoc } from 'firebase/firestore';
 import { auth, db, googleProvider } from './firebase';
+import { computeVerificationExpiresAt } from './verificationService';
 
 const PENDING_GOOGLE_SIGNUP_ROLE_KEY = 'sricore_pending_google_role';
 
@@ -34,6 +35,9 @@ export async function ensureGoogleUserDocument(
     const userRef = doc(db, 'users', user.uid);
     const existingSnap = await getDoc(userRef);
     if (!existingSnap.exists()) {
+      const isVerified =
+        Boolean(user.emailVerified) ||
+        Boolean(user.providerData?.some((p) => p.providerId === 'google.com'));
       await setDoc(
         userRef,
         {
@@ -45,8 +49,12 @@ export async function ensureGoogleUserDocument(
           canonicalRole: assignedRole,
           createdAt: serverTimestamp(),
           updatedAt: serverTimestamp(),
-          isActive: true,
-          status: 'active',
+          isActive: isVerified,
+          status: isVerified ? 'active' : 'pending_verification',
+          emailVerified: isVerified,
+          ...(isVerified
+            ? { verifiedAt: serverTimestamp() }
+            : { verificationExpiresAt: computeVerificationExpiresAt() }),
         },
         { merge: true }
       );
@@ -56,6 +64,9 @@ export async function ensureGoogleUserDocument(
         {
           role: 'ADMINISTRATOR',
           canonicalRole: 'ADMIN',
+          isActive: true,
+          status: 'active',
+          emailVerified: true,
           updatedAt: serverTimestamp(),
         },
         { merge: true }

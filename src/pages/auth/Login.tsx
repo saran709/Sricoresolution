@@ -1,15 +1,22 @@
 import React, { useEffect, useState } from 'react';
 import { Link, useNavigate, useLocation } from 'react-router-dom';
 import { signInWithEmailAndPassword } from 'firebase/auth';
-import { auth } from '../../lib/firebase';
+import { doc, getDoc } from 'firebase/firestore';
+import { auth, db } from '../../lib/firebase';
 import { signInWithGoogleResilient } from '../../lib/googleAuth';
 import { useAuth } from '../../contexts/AuthContext';
+import {
+  deleteExpiredUnverifiedCurrentUser,
+  isProfilePendingVerification,
+  isUnverifiedAccountExpired,
+  verifyAndActivateAccount,
+} from '../../lib/verificationService';
 import { Input } from '../../components/ui/Input';
 import { Button } from '../../components/ui/Button';
 import { Eye, EyeOff, AlertCircle, ArrowRight, Info } from 'lucide-react';
 
 export default function Login() {
-  const { currentUser, isAdmin, loading: authLoading } = useAuth();
+  const { currentUser, isAdmin, isAccountActivated, loading: authLoading, profileLoading } = useAuth();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
@@ -22,11 +29,15 @@ export default function Login() {
 
   // Avoid showing the sign-in form to users who are already signed in
   useEffect(() => {
-    if (!authLoading && currentUser) {
+    if (!authLoading && !profileLoading && currentUser) {
+      if (!isAccountActivated) {
+        navigate('/verify-email', { replace: true });
+        return;
+      }
       const target = location.state?.from?.pathname || (isAdmin ? '/admin' : '/dashboard');
       navigate(target, { replace: true });
     }
-  }, [authLoading, currentUser, isAdmin, navigate, location.state]);
+  }, [authLoading, profileLoading, currentUser, isAccountActivated, isAdmin, navigate, location.state]);
 
   const formatAuthError = (err: any) => {
     const code = err?.code || '';
@@ -89,7 +100,36 @@ export default function Login() {
 
     setLoading(true);
     try {
-      await signInWithEmailAndPassword(auth, email.trim(), password);
+      const credential = await signInWithEmailAndPassword(auth, email.trim(), password);
+      const user = credential.user;
+      await user.reload();
+
+      const snap = await getDoc(doc(db, 'users', user.uid));
+      const profileData = snap.exists() ? snap.data() : null;
+
+      if (!user.emailVerified && isProfilePendingVerification(profileData, user)) {
+        if (isUnverifiedAccountExpired(profileData, user)) {
+          await deleteExpiredUnverifiedCurrentUser(user);
+          setError(
+            'Your 12-hour email verification window expired, and your unverified account was automatically removed from the database. Please register again.'
+          );
+          return;
+        }
+        navigate('/verify-email', { replace: true });
+        return;
+      }
+
+      if (user.emailVerified && profileData?.status === 'pending_verification') {
+        const result = await verifyAndActivateAccount(user);
+        if (result.expired) {
+          await deleteExpiredUnverifiedCurrentUser(user);
+          setError(
+            'Your 12-hour verification window expired before activation. Your unverified account was removed. Please register again.'
+          );
+          return;
+        }
+      }
+
       navigate(from, { replace: true });
     } catch (err: any) {
       console.error('Login error:', err);
