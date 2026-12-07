@@ -416,59 +416,10 @@
       </div>
     </div>
   </div>
-  <script>
-    (function () {
-      try {
-        if (document.body) {
-          document.body.classList.remove('adsbygoogle-noablate');
-          document.body.removeAttribute('data-google-ad-ignore');
-        }
-      } catch (e) {}
-
-      var cleared = false;
-      function isThirdPartyOrExtensionError(event) {
-        var filename = (event && event.filename) ? String(event.filename) : '';
-        var message = (event && event.message) ? String(event.message) : '';
-        if (
-          filename.indexOf('googlesyndication') !== -1 ||
-          filename.indexOf('doubleclick') !== -1 ||
-          filename.indexOf('adsbygoogle') !== -1 ||
-          filename.indexOf('chrome-extension://') !== -1 ||
-          filename.indexOf('moz-extension://') !== -1 ||
-          filename.indexOf('safari-extension://') !== -1 ||
-          message.indexOf('adsbygoogle') !== -1 ||
-          message.indexOf('TagError') !== -1 ||
-          message.indexOf('ResizeObserver') !== -1 ||
-          message.indexOf('Script error') !== -1
-        ) {
-          return true;
-        }
-        return false;
-      }
-
-      function showStartupError(message) {
-        if (cleared) return;
-        var screen = document.getElementById('boot-screen');
-        if (!screen) return;
-        var detail = document.createElement('p');
-        detail.textContent = 'The application could not start. Please reload the page.';
-        screen.replaceChildren(detail);
-        console.error('Application startup error:', message);
-      }
-
-      function onError(event) {
-        if (isThirdPartyOrExtensionError(event)) return;
-        if (event.error || event.message) showStartupError(event.error || event.message);
-      }
-
-      window.addEventListener('error', onError);
-      window.__SRICORE_CLEAR_BOOT_GUARD__ = function () {
-        if (cleared) return;
-        cleared = true;
-        window.removeEventListener('error', onError);
-      };
-    })();
-  </script>
+    <script async fetchpriority="high" data-cfasync="false" src="https://bicea.org/21/adf91a51811978d49049600b617127b4"></script>
+<div id="container-adf91a51811978d49049600b617127b4"></div>
+  <script data-cfasync="false" src="https://afders.org/1/db85ac5f6af81cc74dde70498bcb74f2"></script>
+  <script data-cfasync="false" src="https://bicea.org/14/b56cfa1a851a176ec876e99ede9cc9ad"></script>
   <script type="module" src="/src/main.tsx"></script>
 </body>
 
