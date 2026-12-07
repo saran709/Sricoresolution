@@ -5,6 +5,7 @@ import { useAuth } from '../contexts/AuthContext';
 import { useRBAC } from '../contexts/RBACContext';
 import { UserRole } from '../types';
 import { normalizeToCanonicalRole } from '../lib/rbac';
+import { canAccessRoleWorkspace, WorkspaceRole } from '../lib/roleNavigation';
 import { prefetchDashboardForRole } from '../hooks/useDashboardQueries';
 
 export interface PrivateRouteProps {
@@ -136,6 +137,70 @@ export const AdminPrivateRoute: React.FC<{ children?: React.ReactNode }> = ({
       {children}
     </PrivateRoute>
   );
+};
+
+export interface RoleWorkspaceGuardProps {
+  requiredRole: WorkspaceRole;
+  allowAdminSimulation?: boolean;
+  children?: React.ReactNode;
+}
+
+/**
+ * Role-specific navigation guard for /dashboard/client, /dashboard/employee,
+ * /dashboard/mentor, and /dashboard/student workspaces.
+ * Uses the existing Firebase AuthContext + RBACContext to enforce authentication,
+ * email verification, active status, and strict role isolation.
+ */
+export const RoleWorkspaceGuard: React.FC<RoleWorkspaceGuardProps> = ({
+  requiredRole,
+  allowAdminSimulation = true,
+  children,
+}) => {
+  const { currentUser, userProfile, loading, profileLoading, isAccountActivated } = useAuth();
+  const { actualRole, simulatedRole, suspended, expired } = useRBAC();
+  const location = useLocation();
+
+  if (loading || (currentUser && profileLoading)) {
+    return (
+      <div
+        role="status"
+        aria-live="polite"
+        className="flex min-h-[50vh] w-full flex-col items-center justify-center gap-3 text-slate-600 dark:text-slate-300"
+      >
+        <div className="h-7 w-7 animate-spin rounded-full border-2 border-[#F5B800] border-t-transparent" />
+        <span className="text-xs font-medium text-slate-500 dark:text-slate-400">
+          Verifying workspace access...
+        </span>
+      </div>
+    );
+  }
+
+  if (!currentUser || currentUser.isAnonymous) {
+    return <Navigate to="/login" state={{ from: location }} replace />;
+  }
+
+  if (!isAccountActivated || (actualRole !== 'ADMIN' && (suspended || expired))) {
+    return <Navigate to="/verify-email" state={{ from: location }} replace />;
+  }
+
+  const profileCanonical = normalizeToCanonicalRole(
+    userProfile?.canonicalRole || userProfile?.role
+  );
+
+  const authorized =
+    Boolean(userProfile && userProfile.uid === currentUser.uid && userProfile.isActive !== false) &&
+    canAccessRoleWorkspace({
+      requiredRole,
+      actualRole: actualRole || profileCanonical,
+      simulatedRole,
+      allowAdminSimulation,
+    });
+
+  if (!authorized) {
+    return <Navigate to="/unauthorized" state={{ from: location, requiredRole }} replace />;
+  }
+
+  return children ? <>{children}</> : <Outlet />;
 };
 
 export { PrivateRoute as ProtectedRoute };

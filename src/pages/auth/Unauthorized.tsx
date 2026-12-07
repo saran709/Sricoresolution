@@ -1,16 +1,20 @@
 import React from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
 import { Container } from '../../components/ui/Container';
 import { Button } from '../../components/ui/Button';
 import { ShieldAlert, ArrowRight, LifeBuoy } from 'lucide-react';
 import { useAuth } from '../../contexts/AuthContext';
 import { useRBAC } from '../../contexts/RBACContext';
 import { ROLE_METADATA } from '../../lib/rbac';
+import { getRoleDashboardBasePath, WorkspaceRole } from '../../lib/roleNavigation';
 
 export default function Unauthorized() {
   const { currentUser } = useAuth();
   const { activeRole, actualRole } = useRBAC();
-  const primaryPortalPath = actualRole === 'ADMIN' ? '/admin' : '/dashboard';
+  const location = useLocation();
+  const state = (location.state || {}) as { requiredRole?: WorkspaceRole };
+  const primaryPortalPath =
+    actualRole === 'ADMIN' ? '/admin' : getRoleDashboardBasePath(activeRole);
 
   return (
     <div className="min-h-[80vh] flex items-center justify-center bg-slate-50 dark:bg-slate-950 py-12 transition-colors">
@@ -42,6 +46,14 @@ export default function Unauthorized() {
                   {ROLE_METADATA[activeRole].label}
                 </strong>
               </p>
+              {state.requiredRole && (
+                <p className="text-slate-500 dark:text-slate-400">
+                  Required Workspace Role:{' '}
+                  <strong className="text-rose-600 dark:text-rose-400">
+                    {ROLE_METADATA[state.requiredRole]?.label || state.requiredRole}
+                  </strong>
+                </p>
+              )}
             </div>
           )}
 

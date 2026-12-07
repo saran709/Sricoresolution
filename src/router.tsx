@@ -1,7 +1,11 @@
 import React, { Suspense } from 'react';
 import { Routes, Route } from 'react-router-dom';
 import { MainLayout } from './components/layout/MainLayout';
-import { PrivateRoute, AdminPrivateRoute } from './components/PrivateRoute';
+import {
+  PrivateRoute,
+  AdminPrivateRoute,
+  RoleWorkspaceGuard,
+} from './components/PrivateRoute';
 import { PagePlaceholder } from './components/ui/PagePlaceholder';
 import { ScrollToTop } from './components/layout/ScrollToTop';
 import {
@@ -167,6 +171,46 @@ export function AppRouter() {
             }
           >
             <Route index element={<Dashboard />} />
+            <Route
+              path="client/*"
+              element={
+                <RoleWorkspaceGuard requiredRole="CLIENT">
+                  <Dashboard forcedRole="CLIENT" />
+                </RoleWorkspaceGuard>
+              }
+            />
+            <Route
+              path="employee/*"
+              element={
+                <RoleWorkspaceGuard requiredRole="EMPLOYEE">
+                  <Dashboard forcedRole="EMPLOYEE" />
+                </RoleWorkspaceGuard>
+              }
+            />
+            <Route
+              path="mentor/*"
+              element={
+                <RoleWorkspaceGuard requiredRole="MENTOR">
+                  <Dashboard forcedRole="MENTOR" />
+                </RoleWorkspaceGuard>
+              }
+            />
+            <Route
+              path="student/*"
+              element={
+                <RoleWorkspaceGuard requiredRole="INTERN_STUDENT">
+                  <Dashboard forcedRole="INTERN_STUDENT" />
+                </RoleWorkspaceGuard>
+              }
+            />
+            <Route
+              path="intern/*"
+              element={
+                <RoleWorkspaceGuard requiredRole="INTERN_STUDENT">
+                  <Dashboard forcedRole="INTERN_STUDENT" />
+                </RoleWorkspaceGuard>
+              }
+            />
             <Route path="*" element={<Dashboard />} />
           </Route>
 

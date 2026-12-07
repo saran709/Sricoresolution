@@ -39,6 +39,10 @@ import {
   SidebarItem,
 } from '../lib/sidebarConfig';
 import {
+  resolveRoleFromDashboardPath,
+  WORKSPACE_ROLE_PATHS,
+} from '../lib/roleNavigation';
+import {
   invalidateAdminCaches,
   prefetchDashboardForRole,
   prefetchSidebarNavigation,
@@ -95,14 +99,21 @@ export function UnifiedSidebarLayout({ children }: AdminDashboardProps) {
 
   const isAdminRoute = location.pathname.startsWith('/admin');
   const isAdminUser = actualRole === 'ADMIN';
+  const pathTargetRole = resolveRoleFromDashboardPath(location.pathname);
   const effectiveRole: CanonicalRole =
-    activeRole || normalizeToCanonicalRole(userProfile?.role);
+    pathTargetRole ||
+    activeRole ||
+    normalizeToCanonicalRole(userProfile?.role);
   const isSimulatingNonAdmin = Boolean(
     isAdminRoute && simulatedRole && simulatedRole !== 'ADMIN'
   );
 
   const currentTab = searchParams.get('tab') || 'overview';
-  const baseDashboardPath = isAdminRoute ? '/admin' : '/dashboard';
+  const baseDashboardPath = isAdminRoute
+    ? '/admin'
+    : pathTargetRole
+    ? WORKSPACE_ROLE_PATHS[pathTargetRole]
+    : '/dashboard';
 
   // Prefetch dashboard data, RBAC configuration, and role-based sidebar menus proactively
   useEffect(() => {

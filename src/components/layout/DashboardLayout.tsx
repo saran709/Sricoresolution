@@ -13,3 +13,7 @@ export type {
   SidebarItem,
   SidebarCategory,
 } from '../AdminDashboard';
+export {
+  DashboardShell,
+  type DashboardShellProps,
+} from '../dashboard/DashboardShell';

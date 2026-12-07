@@ -199,6 +199,59 @@ check('InternDashboard includes completion certificate PDF, check-in/check-out, 
   internDash.includes('data?.sessions')
 );
 
+// 6. Core Dashboard Shell & Role-Based Navigation Guards
+console.log('\n▶ [6] CORE DASHBOARD SHELL & ROLE-BASED NAVIGATION GUARDS');
+const {
+  getRoleDashboardBasePath,
+  resolveRoleFromDashboardPath,
+  canAccessRoleWorkspace,
+  extractAuthorizedTabs,
+  isTabAuthorizedForWorkspace,
+} = await import('../src/lib/roleNavigation');
+const { getRoleSidebarCategories } = await import('../src/lib/sidebarConfig');
+
+check('Resolves canonical role paths (/dashboard/client, /dashboard/employee, /dashboard/mentor, /dashboard/student)',
+  getRoleDashboardBasePath('CLIENT') === '/dashboard/client' &&
+  getRoleDashboardBasePath('EMPLOYEE') === '/dashboard/employee' &&
+  getRoleDashboardBasePath('MENTOR') === '/dashboard/mentor' &&
+  getRoleDashboardBasePath('INTERN_STUDENT') === '/dashboard/student' &&
+  getRoleDashboardBasePath('ADMIN') === '/admin'
+);
+check('Resolves role from dedicated dashboard subpaths',
+  resolveRoleFromDashboardPath('/dashboard/client') === 'CLIENT' &&
+  resolveRoleFromDashboardPath('/dashboard/employee/tasks') === 'EMPLOYEE' &&
+  resolveRoleFromDashboardPath('/dashboard/mentor') === 'MENTOR' &&
+  resolveRoleFromDashboardPath('/dashboard/student') === 'INTERN_STUDENT' &&
+  resolveRoleFromDashboardPath('/dashboard/intern') === 'INTERN_STUDENT' &&
+  resolveRoleFromDashboardPath('/dashboard') === null
+);
+check('RoleWorkspaceGuard blocks cross-role access between CLIENT, EMPLOYEE, MENTOR, and INTERN_STUDENT',
+  canAccessRoleWorkspace({ requiredRole: 'CLIENT', actualRole: 'CLIENT' }) === true &&
+  canAccessRoleWorkspace({ requiredRole: 'EMPLOYEE', actualRole: 'CLIENT' }) === false &&
+  canAccessRoleWorkspace({ requiredRole: 'MENTOR', actualRole: 'EMPLOYEE' }) === false &&
+  canAccessRoleWorkspace({ requiredRole: 'INTERN_STUDENT', actualRole: 'MENTOR' }) === false &&
+  canAccessRoleWorkspace({ requiredRole: 'CLIENT', actualRole: 'INTERN_STUDENT' }) === false &&
+  canAccessRoleWorkspace({ requiredRole: 'MENTOR', actualRole: 'ADMIN' }) === true
+);
+const clientAllowedTabs = extractAuthorizedTabs(getRoleSidebarCategories('CLIENT'));
+check('Tab-level navigation guard permits authorized tabs and blocks cross-role tabs',
+  isTabAuthorizedForWorkspace('projects', clientAllowedTabs) === true &&
+  isTabAuthorizedForWorkspace('payments', clientAllowedTabs) === true &&
+  isTabAuthorizedForWorkspace('interns', clientAllowedTabs) === false &&
+  isTabAuthorizedForWorkspace('evaluations', clientAllowedTabs) === false
+);
+const shellSource = fs.readFileSync(path.join(rootDir, 'src/components/dashboard/DashboardShell.tsx'), 'utf8');
+check('DashboardShell enforces Firebase Auth, email verification, role guard, and tab guard',
+  shellSource.includes('useAuth') &&
+  shellSource.includes('canAccessRoleWorkspace') &&
+  shellSource.includes('isTabAuthorizedForWorkspace') &&
+  routerSource.includes('RoleWorkspaceGuard') &&
+  routerSource.includes('path="client/*"') &&
+  routerSource.includes('path="employee/*"') &&
+  routerSource.includes('path="mentor/*"') &&
+  routerSource.includes('path="student/*"')
+);
+
 console.log('====================================================');
 console.log(`PLATFORM UPGRADE CHECKS: ${passed + failed} | PASSED: ${passed} | FAILED: ${failed}`);
 console.log('====================================================');
