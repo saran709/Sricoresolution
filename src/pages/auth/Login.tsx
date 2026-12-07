@@ -3,7 +3,11 @@ import { Link, useNavigate, useLocation } from 'react-router-dom';
 import { signInWithEmailAndPassword } from 'firebase/auth';
 import { doc, getDoc } from 'firebase/firestore';
 import { auth, db } from '../../lib/firebase';
-import { signInWithGoogleResilient } from '../../lib/googleAuth';
+import {
+  canUseRedirectFallback,
+  signInWithGoogleRedirectFallback,
+  signInWithGoogleResilient,
+} from '../../lib/googleAuth';
 import { useAuth } from '../../contexts/AuthContext';
 import {
   deleteExpiredUnverifiedCurrentUser,
@@ -21,6 +25,7 @@ export default function Login() {
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState('');
+  const [showRedirectFallback, setShowRedirectFallback] = useState(false);
   const [loading, setLoading] = useState(false);
   const navigate = useNavigate();
   const location = useLocation();
@@ -43,7 +48,11 @@ export default function Login() {
     const code = err?.code || '';
     switch (code) {
       case 'auth/popup-blocked':
-        return 'Your browser blocked the Google sign-in popup window. Please allow popups for this site in your browser address bar and click "Sign in with Google" again.';
+        return 'Your browser or ad blocker blocked the Google sign-in popup window. Allow popups for this site, use full-page Google sign-in below, or sign in with your email and password.';
+      case 'auth/internal-error':
+        return 'A browser extension or ad blocker interrupted the Google sign-in popup. Try full-page Google sign-in below or sign in with your email and password.';
+      case 'auth/web-storage-unsupported':
+        return 'Your browser privacy settings are blocking sign-in storage. Enable cookies/site storage for this domain or try Email & Password sign-in.';
       case 'auth/cancelled-popup-request':
         return 'Another Google sign-in request is already open. Please complete or close that window.';
       case 'auth/unauthorized-domain':
@@ -61,7 +70,7 @@ export default function Login() {
       case 'auth/operation-not-allowed':
         return 'Email and password sign-in is currently unavailable. Try Google sign-in or contact support.';
       case 'auth/network-request-failed':
-        return 'Unable to reach the sign-in service. Check your internet connection and try again.';
+        return 'Unable to reach the sign-in service. Check your internet connection or verify that your ad blocker is not blocking Google authentication requests.';
       default:
         return err?.message || 'Unable to sign in right now. Please try again.';
     }
@@ -72,6 +81,7 @@ export default function Login() {
       // Initiate popup/redirect BEFORE setting React state so the browser user-gesture token is preserved
       const signInPromise = signInWithGoogleResilient();
       setError('');
+      setShowRedirectFallback(false);
       setLoading(true);
       const { redirecting } = await signInPromise;
       if (!redirecting) {
@@ -79,8 +89,15 @@ export default function Login() {
       }
     } catch (err: any) {
       console.error('Google sign-in error:', err);
-      if (err?.code === 'auth/popup-closed-by-user') {
-        setError('Google sign-in window was closed before completing. Click the button above whenever you are ready.');
+      const code = String(err?.code || '');
+      if (
+        canUseRedirectFallback() &&
+        ['auth/popup-blocked', 'auth/internal-error', 'auth/popup-closed-by-user'].includes(code)
+      ) {
+        setShowRedirectFallback(true);
+      }
+      if (code === 'auth/popup-closed-by-user') {
+        setError('Google sign-in window was closed before completing. If an ad blocker closed it automatically, use full-page Google sign-in or sign in with email below.');
       } else {
         setError(formatAuthError(err));
       }
@@ -89,9 +106,22 @@ export default function Login() {
     }
   };
 
+  const handleGoogleRedirectSignIn = async () => {
+    setError('');
+    setLoading(true);
+    try {
+      await signInWithGoogleRedirectFallback();
+    } catch (err: any) {
+      console.error('Google redirect sign-in error:', err);
+      setError(formatAuthError(err));
+      setLoading(false);
+    }
+  };
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError('');
+    setShowRedirectFallback(false);
 
     if (!email.trim() || !password) {
       setError('Please enter both your email address and password.');
@@ -102,10 +132,21 @@ export default function Login() {
     try {
       const credential = await signInWithEmailAndPassword(auth, email.trim(), password);
       const user = credential.user;
-      await user.reload();
 
-      const snap = await getDoc(doc(db, 'users', user.uid));
-      const profileData = snap.exists() ? snap.data() : null;
+      // Guard reload and Firestore profile fetch so adblocker interference cannot break an already-verified sign-in
+      try {
+        await user.reload();
+      } catch {
+        // Proceed with the authenticated credential
+      }
+
+      let profileData: Record<string, any> | null = null;
+      try {
+        const snap = await getDoc(doc(db, 'users', user.uid));
+        profileData = snap.exists() ? snap.data() : null;
+      } catch {
+        profileData = null;
+      }
 
       if (!user.emailVerified && isProfilePendingVerification(profileData, user)) {
         if (isUnverifiedAccountExpired(profileData, user)) {
@@ -120,13 +161,17 @@ export default function Login() {
       }
 
       if (user.emailVerified && profileData?.status === 'pending_verification') {
-        const result = await verifyAndActivateAccount(user);
-        if (result.expired) {
-          await deleteExpiredUnverifiedCurrentUser(user);
-          setError(
-            'Your 12-hour verification window expired before activation. Your unverified account was removed. Please register again.'
-          );
-          return;
+        try {
+          const result = await verifyAndActivateAccount(user);
+          if (result.expired) {
+            await deleteExpiredUnverifiedCurrentUser(user);
+            setError(
+              'Your 12-hour verification window expired before activation. Your unverified account was removed. Please register again.'
+            );
+            return;
+          }
+        } catch {
+          // Allow AuthContext to retry activation in the background
         }
       }
 
@@ -173,9 +218,21 @@ export default function Login() {
         </div>
 
         {error && (
-          <div className="flex items-start gap-2 bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-800/60 text-red-700 dark:text-red-300 px-4 py-3 rounded-lg text-sm">
-            <AlertCircle className="w-5 h-5 flex-shrink-0 mt-0.5" />
-            <span>{error}</span>
+          <div className="space-y-2.5 bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-800/60 text-red-700 dark:text-red-300 px-4 py-3 rounded-lg text-sm">
+            <div className="flex items-start gap-2">
+              <AlertCircle className="w-5 h-5 flex-shrink-0 mt-0.5" />
+              <span>{error}</span>
+            </div>
+            {showRedirectFallback && (
+              <button
+                type="button"
+                onClick={handleGoogleRedirectSignIn}
+                disabled={loading}
+                className="text-xs font-semibold underline text-amber-800 dark:text-[#F5B800] hover:opacity-80 cursor-pointer"
+              >
+                Continue with full-page Google sign-in instead
+              </button>
+            )}
           </div>
         )}
 

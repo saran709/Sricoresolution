@@ -5,7 +5,11 @@
   "outputDirectory": "dist",
   "rewrites": [
     {
-      "source": "/((?!api/).*)",
+      "source": "/__/auth/:path*",
+      "destination": "https://sri-core-solutions.firebaseapp.com/__/auth/:path*"
+    },
+    {
+      "source": "/((?!api/|__/auth/).*)",
       "destination": "/index.html"
     }
   ],
@@ -55,6 +59,10 @@
         {
           "key": "X-XSS-Protection",
           "value": "1; mode=block"
+        },
+        {
+          "key": "Cross-Origin-Opener-Policy",
+          "value": "same-origin-allow-popups"
         }
       ]
     },

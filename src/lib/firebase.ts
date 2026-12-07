@@ -10,30 +10,67 @@ import {
   doc,
   getDocFromServer,
 } from "firebase/firestore";
-import { getAuth, GoogleAuthProvider } from "firebase/auth";
+import {
+  getAuth,
+  initializeAuth,
+  indexedDBLocalPersistence,
+  browserLocalPersistence,
+  browserSessionPersistence,
+  inMemoryPersistence,
+  browserPopupRedirectResolver,
+  GoogleAuthProvider,
+  Auth,
+} from "firebase/auth";
 import { getStorage } from "firebase/storage";
 
 import appletConfig from "../../firebase-applet-config.json";
 
+function resolveAuthDomain(): string {
+  const configuredDomain =
+    appletConfig.authDomain || import.meta.env.VITE_FIREBASE_AUTH_DOMAIN;
+
+  if (
+    typeof window !== "undefined" &&
+    import.meta.env.VITE_FIREBASE_SAME_ORIGIN_AUTH_DOMAIN === "true" &&
+    window.location.protocol === "https:" &&
+    window.location.hostname !== "localhost" &&
+    !window.location.hostname.endsWith(".local")
+  ) {
+    return window.location.host;
+  }
+
+  return configuredDomain;
+}
+
 export const firebaseConfig = {
   apiKey: appletConfig.apiKey || import.meta.env.VITE_FIREBASE_API_KEY,
-  authDomain: appletConfig.authDomain || import.meta.env.VITE_FIREBASE_AUTH_DOMAIN,
+  authDomain: resolveAuthDomain(),
   projectId: appletConfig.projectId || import.meta.env.VITE_FIREBASE_PROJECT_ID,
   storageBucket: appletConfig.storageBucket || import.meta.env.VITE_FIREBASE_STORAGE_BUCKET,
   messagingSenderId: appletConfig.messagingSenderId || import.meta.env.VITE_FIREBASE_MESSAGING_SENDER_ID,
   appId: appletConfig.appId || import.meta.env.VITE_FIREBASE_APP_ID,
-  measurementId: appletConfig.measurementId,
   firestoreDatabaseId: appletConfig.firestoreDatabaseId || "(default)"
 };
 
+// Runtime config deliberately excludes measurementId so ad-blockers / tracking
+// protection shields never flag core Firebase initialization as analytics.
+const runtimeFirebaseConfig = {
+  apiKey: firebaseConfig.apiKey,
+  authDomain: firebaseConfig.authDomain,
+  projectId: firebaseConfig.projectId,
+  storageBucket: firebaseConfig.storageBucket,
+  messagingSenderId: firebaseConfig.messagingSenderId,
+  appId: firebaseConfig.appId,
+};
+
 // Initialize Firebase App
-const app = getApps().length === 0 ? initializeApp(firebaseConfig) : getApp();
+const app = getApps().length === 0 ? initializeApp(runtimeFirebaseConfig) : getApp();
 
 // Initialize Firestore with resilient connection settings:
-// - experimentalAutoDetectLongPolling automatically switches to HTTP long-polling when streaming WebChannel is blocked by proxy/iframe
+// - experimentalAutoDetectLongPolling automatically switches to HTTP long-polling when streaming WebChannel is blocked by proxy/iframe/adblockers
 // - persistentLocalCache with unlimited cache size keeps IndexedDB hydrated across tabs and reloads
 function initDb(): Firestore {
-  const databaseId = 
+  const databaseId =
     firebaseConfig.firestoreDatabaseId && firebaseConfig.firestoreDatabaseId !== "(default)"
       ? firebaseConfig.firestoreDatabaseId
       : undefined;
@@ -71,10 +108,30 @@ async function testConnection() {
     }
   }
 }
-void testConnection();
+void testConnection().catch(() => {});
 
-// Initialize Auth
-export const auth = getAuth(app);
+// Initialize Auth with multi-tier persistence fallback so authentication continues
+// working even when AdBlock / Brave Shields / strict privacy settings block IndexedDB or web storage.
+function initAuth(): Auth {
+  if (typeof window === "undefined") {
+    return getAuth(app);
+  }
+  try {
+    return initializeAuth(app, {
+      persistence: [
+        indexedDBLocalPersistence,
+        browserLocalPersistence,
+        browserSessionPersistence,
+        inMemoryPersistence,
+      ],
+      popupRedirectResolver: browserPopupRedirectResolver,
+    });
+  } catch {
+    return getAuth(app);
+  }
+}
+
+export const auth = initAuth();
 export const googleProvider = new GoogleAuthProvider();
 googleProvider.setCustomParameters({ prompt: 'select_account' });
 

@@ -106,6 +106,30 @@ if (adsTxtExists) {
   assert(adsTxt.includes('google.com, pub-5684687588450520, DIRECT, f08c47fec0942fa0'), 'ads.txt must contain the correct publisher declaration');
 }
 
+console.log('\n=== [7] TESTING ADBLOCK-RESILIENT AUTHENTICATION & GOOGLE ADS ISOLATION ===');
+const firebaseTs = fs.readFileSync(path.join(process.cwd(), 'src/lib/firebase.ts'), 'utf8');
+assert(firebaseTs.includes('initializeAuth'), 'firebase.ts must use initializeAuth with persistence fallback chain');
+assert(firebaseTs.includes('inMemoryPersistence'), 'firebase.ts must include inMemoryPersistence fallback for strict privacy/adblock shields');
+assert(firebaseTs.includes('experimentalAutoDetectLongPolling: true'), 'firebase.ts must enable experimentalAutoDetectLongPolling for blocked WebChannel streams');
+
+const authContextTs = fs.readFileSync(path.join(process.cwd(), 'src/contexts/AuthContext.tsx'), 'utf8');
+assert(authContextTs.includes('fallbackHydrateWhenStreamBlocked'), 'AuthContext.tsx must fall back cleanly when Firestore onSnapshot is blocked by ad blockers');
+assert(authContextTs.includes('buildInMemoryFallbackRaw'), 'AuthContext.tsx must provide an in-memory fallback profile when Firestore is unreachable');
+
+const googleAuthTs = fs.readFileSync(path.join(process.cwd(), 'src/lib/googleAuth.ts'), 'utf8');
+assert(googleAuthTs.includes('signInWithGoogleRedirectFallback'), 'googleAuth.ts must export explicit redirect fallback for adblock-blocked popups');
+assert(googleAuthTs.includes('auth/internal-error'), 'googleAuth.ts must handle adblock-induced auth/internal-error popup failures');
+
+const adGuardTs = fs.readFileSync(path.join(process.cwd(), 'src/hooks/useAdPolicyGuard.ts'), 'utf8');
+assert(adGuardTs.includes('scrubResidualAdElements'), 'useAdPolicyGuard.ts must scrub residual Google AdSense overlays on auth/dashboard routes');
+
+const appTsx = fs.readFileSync(path.join(process.cwd(), 'src/App.tsx'), 'utf8');
+assert(appTsx.includes('useAdPolicyGuard'), 'App.tsx must mount useAdPolicyGuard globally across all routes');
+
+const vercelJson = fs.readFileSync(path.join(process.cwd(), 'vercel.json'), 'utf8');
+assert(vercelJson.includes('Cross-Origin-Opener-Policy') && vercelJson.includes('same-origin-allow-popups'), 'vercel.json must set Cross-Origin-Opener-Policy: same-origin-allow-popups for OAuth popups');
+assert(vercelJson.includes('/__/auth/:path*'), 'vercel.json must include same-origin /__/auth/:path* Firebase auth rewrite');
+
 console.log(`\n========================================`);
 console.log(`TOTAL CHECKS: ${passed + failed} | PASSED: ${passed} | FAILED: ${failed}`);
 console.log(`========================================`);

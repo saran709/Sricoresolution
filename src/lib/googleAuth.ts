@@ -109,12 +109,37 @@ export function clearPendingGoogleSignupRole() {
   }
 }
 
+function isEmbeddedInIframe(): boolean {
+  try {
+    return window.self !== window.top;
+  } catch {
+    return true;
+  }
+}
+
+export function canUseRedirectFallback(): boolean {
+  if (typeof window === 'undefined') return false;
+  return !isEmbeddedInIframe();
+}
+
+/**
+ * Explicit full-page redirect sign-in for browsers where an AdBlocker or
+ * privacy shield intercepts OAuth popup windows.
+ */
+export async function signInWithGoogleRedirectFallback(options?: {
+  preferredRole?: PublicSignupRole;
+}): Promise<void> {
+  if (options?.preferredRole) {
+    savePendingGoogleSignupRole(options.preferredRole);
+  }
+  await signInWithRedirect(auth, googleProvider);
+}
+
 /**
  * Initiates Google Sign-In synchronously on the user click event using `signInWithPopup`
  * (using the pre-initialized `googleProvider` so the browser popup blocker does not trip).
- * If the browser or environment still blocks the popup (`auth/popup-blocked`),
- * automatically falls back to `signInWithRedirect` on top-level windows, or returns a clear
- * actionable status if running inside a restricted cross-origin iframe.
+ * If the browser, AdBlocker, or privacy shield blocks or immediately closes the popup,
+ * automatically falls back to `signInWithRedirect` on top-level windows.
  */
 export async function signInWithGoogleResilient(options?: {
   preferredRole?: PublicSignupRole;
@@ -126,24 +151,24 @@ export async function signInWithGoogleResilient(options?: {
     savePendingGoogleSignupRole(options.preferredRole);
   }
 
+  const popupStartedAt = Date.now();
+
   try {
     const credential = await signInWithPopup(auth, googleProvider);
     await ensureGoogleUserDocument(credential.user, options?.preferredRole);
     return { credential, redirecting: false };
   } catch (err: any) {
     const code = String(err?.code || '');
+    const elapsedMs = Date.now() - popupStartedAt;
+    const isInstantBlockerClose = code === 'auth/popup-closed-by-user' && elapsedMs < 350;
+
     if (
       code === 'auth/popup-blocked' ||
-      code === 'auth/operation-not-supported-in-this-environment'
+      code === 'auth/operation-not-supported-in-this-environment' ||
+      code === 'auth/internal-error' ||
+      isInstantBlockerClose
     ) {
-      let isEmbeddedIframe = false;
-      try {
-        isEmbeddedIframe = window.self !== window.top;
-      } catch {
-        isEmbeddedIframe = true;
-      }
-
-      if (!isEmbeddedIframe) {
+      if (!isEmbeddedInIframe()) {
         await signInWithRedirect(auth, googleProvider);
         return { credential: null, redirecting: true };
       }

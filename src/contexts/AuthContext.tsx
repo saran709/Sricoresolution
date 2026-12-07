@@ -1,6 +1,6 @@
 import React, { createContext, useContext, useEffect, useState, useCallback, useMemo } from 'react';
 import { User as FirebaseUser, onAuthStateChanged } from 'firebase/auth';
-import { doc, getDoc, setDoc, collection, query, where, getDocs, onSnapshot, serverTimestamp } from 'firebase/firestore';
+import { doc, getDoc, getDocFromCache, setDoc, collection, query, where, getDocs, onSnapshot, serverTimestamp } from 'firebase/firestore';
 import { auth, db } from '../lib/firebase';
 import {
   clearPendingGoogleSignupRole,
@@ -159,8 +159,17 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const syncSessionSideEffects = useCallback((user: FirebaseUser, profileData: UserProfile) => {
     const todayStr = getLocalDateString();
     const loginSessionKey = `sricore_login_logged_${user.uid}_${todayStr}`;
-    if (!sessionStorage.getItem(loginSessionKey)) {
-      sessionStorage.setItem(loginSessionKey, 'done');
+    let loginLogged = false;
+    try {
+      loginLogged = Boolean(sessionStorage.getItem(loginSessionKey));
+      if (!loginLogged) {
+        sessionStorage.setItem(loginSessionKey, 'done');
+      }
+    } catch {
+      // Ignore storage access errors under strict privacy/adblock shields
+    }
+
+    if (!loginLogged) {
       logActivity(
         'USER_LOGIN',
         user.uid,
@@ -181,11 +190,45 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       )
     ) {
       const sessionKey = `sricore_att_checked_${user.uid}_${todayStr}`;
-      if (!sessionStorage.getItem(sessionKey)) {
-        sessionStorage.setItem(sessionKey, 'done');
+      let attendanceChecked = false;
+      try {
+        attendanceChecked = Boolean(sessionStorage.getItem(sessionKey));
+        if (!attendanceChecked) {
+          sessionStorage.setItem(sessionKey, 'done');
+        }
+      } catch {
+        // Ignore storage access errors
+      }
+      if (!attendanceChecked) {
         autoMarkEmployeeAttendance(profileData).catch(() => {});
       }
     }
+  }, []);
+
+  const buildInMemoryFallbackRaw = useCallback((user: FirebaseUser) => {
+    const isConfiguredAdmin = isVerifiedBootstrapAdmin(user);
+    const displayNameParts = (user.displayName || '').trim().split(/\s+/).filter(Boolean);
+    const pendingRole = readPendingGoogleSignupRole();
+    const initialRole: CanonicalRole = isConfiguredAdmin
+      ? 'ADMIN'
+      : pendingRole || 'INTERN_STUDENT';
+    const isTrustedVerified =
+      Boolean(user.emailVerified) ||
+      Boolean(user.providerData?.some((p) => p.providerId === 'google.com'));
+
+    return {
+      uid: user.uid,
+      email: user.email || '',
+      firstName: displayNameParts[0] || 'User',
+      lastName: displayNameParts.slice(1).join(' ') || '',
+      photoUrl: user.photoURL || '',
+      role: isConfiguredAdmin ? 'ADMINISTRATOR' : initialRole,
+      canonicalRole: initialRole,
+      isActive: isTrustedVerified,
+      status: isTrustedVerified ? 'active' : 'pending_verification',
+      emailVerified: isTrustedVerified,
+      ...(isTrustedVerified ? {} : { verificationExpiresAt: computeVerificationExpiresAt() }),
+    };
   }, []);
 
   const resolveMissingProfile = useCallback(
@@ -303,9 +346,23 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   useEffect(() => {
     let profileUnsubscribe: (() => void) | null = null;
-    void resolveGoogleRedirectResult();
+    let safetyTimer: number | null = null;
+    let activeSessionToken = 0;
+
+    void resolveGoogleRedirectResult().catch(() => {});
+
+    const clearSafetyTimer = () => {
+      if (safetyTimer !== null) {
+        window.clearTimeout(safetyTimer);
+        safetyTimer = null;
+      }
+    };
 
     const unsubscribeAuth = onAuthStateChanged(auth, (user) => {
+      activeSessionToken += 1;
+      const currentToken = activeSessionToken;
+      clearSafetyTimer();
+
       if (profileUnsubscribe) {
         profileUnsubscribe();
         profileUnsubscribe = null;
@@ -326,74 +383,151 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       setProfileLoading(true);
 
       let initialized = false;
+      let settled = false;
       const isConfiguredAdmin = isVerifiedBootstrapAdmin(user);
+      const userDocRef = doc(db, 'users', user.uid);
+
+      const handleDocData = async (rawData: any) => {
+        if (currentToken !== activeSessionToken) return;
+        if (isUnverifiedAccountExpired(rawData, user)) {
+          initialized = true;
+          settled = true;
+          clearSafetyTimer();
+          setUserProfile(null);
+          await deleteExpiredUnverifiedCurrentUser(user);
+          return;
+        }
+
+        if (
+          user.emailVerified &&
+          (rawData.status === 'pending_verification' ||
+            (rawData.isActive === false && rawData.emailVerified === false))
+        ) {
+          void verifyAndActivateAccount(user).catch(() => {});
+        }
+
+        if (
+          !initialized &&
+          isConfiguredAdmin &&
+          rawData.role !== 'ADMINISTRATOR' &&
+          rawData.role !== 'ADMIN'
+        ) {
+          setDoc(
+            userDocRef,
+            { role: 'ADMIN', canonicalRole: 'ADMIN', updatedAt: serverTimestamp() },
+            { merge: true }
+          ).catch(() => {});
+        }
+
+        const profileData = hydrateProfile(user, rawData);
+        settled = true;
+        clearSafetyTimer();
+        if (
+          !initialized &&
+          profileData.isActive !== false &&
+          profileData.status !== 'pending_verification'
+        ) {
+          initialized = true;
+          syncSessionSideEffects(user, profileData);
+        }
+      };
+
+      const fallbackHydrateWhenStreamBlocked = async () => {
+        if (currentToken !== activeSessionToken || settled) return;
+        try {
+          const directSnap = await getDoc(userDocRef);
+          if (currentToken !== activeSessionToken) return;
+          if (directSnap.exists()) {
+            await handleDocData(directSnap.data());
+            return;
+          }
+          if (!initialized) {
+            initialized = true;
+            settled = true;
+            clearSafetyTimer();
+            await resolveMissingProfile(user);
+            return;
+          }
+        } catch {
+          try {
+            const cachedSnap = await getDocFromCache(userDocRef);
+            if (currentToken !== activeSessionToken) return;
+            if (cachedSnap.exists()) {
+              await handleDocData(cachedSnap.data());
+              return;
+            }
+          } catch {
+            // Firestore stream and cache both blocked/unavailable; fall back to in-memory auth profile
+          }
+
+          if (currentToken === activeSessionToken && !settled) {
+            settled = true;
+            clearSafetyTimer();
+            hydrateProfile(user, buildInMemoryFallbackRaw(user));
+          }
+        } finally {
+          if (currentToken === activeSessionToken) {
+            setProfileLoading(false);
+          }
+        }
+      };
+
+      // Safety fallback: if an adblocker silently blocks Firestore WebChannel streaming,
+      // resolve via one-time getDoc or in-memory auth profile so login never hangs.
+      safetyTimer = window.setTimeout(() => {
+        if (!settled && currentToken === activeSessionToken) {
+          void fallbackHydrateWhenStreamBlocked();
+        }
+      }, 3500);
+
+      // Parallel one-time read ensures fast hydration even if WebChannel streaming stalls
+      void getDoc(userDocRef)
+        .then(async (snap) => {
+          if (currentToken !== activeSessionToken || settled) return;
+          if (snap.exists()) {
+            await handleDocData(snap.data());
+            setProfileLoading(false);
+          }
+        })
+        .catch(() => {
+          // Let onSnapshot or safetyTimer handle fallback cleanly
+        });
 
       // Single real-time subscription delivers both initial read & live RBAC updates
       profileUnsubscribe = onSnapshot(
-        doc(db, 'users', user.uid),
+        userDocRef,
         async (snap) => {
+          if (currentToken !== activeSessionToken) return;
           try {
             if (snap.exists()) {
-              const rawData = snap.data();
-
-              if (isUnverifiedAccountExpired(rawData, user)) {
-                initialized = true;
-                setUserProfile(null);
-                await deleteExpiredUnverifiedCurrentUser(user);
-                return;
-              }
-
-              if (
-                user.emailVerified &&
-                (rawData.status === 'pending_verification' ||
-                  (rawData.isActive === false && rawData.emailVerified === false))
-              ) {
-                void verifyAndActivateAccount(user).catch(() => {});
-              }
-
-              if (
-                !initialized &&
-                isConfiguredAdmin &&
-                rawData.role !== 'ADMINISTRATOR' &&
-                rawData.role !== 'ADMIN'
-              ) {
-                setDoc(
-                  doc(db, 'users', user.uid),
-                  { role: 'ADMIN', canonicalRole: 'ADMIN', updatedAt: serverTimestamp() },
-                  { merge: true }
-                ).catch(() => {});
-              }
-
-              const profileData = hydrateProfile(user, rawData);
-              if (
-                !initialized &&
-                profileData.isActive !== false &&
-                profileData.status !== 'pending_verification'
-              ) {
-                initialized = true;
-                syncSessionSideEffects(user, profileData);
-              }
+              await handleDocData(snap.data());
             } else if (!initialized) {
               initialized = true;
+              settled = true;
+              clearSafetyTimer();
               await resolveMissingProfile(user);
             }
           } finally {
-            setProfileLoading(false);
+            if (currentToken === activeSessionToken) {
+              setProfileLoading(false);
+            }
           }
         },
         () => {
-          setProfileLoading(false);
+          void fallbackHydrateWhenStreamBlocked();
         }
       );
     });
 
     return () => {
+      activeSessionToken += 1;
+      clearSafetyTimer();
       unsubscribeAuth();
       if (profileUnsubscribe) {
         profileUnsubscribe();
       }
     };
-  }, [hydrateProfile, resolveMissingProfile, syncSessionSideEffects]);
+  }, [hydrateProfile, resolveMissingProfile, syncSessionSideEffects, buildInMemoryFallbackRaw]);
 
   const isEmailVerified = useMemo(() => {
     if (!currentUser) return false;

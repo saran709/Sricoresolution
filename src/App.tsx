@@ -18,6 +18,12 @@ import { TopProgressBar } from './components/ui/TopProgressBar';
 import { Footer } from './components/Footer';
 import { ThemeToggle } from './components/ThemeToggle';
 import { QuickContactFAB } from './components/forms/QuickContactFAB';
+import { useAdPolicyGuard } from './hooks/useAdPolicyGuard';
+
+function RouteAdIsolationGuard() {
+  useAdPolicyGuard();
+  return null;
+}
 
 export default function App() {
   return (
@@ -28,6 +34,7 @@ export default function App() {
             <WebsiteSettingsProvider>
               <ThemeProvider>
                 <BrowserRouter>
+                  <RouteAdIsolationGuard />
                   <TopProgressBar />
                   <MetadataManager />
                   <div className="flex flex-col min-h-screen w-full max-w-[100vw] overflow-x-clip">

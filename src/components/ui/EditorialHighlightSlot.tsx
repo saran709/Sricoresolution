@@ -18,6 +18,8 @@ const ALLOWED_ROUTE_PATTERNS: RegExp[] = [
   /^\/services\/?$/,
 ];
 
+let partnerSdkBlocked = false;
+
 function isPathEligible(pathname: string): boolean {
   if (!pathname) return false;
   const normalized =
@@ -47,16 +49,19 @@ export function EditorialHighlightSlot({
 
   useEffect(() => {
     setIsFilled(false);
-    setIsBlockedOrUnfilled(false);
+    setIsBlockedOrUnfilled(partnerSdkBlocked);
 
-    if (!isEligible || typeof window === 'undefined') return;
+    if (!isEligible || partnerSdkBlocked || typeof window === 'undefined') return;
 
     let mounted = true;
     let rafId: number | null = null;
     let statusTimer: ReturnType<typeof setTimeout> | null = null;
     let observer: MutationObserver | null = null;
 
-    const handleBlocked = () => {
+    const handleBlocked = (markSdkBlocked = false) => {
+      if (markSdkBlocked) {
+        partnerSdkBlocked = true;
+      }
       if (mounted) {
         setIsBlockedOrUnfilled(true);
       }
@@ -100,7 +105,7 @@ export function EditorialHighlightSlot({
             'https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-5684687588450520';
           script.crossOrigin = 'anonymous';
           script.onerror = () => {
-            handleBlocked();
+            handleBlocked(true);
           };
           document.head.appendChild(script);
         }
@@ -109,7 +114,7 @@ export function EditorialHighlightSlot({
         win.adsbygoogle = win.adsbygoogle || [];
         win.adsbygoogle.push({});
       } catch {
-        handleBlocked();
+        handleBlocked(true);
       }
     };
 

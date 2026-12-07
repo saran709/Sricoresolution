@@ -3,7 +3,13 @@ import { Link, useNavigate } from 'react-router-dom';
 import { createUserWithEmailAndPassword } from 'firebase/auth';
 import { doc, setDoc, serverTimestamp } from 'firebase/firestore';
 import { auth, db } from '../../lib/firebase';
-import { PublicSignupRole, signInWithGoogleResilient } from '../../lib/googleAuth';
+import {
+  PublicSignupRole,
+  canUseRedirectFallback,
+  savePendingGoogleSignupRole,
+  signInWithGoogleRedirectFallback,
+  signInWithGoogleResilient,
+} from '../../lib/googleAuth';
 import { useAuth } from '../../contexts/AuthContext';
 import {
   computeVerificationExpiresAt,
@@ -25,6 +31,7 @@ export default function Register() {
   const [role, setRole] = useState<PublicSignupRole>('INTERN_STUDENT');
 
   const [error, setError] = useState('');
+  const [showRedirectFallback, setShowRedirectFallback] = useState(false);
   const [loading, setLoading] = useState(false);
   const navigate = useNavigate();
 
@@ -43,7 +50,11 @@ export default function Register() {
     const code = err?.code || '';
     switch (code) {
       case 'auth/popup-blocked':
-        return 'Your browser blocked the Google sign-up popup window. Please allow popups for this site in your browser address bar and try again.';
+        return 'Your browser or ad blocker blocked the Google sign-up popup window. Allow popups for this site, use full-page Google sign-up below, or complete the email form.';
+      case 'auth/internal-error':
+        return 'A browser extension or ad blocker interrupted the Google sign-up popup. Use full-page Google sign-up below or register with email.';
+      case 'auth/web-storage-unsupported':
+        return 'Your browser privacy settings are blocking sign-up storage. Enable site storage for this domain and try again.';
       case 'auth/cancelled-popup-request':
         return 'Another Google sign-up window is already open. Please complete or close that window.';
       case 'auth/unauthorized-domain':
@@ -57,7 +68,7 @@ export default function Register() {
       case 'auth/operation-not-allowed':
         return 'Email registration is currently unavailable. Please use Google sign-up or contact support.';
       case 'auth/network-request-failed':
-        return 'Network connection error. Check your internet connection and try again.';
+        return 'Network connection error. Check your internet connection or verify that your ad blocker is not blocking Google authentication requests.';
       default:
         return err?.message || 'Could not create your account. Please review your details and try again.';
     }
@@ -66,6 +77,7 @@ export default function Register() {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError('');
+    setShowRedirectFallback(false);
 
     const trimmedEmail = email.trim();
     const trimmedFirst = firstName.trim();
@@ -93,23 +105,32 @@ export default function Register() {
       const user = userCredential.user;
 
       const assignedRole: PublicSignupRole = role;
+      savePendingGoogleSignupRole(assignedRole);
 
-      await setDoc(doc(db, 'users', user.uid), {
-        uid: user.uid,
-        email: user.email,
-        firstName: trimmedFirst,
-        lastName: trimmedLast,
-        role: assignedRole,
-        canonicalRole: assignedRole,
-        createdAt: serverTimestamp(),
-        updatedAt: serverTimestamp(),
-        isActive: false,
-        status: 'pending_verification',
-        emailVerified: false,
-        verificationExpiresAt: computeVerificationExpiresAt(),
-      });
+      try {
+        await setDoc(doc(db, 'users', user.uid), {
+          uid: user.uid,
+          email: user.email,
+          firstName: trimmedFirst,
+          lastName: trimmedLast,
+          role: assignedRole,
+          canonicalRole: assignedRole,
+          createdAt: serverTimestamp(),
+          updatedAt: serverTimestamp(),
+          isActive: false,
+          status: 'pending_verification',
+          emailVerified: false,
+          verificationExpiresAt: computeVerificationExpiresAt(),
+        });
+      } catch (profileErr) {
+        console.warn('Deferred initial user profile write:', profileErr);
+      }
 
-      await sendAccountVerificationLink(user);
+      try {
+        await sendAccountVerificationLink(user);
+      } catch (verifyErr) {
+        console.warn('Could not send initial verification link:', verifyErr);
+      }
 
       navigate('/verify-email', { replace: true });
     } catch (err: any) {
@@ -147,9 +168,30 @@ export default function Register() {
         </div>
 
         {error && (
-          <div className="flex items-start gap-2 bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-800/60 text-red-700 dark:text-red-300 px-4 py-3 rounded-lg text-sm">
-            <AlertCircle className="w-5 h-5 flex-shrink-0 mt-0.5" />
-            <span>{error}</span>
+          <div className="space-y-2.5 bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-800/60 text-red-700 dark:text-red-300 px-4 py-3 rounded-lg text-sm">
+            <div className="flex items-start gap-2">
+              <AlertCircle className="w-5 h-5 flex-shrink-0 mt-0.5" />
+              <span>{error}</span>
+            </div>
+            {showRedirectFallback && (
+              <button
+                type="button"
+                onClick={async () => {
+                  setError('');
+                  setLoading(true);
+                  try {
+                    await signInWithGoogleRedirectFallback({ preferredRole: role });
+                  } catch (err: any) {
+                    setError(formatAuthError(err));
+                    setLoading(false);
+                  }
+                }}
+                disabled={loading}
+                className="text-xs font-semibold underline text-amber-800 dark:text-[#F5B800] hover:opacity-80 cursor-pointer"
+              >
+                Continue with full-page Google sign-up instead
+              </button>
+            )}
           </div>
         )}
 
@@ -222,6 +264,7 @@ export default function Register() {
                 // Initiate popup/redirect BEFORE setting React state so the browser user-gesture token is preserved
                 const signUpPromise = signInWithGoogleResilient({ preferredRole: role });
                 setError('');
+                setShowRedirectFallback(false);
                 setLoading(true);
                 const { credential, redirecting } = await signUpPromise;
                 if (!redirecting && credential?.user) {
@@ -233,8 +276,15 @@ export default function Register() {
                 }
               } catch (err: any) {
                 console.error('Google registration error:', err);
-                if (err?.code === 'auth/popup-closed-by-user') {
-                  setError('Google sign-up window was closed before finishing.');
+                const code = String(err?.code || '');
+                if (
+                  canUseRedirectFallback() &&
+                  ['auth/popup-blocked', 'auth/internal-error', 'auth/popup-closed-by-user'].includes(code)
+                ) {
+                  setShowRedirectFallback(true);
+                }
+                if (code === 'auth/popup-closed-by-user') {
+                  setError('Google sign-up window was closed before finishing. If an ad blocker closed it, try full-page Google sign-up or register with email below.');
                 } else {
                   setError(formatAuthError(err));
                 }
