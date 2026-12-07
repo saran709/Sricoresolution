@@ -16,12 +16,17 @@ function lazyWithRetry<T extends React.ComponentType<any>>(
   return React.lazy(async () => {
     try {
       return await factory();
-    } catch (error) {
-      console.warn('Lazy module load fallback activated:', error);
-      const FallbackComponent = (() => (
-        <PagePlaceholder title={fallbackTitle} />
-      )) as unknown as T;
-      return { default: FallbackComponent };
+    } catch (firstError) {
+      await new Promise((resolve) => setTimeout(resolve, 250));
+      try {
+        return await factory();
+      } catch (error) {
+        console.warn('Lazy module load fallback activated:', firstError, error);
+        const FallbackComponent = (() => (
+          <PagePlaceholder title={fallbackTitle} />
+        )) as unknown as T;
+        return { default: FallbackComponent };
+      }
     }
   });
 }
@@ -59,6 +64,7 @@ const Careers = lazyWithRetry(() => import('./pages/Careers'));
 const Privacy = lazyWithRetry(() => import('./pages/Privacy'));
 const Terms = lazyWithRetry(() => import('./pages/Terms'));
 const EditorialPolicy = lazyWithRetry(() => import('./pages/EditorialPolicy'));
+const PublicProfile = lazyWithRetry(() => import('./pages/PublicProfile'));
 
 // Auth Pages
 const Login = lazyWithRetry(() => import('./pages/auth/Login'));
@@ -184,6 +190,7 @@ export function AppRouter() {
             <Route path="privacy" element={<Privacy />} />
             <Route path="terms" element={<Terms />} />
             <Route path="editorial-policy" element={<EditorialPolicy />} />
+            <Route path="profile/:slug" element={<PublicProfile />} />
             
             {/* Auth Routes */}
             <Route path="login" element={<Login />} />

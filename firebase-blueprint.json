@@ -128,6 +128,102 @@
         "updatedBy": { "type": "string" }
       },
       "required": ["id", "resourceKey", "resourceName", "category", "roleAccess", "updatedAt", "updatedBy"]
+    },
+    "PublicProfile": {
+      "title": "PublicProfile",
+      "description": "Strict PII-isolated professional public profile visible at /profile/:slug when published",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string" },
+        "slug": { "type": "string" },
+        "isPublished": { "type": "boolean" },
+        "role": { "type": "string", "enum": ["ADMIN", "CLIENT", "EMPLOYEE", "MENTOR", "INTERN_STUDENT"] },
+        "displayName": { "type": "string" },
+        "designation": { "type": "string" },
+        "organization": { "type": "string" },
+        "department": { "type": "string" },
+        "summary": { "type": "string" },
+        "skills": { "type": "array", "items": { "type": "string" } },
+        "visibility": { "type": "object" }
+      },
+      "required": ["uid", "slug", "isPublished", "displayName"]
+    },
+    "PublicProfileSlug": {
+      "title": "PublicProfileSlug",
+      "description": "Unique slug index mapping public profile URLs to owner UIDs with zero PII",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string" },
+        "slug": { "type": "string" },
+        "isPublished": { "type": "boolean" }
+      },
+      "required": ["uid", "slug", "isPublished"]
+    },
+    "SupportRequest": {
+      "title": "SupportRequest",
+      "description": "Client and user support ticket linked to projects or billing",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "subject": { "type": "string" },
+        "category": { "type": "string" },
+        "priority": { "type": "string" },
+        "message": { "type": "string" },
+        "status": { "type": "string", "enum": ["open", "in_progress", "resolved", "closed"] }
+      },
+      "required": ["userId", "subject", "message", "status"]
+    },
+    "ProjectComment": {
+      "title": "ProjectComment",
+      "description": "Project communication and collaboration message thread",
+      "type": "object",
+      "properties": {
+        "projectId": { "type": "string" },
+        "authorId": { "type": "string" },
+        "authorName": { "type": "string" },
+        "message": { "type": "string" }
+      },
+      "required": ["projectId", "authorId", "message"]
+    },
+    "Evaluation": {
+      "title": "Evaluation",
+      "description": "Structured assignment evaluation or employee performance review",
+      "type": "object",
+      "properties": {
+        "subjectUserId": { "type": "string" },
+        "evaluatorId": { "type": "string" },
+        "score": { "type": "number" },
+        "maxScore": { "type": "number" },
+        "feedback": { "type": "string" }
+      },
+      "required": ["subjectUserId", "evaluatorId", "score", "feedback"]
+    },
+    "MentoringSession": {
+      "title": "MentoringSession",
+      "description": "Scheduled mentoring or team review session record",
+      "type": "object",
+      "properties": {
+        "mentorId": { "type": "string" },
+        "internIds": { "type": "array", "items": { "type": "string" } },
+        "title": { "type": "string" },
+        "scheduledDate": { "type": "string" },
+        "scheduledTime": { "type": "string" },
+        "status": { "type": "string", "enum": ["scheduled", "completed", "cancelled"] }
+      },
+      "required": ["mentorId", "title", "scheduledDate", "status"]
+    },
+    "AttendanceCorrection": {
+      "title": "AttendanceCorrection",
+      "description": "Employee or intern attendance correction request awaiting HR/Admin review",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "date": { "type": "string" },
+        "requestedStatus": { "type": "string" },
+        "reason": { "type": "string" },
+        "status": { "type": "string", "enum": ["pending", "approved", "rejected"] }
+      },
+      "required": ["userId", "date", "reason", "status"]
     }
   },
   "firestore": {
@@ -162,6 +258,34 @@
     "/permissions/{permissionId}": {
       "schema": { "$ref": "#/entities/Permission" },
       "description": "Normalized resource-level CRUD permissions governed atomically by PermissionService"
+    },
+    "/publicProfiles/{userId}": {
+      "schema": { "$ref": "#/entities/PublicProfile" },
+      "description": "PII-isolated professional public profiles"
+    },
+    "/publicProfileSlugs/{slug}": {
+      "schema": { "$ref": "#/entities/PublicProfileSlug" },
+      "description": "Unique validated public profile URL slug registry"
+    },
+    "/supportRequests/{ticketId}": {
+      "schema": { "$ref": "#/entities/SupportRequest" },
+      "description": "Client and user support tickets"
+    },
+    "/projectComments/{commentId}": {
+      "schema": { "$ref": "#/entities/ProjectComment" },
+      "description": "Project communication and collaboration threads"
+    },
+    "/evaluations/{evalId}": {
+      "schema": { "$ref": "#/entities/Evaluation" },
+      "description": "Mentor evaluations and employee performance reviews"
+    },
+    "/mentoringSessions/{sessionId}": {
+      "schema": { "$ref": "#/entities/MentoringSession" },
+      "description": "Scheduled mentoring and team review sessions"
+    },
+    "/attendanceCorrections/{corrId}": {
+      "schema": { "$ref": "#/entities/AttendanceCorrection" },
+      "description": "Attendance correction requests"
     }
   }
 }

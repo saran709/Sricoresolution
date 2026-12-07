@@ -257,8 +257,10 @@ service cloud.firestore {
         isOwner(userId) &&
         isAccountActive() &&
         incoming().diff(existing()).affectedKeys().hasOnly([
-          'firstName', 'lastName', 'phone', 'photoUrl',
+          'firstName', 'lastName', 'phone', 'photoUrl', 'bannerUrl',
           'lastLoginAt', 'updatedAt', 'bio', 'skills',
+          'designation', 'organization', 'department', 'industry', 'companyName',
+          'publicProfileSlug', 'publicProfileEnabled',
           'githubUrl', 'linkedinUrl', 'portfolioUrl', 'company', 'address'
         ])
       );
@@ -635,7 +637,7 @@ service cloud.firestore {
         isMentor() ||
         (hasValidRole() && (
           existing().get('ownerId', '') == request.auth.uid ||
-          existing().get('accessLevel', '') in ['public', 'all']
+          existing().get('accessLevel', '') in ['public', 'all', 'company']
         ));
 
       allow create: if isValidId(docId) && hasValidRole() && (
@@ -646,7 +648,10 @@ service cloud.firestore {
           incoming().get('title', '').size() >= 1 &&
           incoming().get('title', '').size() <= 200 &&
           isSafeHttpUrl(incoming().get('fileUrl', '')) &&
-          incoming().get('accessLevel', 'own') in ['own', 'client', 'private']
+          (
+            incoming().get('accessLevel', 'own') in ['own', 'client', 'private'] ||
+            ((isMentor() || isEmployee()) && incoming().get('accessLevel', '') == 'company')
+          )
         )
       );
 
@@ -803,12 +808,28 @@ service cloud.firestore {
           ])
         )
       );
-      allow delete: if isAdmin();
+      allow delete: if isAdmin() || (
+        isAuthenticated() &&
+        existing().get('userId', '') == request.auth.uid &&
+        existing().get('status', '') == 'pending'
+      );
     }
 
     match /announcements/{annId} {
       allow read: if hasValidRole();
-      allow write: if isAdmin();
+      allow create: if isAdmin() || (
+        isValidId(annId) &&
+        isMentor() &&
+        incoming().get('authorId', '') == request.auth.uid &&
+        incoming().get('title', '') is string &&
+        incoming().get('title', '').size() >= 1 &&
+        incoming().get('title', '').size() <= 200 &&
+        incoming().get('content', '') is string &&
+        incoming().get('content', '').size() <= 4000
+      );
+      allow update, delete: if isAdmin() || (
+        isMentor() && existing().get('authorId', '') == request.auth.uid
+      );
     }
 
     match /notifications/{notifId} {
@@ -835,6 +856,211 @@ service cloud.firestore {
     match /websiteContent/{docId} {
       allow read: if hasValidRole();
       allow write: if isVerifiedBootstrapAdmin();
+    }
+
+    // =========================================================================
+    // 9. Public Profiles & Upgraded Workspace Collections
+    // =========================================================================
+    function hasNoForbiddenPublicPii(data) {
+      return !('phone' in data) &&
+        !('email' in data) &&
+        !('privateEmail' in data) &&
+        !('salary' in data) &&
+        !('stipend' in data) &&
+        !('attendance' in data) &&
+        !('payments' in data) &&
+        !('leaves' in data) &&
+        !('leaveRequests' in data) &&
+        !('evaluations' in data) &&
+        !('adminNotes' in data) &&
+        !('permissionOverrides' in data) &&
+        !('limitOverrides' in data) &&
+        !('verificationExpiresAt' in data) &&
+        !('password' in data);
+    }
+
+    function isValidProfileSlug(slug) {
+      return slug is string &&
+        slug.size() >= 3 &&
+        slug.size() <= 60 &&
+        slug.matches('^[a-z0-9]+(?:-[a-z0-9]+)*$');
+    }
+
+    match /publicProfiles/{userId} {
+      allow read: if existing().get('isPublished', false) == true ||
+        isOwner(userId) ||
+        isAdmin();
+
+      allow create, update: if isValidId(userId) &&
+        (isAdmin() || (isOwner(userId) && isAccountActive())) &&
+        incoming().get('uid', userId) == userId &&
+        isValidProfileSlug(incoming().get('slug', '')) &&
+        incoming().get('displayName', '') is string &&
+        incoming().get('displayName', '').size() >= 1 &&
+        incoming().get('displayName', '').size() <= 120 &&
+        incoming().get('isPublished', false) is bool &&
+        hasNoForbiddenPublicPii(incoming());
+
+      allow delete: if isAdmin() || isOwner(userId);
+    }
+
+    match /publicProfileSlugs/{slug} {
+      // Stores only { uid, slug, isPublished, updatedAt } — zero PII
+      allow read: if true;
+
+      allow create: if isAccountActive() &&
+        isValidProfileSlug(slug) &&
+        incoming().get('uid', '') == request.auth.uid &&
+        incoming().get('slug', '') == slug &&
+        incoming().get('isPublished', false) is bool &&
+        incoming().keys().hasOnly(['uid', 'slug', 'isPublished', 'updatedAt']);
+
+      allow update: if isAdmin() || (
+        isAccountActive() &&
+        existing().get('uid', '') == request.auth.uid &&
+        incoming().get('uid', '') == request.auth.uid &&
+        incoming().get('slug', '') == slug &&
+        incoming().get('isPublished', false) is bool &&
+        incoming().keys().hasOnly(['uid', 'slug', 'isPublished', 'updatedAt'])
+      );
+
+      allow delete: if isAdmin() || (
+        isAuthenticated() && existing().get('uid', '') == request.auth.uid
+      );
+    }
+
+    match /supportRequests/{ticketId} {
+      allow read: if isAdmin() ||
+        isEmployee() ||
+        (isAuthenticated() && existing().get('userId', '') == request.auth.uid);
+
+      allow create: if isValidId(ticketId) &&
+        hasValidRole() &&
+        incoming().get('userId', '') == request.auth.uid &&
+        incoming().get('status', 'open') == 'open' &&
+        incoming().get('subject', '') is string &&
+        incoming().get('subject', '').size() >= 1 &&
+        incoming().get('subject', '').size() <= 200 &&
+        incoming().get('message', '') is string &&
+        incoming().get('message', '').size() >= 1 &&
+        incoming().get('message', '').size() <= 4000;
+
+      allow update: if isAdmin() || isEmployee() || (
+        isAuthenticated() &&
+        existing().get('userId', '') == request.auth.uid &&
+        existing().get('status', '') == 'open' &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['subject', 'message', 'updatedAt'])
+      );
+
+      allow delete: if isAdmin();
+    }
+
+    match /projectComments/{commentId} {
+      allow read: if isAdmin() ||
+        isEmployee() ||
+        isMentor() ||
+        (hasValidRole() &&
+          existing().get('projectId', '') is string &&
+          exists(/databases/$(database)/documents/projects/$(existing().projectId)) &&
+          isAssignedToProject(get(/databases/$(database)/documents/projects/$(existing().projectId)).data));
+
+      allow create: if isValidId(commentId) &&
+        hasValidRole() &&
+        incoming().get('authorId', '') == request.auth.uid &&
+        incoming().get('projectId', '') is string &&
+        incoming().get('message', '') is string &&
+        incoming().get('message', '').size() >= 1 &&
+        incoming().get('message', '').size() <= 3000 &&
+        (
+          isAdmin() ||
+          isEmployee() ||
+          isMentor() ||
+          (exists(/databases/$(database)/documents/projects/$(incoming().projectId)) &&
+            isAssignedToProject(get(/databases/$(database)/documents/projects/$(incoming().projectId)).data))
+        );
+
+      allow update: if false;
+      allow delete: if isAdmin() ||
+        (isAuthenticated() && existing().get('authorId', '') == request.auth.uid);
+    }
+
+    match /evaluations/{evalId} {
+      allow read: if isAdmin() ||
+        isEmployee() ||
+        (isMentor() && existing().get('evaluatorId', '') == request.auth.uid) ||
+        (isAuthenticated() && existing().get('subjectUserId', '') == request.auth.uid);
+
+      allow create: if isValidId(evalId) && (
+        isAdmin() ||
+        (
+          isMentor() &&
+          incoming().get('evaluatorId', '') == request.auth.uid &&
+          incoming().get('subjectUserId', '') is string &&
+          incoming().get('score', 0) is number &&
+          incoming().get('score', 0) >= 0 &&
+          incoming().get('score', 0) <= 100 &&
+          incoming().get('feedback', '') is string &&
+          incoming().get('feedback', '').size() <= 4000
+        )
+      );
+
+      allow update: if isAdmin() || (
+        isMentor() &&
+        existing().get('evaluatorId', '') == request.auth.uid &&
+        incoming().get('evaluatorId', '') == request.auth.uid
+      );
+
+      allow delete: if isAdmin();
+    }
+
+    match /mentoringSessions/{sessionId} {
+      allow read: if isAdmin() ||
+        isEmployee() ||
+        (isMentor() && existing().get('mentorId', '') == request.auth.uid) ||
+        (isAuthenticated() &&
+          existing().get('internIds', []) is list &&
+          request.auth.uid in existing().get('internIds', []));
+
+      allow create: if isValidId(sessionId) && (
+        isAdmin() ||
+        (
+          isMentor() &&
+          incoming().get('mentorId', '') == request.auth.uid &&
+          incoming().get('title', '') is string &&
+          incoming().get('title', '').size() >= 1 &&
+          incoming().get('title', '').size() <= 200
+        )
+      );
+
+      allow update: if isAdmin() || (
+        isMentor() &&
+        existing().get('mentorId', '') == request.auth.uid &&
+        incoming().get('mentorId', '') == request.auth.uid
+      );
+
+      allow delete: if isAdmin() || (
+        isMentor() && existing().get('mentorId', '') == request.auth.uid
+      );
+    }
+
+    match /attendanceCorrections/{corrId} {
+      allow read: if isAdmin() ||
+        isMentor() ||
+        (isAuthenticated() && existing().get('userId', '') == request.auth.uid);
+
+      allow create: if isValidId(corrId) && (
+        isAdmin() ||
+        (
+          (isEmployee() || isInternStudent()) &&
+          incoming().get('userId', '') == request.auth.uid &&
+          incoming().get('status', 'pending') == 'pending' &&
+          incoming().get('reason', '') is string &&
+          incoming().get('reason', '').size() >= 1 &&
+          incoming().get('reason', '').size() <= 1000
+        )
+      );
+
+      allow update, delete: if isAdmin();
     }
 
     match /test/connection {

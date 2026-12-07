@@ -188,6 +188,17 @@ export interface Project {
   progressPercentage?: number;
   repositoryUrl?: string;
   demoUrl?: string;
+  deliverableUrl?: string;
+  clientFeedback?: string;
+  approvalStatus?: 'pending' | 'approved' | 'revision_requested';
+  quotationAmount?: number;
+  quotationStatus?: 'pending' | 'approved' | 'revision_requested';
+  milestones?: Array<{
+    id: string;
+    title: string;
+    dueDate?: string;
+    status: 'pending' | 'in_progress' | 'completed';
+  }>;
   documentationPath?: string;
   imageUrl?: string;
   portfolioVisibility?: boolean;
@@ -207,10 +218,17 @@ export interface ProjectTask {
   title: string;
   description: string;
   assignedTo: string;
+  assignedBy?: string;
   status: 'TODO' | 'IN_PROGRESS' | 'BLOCKED' | 'REVIEW' | 'COMPLETED';
+  priority?: 'LOW' | 'MEDIUM' | 'HIGH' | 'URGENT';
   dueDate?: any;
+  referenceUrl?: string;
+  submissionUrl?: string;
   submissionNote?: string;
   mentorFeedback?: string;
+  score?: number;
+  maxScore?: number;
+  cohortName?: string;
   submittedAt?: any;
   evaluatedAt?: any;
   createdAt?: any;
@@ -287,6 +305,9 @@ export interface Enquiry {
   email: string;
   subject?: string;
   message?: string;
+  quotationAmount?: number;
+  quotationStatus?: 'pending' | 'sent' | 'approved' | 'revision_requested';
+  quotationNotes?: string;
   status: 'NEW' | 'CONTACTED' | 'QUALIFIED' | 'PROPOSAL' | 'NEGOTIATION' | 'APPROVED' | 'REJECTED' | 'CONVERTED';
   enquiryType: 'commercial' | 'student' | 'research' | 'internship' | 'general';
   createdAt: any;
@@ -295,10 +316,12 @@ export interface Enquiry {
 export interface Payment {
   id?: string;
   orderId?: string; // Legacy/reference
+  invoiceNumber?: string;
   paymentId?: string; // Reference/UTR number
   transactionId?: string; // UPI UTR or Ref number entered by payer
   clientId: string;
   projectId?: string;
+  projectName?: string;
   amount: number;
   currency?: string;
   date: any;
@@ -309,6 +332,10 @@ export interface Payment {
   receiptUrl?: string;
   proofUrl?: string;
   proofFileName?: string;
+  refundStatus?: 'none' | 'requested' | 'processed';
+  refundAmount?: number;
+  refundDate?: any;
+  refundReason?: string;
   approvedAt?: any;
   approvedBy?: string;
   notes?: string;
@@ -337,10 +364,10 @@ export interface Document {
   ownerId: string;
   title: string;
   fileUrl: string;
-  accessLevel: 'private' | 'company' | 'public' | 'client';
+  accessLevel: 'private' | 'company' | 'public' | 'client' | 'own';
   allowedRoles?: UserRole[];
   projectId?: string;
-  documentType: 'resume' | 'project_file' | 'requirement' | 'quotation' | 'report' | 'certificate' | 'research' | 'technical' | 'other';
+  documentType: 'resume' | 'project_file' | 'requirement' | 'quotation' | 'report' | 'certificate' | 'research' | 'technical' | 'onboarding' | 'learning' | 'other';
   createdAt: any;
 }
 
@@ -392,6 +419,7 @@ export interface LeaveRequest {
   endDate: any;
   reason: string;
   status: 'pending' | 'approved' | 'rejected';
+  createdAt?: any;
 }
 
 export interface Announcement {
@@ -399,7 +427,9 @@ export interface Announcement {
   title: string;
   content: string;
   authorId: string;
+  authorName?: string;
   targetRoles: UserRole[];
+  cohortName?: string;
   createdAt: any;
 }
 
@@ -429,3 +459,177 @@ export interface WebsiteContent {
   lastUpdatedBy: string;
   lastUpdatedAt: any;
 }
+
+// ---------------------------------------------------------------------------
+// Professional Public Profile & Enhanced Workspace Models
+// ---------------------------------------------------------------------------
+
+export interface PublicProfileVisibility {
+  summary: boolean;
+  skills: boolean;
+  education: boolean;
+  experience: boolean;
+  projects: boolean;
+  certifications: boolean;
+  achievements: boolean;
+  links: boolean;
+  roleDetails: boolean;
+}
+
+export interface ProfileEducationItem {
+  id: string;
+  institution: string;
+  degree: string;
+  field?: string;
+  yearRange: string;
+}
+
+export interface ProfileExperienceItem {
+  id: string;
+  role: string;
+  organization: string;
+  period: string;
+  summary?: string;
+}
+
+export interface ProfileProjectItem {
+  id: string;
+  title: string;
+  summary: string;
+  techStack?: string[];
+  repoUrl?: string;
+  demoUrl?: string;
+  status?: string;
+}
+
+export interface ProfileCertificationItem {
+  id: string;
+  title: string;
+  issuer: string;
+  issueDate: string;
+  credentialUrl?: string;
+}
+
+export interface ProfileAchievementItem {
+  id: string;
+  title: string;
+  date?: string;
+  description?: string;
+}
+
+export interface PublicProfile {
+  uid: string;
+  slug: string;
+  isPublished: boolean;
+  role: 'CLIENT' | 'EMPLOYEE' | 'MENTOR' | 'INTERN_STUDENT' | 'ADMIN';
+  displayName: string;
+  designation?: string;
+  organization?: string;
+  department?: string;
+  location?: string;
+  photoUrl?: string;
+  bannerUrl?: string;
+  summary?: string;
+  // Role-specific approved highlights
+  industry?: string;
+  companyDescription?: string;
+  mentoringAreas?: string[];
+  internshipTrack?: string;
+  internshipDuration?: string;
+  skills: string[];
+  education: ProfileEducationItem[];
+  experience: ProfileExperienceItem[];
+  projects: ProfileProjectItem[];
+  certifications: ProfileCertificationItem[];
+  achievements: ProfileAchievementItem[];
+  links: {
+    linkedin?: string;
+    github?: string;
+    portfolio?: string;
+    website?: string;
+  };
+  visibility: PublicProfileVisibility;
+  updatedAt?: any;
+  createdAt?: any;
+}
+
+export interface SupportRequest {
+  id?: string;
+  userId: string;
+  userName?: string;
+  userRole?: string;
+  projectId?: string;
+  projectName?: string;
+  subject: string;
+  category: 'technical' | 'billing' | 'deliverable' | 'account' | 'general';
+  priority: 'low' | 'medium' | 'high';
+  message: string;
+  status: 'open' | 'in_progress' | 'resolved' | 'closed';
+  adminResponse?: string;
+  createdAt?: any;
+  updatedAt?: any;
+}
+
+export interface ProjectComment {
+  id?: string;
+  projectId: string;
+  authorId: string;
+  authorName: string;
+  authorRole: string;
+  message: string;
+  type?: 'update' | 'approval' | 'revision' | 'question';
+  attachmentUrl?: string;
+  createdAt?: any;
+}
+
+export interface Evaluation {
+  id?: string;
+  subjectUserId: string;
+  subjectName?: string;
+  evaluatorId: string;
+  evaluatorName?: string;
+  evaluatorRole?: string;
+  taskId?: string;
+  taskTitle?: string;
+  period?: string;
+  score: number;
+  maxScore: number;
+  rating?: 'exceeds' | 'meets' | 'developing' | 'needs_improvement';
+  feedback: string;
+  strengths?: string;
+  improvements?: string;
+  status?: 'approved' | 'revision_requested' | 'published';
+  createdAt?: any;
+}
+
+export interface MentoringSession {
+  id?: string;
+  mentorId: string;
+  mentorName?: string;
+  internIds: string[];
+  cohortName?: string;
+  title: string;
+  topic?: string;
+  scheduledDate: string;
+  scheduledTime: string;
+  durationMinutes?: number;
+  meetingUrl?: string;
+  notes?: string;
+  status: 'scheduled' | 'completed' | 'cancelled';
+  createdAt?: any;
+}
+
+export interface AttendanceCorrection {
+  id?: string;
+  userId: string;
+  userName?: string;
+  date: string;
+  requestedStatus: 'present' | 'late' | 'half_day' | 'remote';
+  requestedCheckIn?: string;
+  requestedCheckOut?: string;
+  reason: string;
+  status: 'pending' | 'approved' | 'rejected';
+  adminNotes?: string;
+  createdAt?: any;
+}
+

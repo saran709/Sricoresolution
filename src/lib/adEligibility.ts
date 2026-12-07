@@ -80,7 +80,8 @@ export const STRICTLY_EXCLUDED_PATTERNS: RegExp[] = [
   /^\/privacy\/?$/,              // Legal policy pages must remain ad-free
   /^\/terms\/?$/,
   /^\/editorial-policy\/?$/,
-  /^\/notifications\/?$/
+  /^\/notifications\/?$/,
+  /^\/profile(\/.*)?$/
 ];
 
 /**

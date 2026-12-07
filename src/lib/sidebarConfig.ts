@@ -191,15 +191,17 @@ export function getRoleSidebarCategories(
           ],
         },
         {
-          title: 'HR & Operations',
+          title: 'HR & Growth',
           items: [
             { name: 'Attendance & Leave', tab: 'attendance', icon: Clock, requiredPermission: 'view' },
+            { name: 'Reviews & Growth', tab: 'growth', icon: Award, requiredPermission: 'view' },
+            { name: 'Calendar & Notices', tab: 'updates', icon: Megaphone, requiredPermission: 'view' },
           ],
         },
         {
           title: 'Account',
           items: [
-            { name: 'My Profile', tab: 'profile', icon: UserCog, requiredPermission: 'view', requiredResource: { resourceKey: 'users', action: 'read' } },
+            { name: 'Public Profile & Settings', tab: 'profile', icon: UserCog, requiredPermission: 'view', requiredResource: { resourceKey: 'users', action: 'read' } },
           ],
         },
       ]);
@@ -210,15 +212,16 @@ export function getRoleSidebarCategories(
           title: 'Mentorship & Cohorts',
           items: [
             { name: 'Dashboard', tab: 'overview', icon: LayoutDashboard, requiredPermission: 'view' },
-            { name: 'Intern Management', tab: 'interns', icon: BookOpenCheck, requiredPermission: 'view', requiredResource: { resourceKey: 'internships', action: 'read' } },
-            { name: 'Pending Evaluations', tab: 'evaluations', icon: ClipboardCheck, requiredPermission: 'review', requiredResource: { resourceKey: 'internships', action: 'approve' } },
+            { name: 'Assigned Interns', tab: 'interns', icon: BookOpenCheck, requiredPermission: 'view', requiredResource: { resourceKey: 'internships', action: 'read' } },
+            { name: 'Evaluations & Reviews', tab: 'evaluations', icon: ClipboardCheck, requiredPermission: 'review', requiredResource: { resourceKey: 'internships', action: 'approve' } },
+            { name: 'Sessions & Resources', tab: 'sessions', icon: CalendarCheck2, requiredPermission: 'view' },
             { name: 'Project Tracker', tab: 'portfolio', icon: Compass, requiredPermission: 'view', requiredResource: { resourceKey: 'projects', action: 'read' } },
           ],
         },
         {
           title: 'Account',
           items: [
-            { name: 'My Profile', tab: 'profile', icon: UserCog, requiredPermission: 'view', requiredResource: { resourceKey: 'users', action: 'read' } },
+            { name: 'Public Profile & Settings', tab: 'profile', icon: UserCog, requiredPermission: 'view', requiredResource: { resourceKey: 'users', action: 'read' } },
           ],
         },
       ]);
@@ -229,10 +232,11 @@ export function getRoleSidebarCategories(
           title: 'Learning & Deliverables',
           items: [
             { name: 'Dashboard', tab: 'overview', icon: LayoutDashboard, requiredPermission: 'view' },
-            { name: 'My Assignments', tab: 'assignments', icon: Target, requiredPermission: 'view', requiredResource: { resourceKey: 'tasks', action: 'read' } },
+            { name: 'Assignments & Modules', tab: 'assignments', icon: Target, requiredPermission: 'view', requiredResource: { resourceKey: 'tasks', action: 'read' } },
+            { name: 'Attendance & Leave', tab: 'attendance', icon: Clock, requiredPermission: 'view' },
             { name: 'Project Tracker', tab: 'portfolio', icon: Compass, requiredPermission: 'view', requiredResource: { resourceKey: 'projects', action: 'read' } },
             { name: 'Feedback & Evals', tab: 'feedback', icon: MessageSquareQuote, requiredPermission: 'view', requiredResource: { resourceKey: 'auditLogs', action: 'read' } },
-            { name: 'Certificates', tab: 'certificates', icon: FileBadge, requiredPermission: 'download', requiredResource: { resourceKey: 'internships', action: 'download' } },
+            { name: 'Certificates & Careers', tab: 'certificates', icon: FileBadge, requiredPermission: 'download', requiredResource: { resourceKey: 'internships', action: 'download' } },
           ],
         },
         {
@@ -247,7 +251,7 @@ export function getRoleSidebarCategories(
         {
           title: 'Account',
           items: [
-            { name: 'My Profile', tab: 'profile', icon: UserCog, requiredPermission: 'view', requiredResource: { resourceKey: 'users', action: 'read' } },
+            { name: 'Public Profile & Settings', tab: 'profile', icon: UserCog, requiredPermission: 'view', requiredResource: { resourceKey: 'users', action: 'read' } },
           ],
         },
       ]);
@@ -259,7 +263,7 @@ export function getRoleSidebarCategories(
           title: 'Workspace Overview',
           items: [
             { name: 'Dashboard', tab: 'overview', icon: LayoutDashboard, requiredPermission: 'view' },
-            { name: 'My Projects', tab: 'projects', icon: FolderKanban, requiredPermission: 'view', requiredResource: { resourceKey: 'projects', action: 'read' } },
+            { name: 'Projects & Deliverables', tab: 'projects', icon: FolderKanban, requiredPermission: 'view', requiredResource: { resourceKey: 'projects', action: 'read' } },
             { name: 'Project Tracker', tab: 'portfolio', icon: Compass, requiredPermission: 'view', requiredResource: { resourceKey: 'projects', action: 'read' } },
           ],
         },
@@ -267,14 +271,15 @@ export function getRoleSidebarCategories(
           title: 'Operations & Billing',
           items: [
             { name: 'Enquiries & Quotes', tab: 'enquiries', icon: Inbox, requiredPermission: 'view', requiredResource: { resourceKey: 'enquiries', action: 'read' } },
-            { name: 'Payments & Proofs', tab: 'payments', icon: Receipt, requiredPermission: 'view', requiredResource: { resourceKey: 'payments', action: 'read' } },
+            { name: 'Invoices & Payments', tab: 'payments', icon: Receipt, requiredPermission: 'view', requiredResource: { resourceKey: 'payments', action: 'read' } },
             { name: 'Project Documents', tab: 'documents', icon: FileSpreadsheet, requiredPermission: 'download', requiredResource: { resourceKey: 'documents', action: 'download' } },
+            { name: 'Support & Alerts', tab: 'support', icon: BellRing, requiredPermission: 'view' },
           ],
         },
         {
           title: 'Account & Support',
           items: [
-            { name: 'My Profile', tab: 'profile', icon: UserCog, requiredPermission: 'view', requiredResource: { resourceKey: 'users', action: 'read' } },
+            { name: 'Public Profile & Settings', tab: 'profile', icon: UserCog, requiredPermission: 'view', requiredResource: { resourceKey: 'users', action: 'read' } },
             { name: 'New Project Enquiry', href: '/enquiry', icon: Send, requiredPermission: 'create', requiredResource: { resourceKey: 'enquiries', action: 'create' } },
           ],
         },

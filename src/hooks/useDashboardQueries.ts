@@ -44,6 +44,11 @@ import {
   Notification as AppNotification,
   LeaveRequest,
   Attendance,
+  AttendanceCorrection,
+  Evaluation,
+  MentoringSession,
+  ProjectComment,
+  SupportRequest,
 } from '../types';
 
 export const DEFAULT_RBAC_CONFIG: RBACConfigDocument = {
@@ -664,31 +669,42 @@ export async function fetchClientDashboard(clientId?: string) {
     return {
       enquiries: [] as Enquiry[],
       projects: [] as Project[],
+      projectTasks: [] as ProjectTask[],
+      projectComments: [] as ProjectComment[],
       payments: [] as any[],
       documents: [] as AppDocument[],
+      notifications: [] as AppNotification[],
+      supportRequests: [] as SupportRequest[],
     };
   }
 
   const timeout = new Promise<null>((resolve) => setTimeout(() => resolve(null), 5000));
 
-  const enqPromise = getDocs(
-    query(collection(db, 'enquiries'), where('clientId', '==', clientId), limit(100))
-  );
-  const projPromise = getDocs(
-    query(collection(db, 'projects'), where('clientId', '==', clientId), limit(100))
-  );
-  const paymentPromise = getDocs(
-    query(collection(db, 'payments'), where('clientId', '==', clientId), limit(100))
-  );
-  const docPromise = getDocs(
-    query(collection(db, 'documents'), where('ownerId', '==', clientId), limit(100))
-  );
-
-  const [enqRes, projRes, paymentRes, docRes] = await Promise.allSettled([
-    Promise.race([enqPromise, timeout]),
-    Promise.race([projPromise, timeout]),
-    Promise.race([paymentPromise, timeout]),
-    Promise.race([docPromise, timeout]),
+  const [enqRes, projRes, paymentRes, docRes, notifRes, supportRes] = await Promise.allSettled([
+    Promise.race([
+      getDocs(query(collection(db, 'enquiries'), where('clientId', '==', clientId), limit(100))),
+      timeout,
+    ]),
+    Promise.race([
+      getDocs(query(collection(db, 'projects'), where('clientId', '==', clientId), limit(100))),
+      timeout,
+    ]),
+    Promise.race([
+      getDocs(query(collection(db, 'payments'), where('clientId', '==', clientId), limit(100))),
+      timeout,
+    ]),
+    Promise.race([
+      getDocs(query(collection(db, 'documents'), where('ownerId', '==', clientId), limit(100))),
+      timeout,
+    ]),
+    Promise.race([
+      getDocs(query(collection(db, 'notifications'), where('userId', '==', clientId), limit(60))),
+      timeout,
+    ]),
+    Promise.race([
+      getDocs(query(collection(db, 'supportRequests'), where('userId', '==', clientId), limit(50))),
+      timeout,
+    ]),
   ]);
 
   const enquiries: Enquiry[] =
@@ -711,7 +727,49 @@ export async function fetchClientDashboard(clientId?: string) {
       ? docRes.value.docs.map((d) => ({ id: d.id, ...d.data() } as AppDocument))
       : [];
 
-  return { enquiries, projects, payments, documents };
+  const notifications: AppNotification[] =
+    notifRes.status === 'fulfilled' && notifRes.value
+      ? notifRes.value.docs.map((d) => ({ id: d.id, ...d.data() } as AppNotification))
+      : [];
+
+  const supportRequests: SupportRequest[] =
+    supportRes.status === 'fulfilled' && supportRes.value
+      ? supportRes.value.docs.map((d) => ({ id: d.id, ...d.data() } as SupportRequest))
+      : [];
+
+  let projectTasks: ProjectTask[] = [];
+  let projectComments: ProjectComment[] = [];
+
+  const projectIds = projects.map((p) => p.id as string).filter(Boolean).slice(0, 10);
+  if (projectIds.length > 0) {
+    const [tasksRes, commentsRes] = await Promise.allSettled([
+      Promise.race([
+        getDocs(query(collection(db, 'projectTasks'), where('projectId', 'in', projectIds), limit(200))),
+        timeout,
+      ]),
+      Promise.race([
+        getDocs(query(collection(db, 'projectComments'), where('projectId', 'in', projectIds), limit(150))),
+        timeout,
+      ]),
+    ]);
+    if (tasksRes.status === 'fulfilled' && tasksRes.value) {
+      projectTasks = tasksRes.value.docs.map((d) => ({ id: d.id, ...d.data() } as ProjectTask));
+    }
+    if (commentsRes.status === 'fulfilled' && commentsRes.value) {
+      projectComments = commentsRes.value.docs.map((d) => ({ id: d.id, ...d.data() } as ProjectComment));
+    }
+  }
+
+  return {
+    enquiries,
+    projects,
+    projectTasks,
+    projectComments,
+    payments,
+    documents,
+    notifications,
+    supportRequests,
+  };
 }
 
 export async function fetchCandidateDashboard(candidateId?: string) {
@@ -775,35 +833,73 @@ export async function fetchEmployeeDashboard(employeeId?: string) {
     return {
       projects: [] as Project[],
       tasks: [] as ProjectTask[],
+      projectComments: [] as ProjectComment[],
       leaveRequests: [] as LeaveRequest[],
       attendances: [] as Attendance[],
+      attendanceCorrections: [] as AttendanceCorrection[],
+      evaluations: [] as Evaluation[],
+      announcements: [] as any[],
+      notifications: [] as AppNotification[],
+      documents: [] as AppDocument[],
+      sessions: [] as MentoringSession[],
     };
   }
 
   const timeout = new Promise<null>((resolve) => setTimeout(() => resolve(null), 5000));
 
-  const projPromise = getDocs(
-    query(
-      collection(db, 'projects'),
-      where('assignedEmployees', 'array-contains', employeeId),
-      limit(100)
-    )
-  );
-  const taskPromise = getDocs(
-    query(collection(db, 'projectTasks'), where('assignedTo', '==', employeeId), limit(200))
-  );
-  const leavePromise = getDocs(
-    query(collection(db, 'leaveRequests'), where('userId', '==', employeeId), limit(100))
-  );
-  const attPromise = getDocs(
-    query(collection(db, 'attendance'), where('userId', '==', employeeId), limit(120))
-  );
-
-  const [projRes, taskRes, leaveRes, attRes] = await Promise.allSettled([
-    Promise.race([projPromise, timeout]),
-    Promise.race([taskPromise, timeout]),
-    Promise.race([leavePromise, timeout]),
-    Promise.race([attPromise, timeout]),
+  const [
+    projRes,
+    taskRes,
+    leaveRes,
+    attRes,
+    corrRes,
+    evalRes,
+    annRes,
+    notifRes,
+    docRes,
+    sessRes,
+  ] = await Promise.allSettled([
+    Promise.race([
+      getDocs(
+        query(collection(db, 'projects'), where('assignedEmployees', 'array-contains', employeeId), limit(100))
+      ),
+      timeout,
+    ]),
+    Promise.race([
+      getDocs(query(collection(db, 'projectTasks'), where('assignedTo', '==', employeeId), limit(200))),
+      timeout,
+    ]),
+    Promise.race([
+      getDocs(query(collection(db, 'leaveRequests'), where('userId', '==', employeeId), limit(100))),
+      timeout,
+    ]),
+    Promise.race([
+      getDocs(query(collection(db, 'attendance'), where('userId', '==', employeeId), limit(120))),
+      timeout,
+    ]),
+    Promise.race([
+      getDocs(query(collection(db, 'attendanceCorrections'), where('userId', '==', employeeId), limit(50))),
+      timeout,
+    ]),
+    Promise.race([
+      getDocs(query(collection(db, 'evaluations'), where('subjectUserId', '==', employeeId), limit(50))),
+      timeout,
+    ]),
+    Promise.race([getDocs(query(collection(db, 'announcements'), limit(25))), timeout]),
+    Promise.race([
+      getDocs(query(collection(db, 'notifications'), where('userId', '==', employeeId), limit(50))),
+      timeout,
+    ]),
+    Promise.race([
+      getDocs(query(collection(db, 'documents'), where('ownerId', '==', employeeId), limit(100))),
+      timeout,
+    ]),
+    Promise.race([
+      getDocs(
+        query(collection(db, 'mentoringSessions'), where('internIds', 'array-contains', employeeId), limit(30))
+      ),
+      timeout,
+    ]),
   ]);
 
   const projects: Project[] =
@@ -842,26 +938,110 @@ export async function fetchEmployeeDashboard(employeeId?: string) {
           })
       : [];
 
-  return { projects, tasks, leaveRequests, attendances };
+  const attendanceCorrections: AttendanceCorrection[] =
+    corrRes.status === 'fulfilled' && corrRes.value
+      ? corrRes.value.docs.map((d) => ({ id: d.id, ...d.data() } as AttendanceCorrection))
+      : [];
+
+  const evaluations: Evaluation[] =
+    evalRes.status === 'fulfilled' && evalRes.value
+      ? evalRes.value.docs.map((d) => ({ id: d.id, ...d.data() } as Evaluation))
+      : [];
+
+  const announcements =
+    annRes.status === 'fulfilled' && annRes.value
+      ? annRes.value.docs
+          .map((d) => ({ id: d.id, ...d.data() } as any))
+          .filter(
+            (a) =>
+              !Array.isArray(a.targetRoles) ||
+              a.targetRoles.length === 0 ||
+              a.targetRoles.includes('EMPLOYEE')
+          )
+      : [];
+
+  const notifications: AppNotification[] =
+    notifRes.status === 'fulfilled' && notifRes.value
+      ? notifRes.value.docs.map((d) => ({ id: d.id, ...d.data() } as AppNotification))
+      : [];
+
+  const documents: AppDocument[] =
+    docRes.status === 'fulfilled' && docRes.value
+      ? docRes.value.docs.map((d) => ({ id: d.id, ...d.data() } as AppDocument))
+      : [];
+
+  const sessions: MentoringSession[] =
+    sessRes.status === 'fulfilled' && sessRes.value
+      ? sessRes.value.docs.map((d) => ({ id: d.id, ...d.data() } as MentoringSession))
+      : [];
+
+  let projectComments: ProjectComment[] = [];
+  const projectIds = projects.map((p) => p.id as string).filter(Boolean).slice(0, 10);
+  if (projectIds.length > 0) {
+    const commRes = await Promise.race([
+      getDocs(query(collection(db, 'projectComments'), where('projectId', 'in', projectIds), limit(100))),
+      timeout,
+    ]).catch(() => null);
+    if (commRes && 'docs' in commRes) {
+      projectComments = commRes.docs.map((d) => ({ id: d.id, ...d.data() } as ProjectComment));
+    }
+  }
+
+  return {
+    projects,
+    tasks,
+    projectComments,
+    leaveRequests,
+    attendances,
+    attendanceCorrections,
+    evaluations,
+    announcements,
+    notifications,
+    documents,
+    sessions,
+  };
 }
 
 export async function fetchMentorDashboard(mentorId?: string) {
   if (!mentorId) {
-    return { interns: [] as User[], tasks: [] as ProjectTask[] };
+    return {
+      interns: [] as User[],
+      tasks: [] as ProjectTask[],
+      attendances: [] as Attendance[],
+      evaluations: [] as Evaluation[],
+      sessions: [] as MentoringSession[],
+      announcements: [] as any[],
+      resources: [] as AppDocument[],
+    };
   }
 
   const timeout = new Promise<null>((resolve) => setTimeout(() => resolve(null), 5000));
 
-  const mentorFieldPromise = getDocs(
-    query(collection(db, 'users'), where('mentorId', '==', mentorId), limit(100))
-  );
-  const assignedMentorPromise = getDocs(
-    query(collection(db, 'users'), where('assignedMentorId', '==', mentorId), limit(100))
-  );
-
-  const [resA, resB] = await Promise.allSettled([
-    Promise.race([mentorFieldPromise, timeout]),
-    Promise.race([assignedMentorPromise, timeout]),
+  const [resA, resB, evalRes, sessRes, annRes, docRes] = await Promise.allSettled([
+    Promise.race([
+      getDocs(query(collection(db, 'users'), where('mentorId', '==', mentorId), limit(100))),
+      timeout,
+    ]),
+    Promise.race([
+      getDocs(query(collection(db, 'users'), where('assignedMentorId', '==', mentorId), limit(100))),
+      timeout,
+    ]),
+    Promise.race([
+      getDocs(query(collection(db, 'evaluations'), where('evaluatorId', '==', mentorId), limit(100))),
+      timeout,
+    ]),
+    Promise.race([
+      getDocs(query(collection(db, 'mentoringSessions'), where('mentorId', '==', mentorId), limit(60))),
+      timeout,
+    ]),
+    Promise.race([
+      getDocs(query(collection(db, 'announcements'), where('authorId', '==', mentorId), limit(30))),
+      timeout,
+    ]),
+    Promise.race([
+      getDocs(query(collection(db, 'documents'), where('ownerId', '==', mentorId), limit(60))),
+      timeout,
+    ]),
   ]);
 
   const internMap = new Map<string, User>();
@@ -874,32 +1054,66 @@ export async function fetchMentorDashboard(mentorId?: string) {
 
   const interns = Array.from(internMap.values());
   const tasks: ProjectTask[] = [];
+  const attendances: Attendance[] = [];
 
   if (interns.length > 0) {
     const internIds = interns.map((i) => i.id!).filter(Boolean);
-    const batchPromises = [];
-    for (let i = 0; i < Math.min(internIds.length, 20); i += 10) {
+    const taskBatches = [];
+    const attBatches = [];
+    for (let i = 0; i < Math.min(internIds.length, 30); i += 10) {
       const batch = internIds.slice(i, i + 10);
-      batchPromises.push(
+      taskBatches.push(
         Promise.race([
-          getDocs(
-            query(collection(db, 'projectTasks'), where('assignedTo', 'in', batch), limit(100))
-          ),
+          getDocs(query(collection(db, 'projectTasks'), where('assignedTo', 'in', batch), limit(120))),
+          timeout,
+        ])
+      );
+      attBatches.push(
+        Promise.race([
+          getDocs(query(collection(db, 'attendance'), where('userId', 'in', batch), limit(150))),
           timeout,
         ])
       );
     }
-    const taskSnapshots = await Promise.allSettled(batchPromises);
-    taskSnapshots.forEach((snapRes) => {
+
+    const [taskSnaps, attSnaps] = await Promise.all([
+      Promise.allSettled(taskBatches),
+      Promise.allSettled(attBatches),
+    ]);
+
+    taskSnaps.forEach((snapRes) => {
       if (snapRes.status === 'fulfilled' && snapRes.value) {
-        snapRes.value.docs.forEach((d) => {
-          tasks.push({ id: d.id, ...d.data() } as ProjectTask);
-        });
+        snapRes.value.docs.forEach((d) => tasks.push({ id: d.id, ...d.data() } as ProjectTask));
+      }
+    });
+    attSnaps.forEach((snapRes) => {
+      if (snapRes.status === 'fulfilled' && snapRes.value) {
+        snapRes.value.docs.forEach((d) => attendances.push({ id: d.id, ...d.data() } as Attendance));
       }
     });
   }
 
-  return { interns, tasks };
+  const evaluations: Evaluation[] =
+    evalRes.status === 'fulfilled' && evalRes.value
+      ? evalRes.value.docs.map((d) => ({ id: d.id, ...d.data() } as Evaluation))
+      : [];
+
+  const sessions: MentoringSession[] =
+    sessRes.status === 'fulfilled' && sessRes.value
+      ? sessRes.value.docs.map((d) => ({ id: d.id, ...d.data() } as MentoringSession))
+      : [];
+
+  const announcements =
+    annRes.status === 'fulfilled' && annRes.value
+      ? annRes.value.docs.map((d) => ({ id: d.id, ...d.data() } as any))
+      : [];
+
+  const resources: AppDocument[] =
+    docRes.status === 'fulfilled' && docRes.value
+      ? docRes.value.docs.map((d) => ({ id: d.id, ...d.data() } as AppDocument))
+      : [];
+
+  return { interns, tasks, attendances, evaluations, sessions, announcements, resources };
 }
 
 export async function fetchInternDashboard(
@@ -914,10 +1128,14 @@ export async function fetchInternDashboard(
       mentor: null as User | null,
       program: null as InternshipProgram | null,
       tasks: [] as ProjectTask[],
+      projects: [] as Project[],
+      evaluations: [] as Evaluation[],
       feedback: [] as ActivityHistory[],
       attendances: [] as Attendance[],
       leaveRequests: [] as LeaveRequest[],
       announcements: [] as any[],
+      sessions: [] as MentoringSession[],
+      learningResources: [] as AppDocument[],
     };
   }
 
@@ -927,30 +1145,57 @@ export async function fetchInternDashboard(
   const programPromise = programId
     ? getDoc(doc(db, 'internship_programs', programId))
     : Promise.resolve(null);
-  const taskPromise = getDocs(
-    query(collection(db, 'projectTasks'), where('assignedTo', '==', uid), limit(100))
-  );
-  const fbPromise = getDocs(
-    query(collection(db, 'auditLogs'), where('resourceId', '==', uid), limit(100))
-  );
-  const attPromise = getDocs(
-    query(collection(db, 'attendance'), where('userId', '==', uid), limit(90))
-  );
-  const leavePromise = getDocs(
-    query(collection(db, 'leaveRequests'), where('userId', '==', uid), limit(50))
-  );
-  const annPromise = getDocs(
-    query(collection(db, 'announcements'), limit(25))
-  );
 
-  const [mentorRes, programRes, taskRes, fbRes, attRes, leaveRes, annRes] = await Promise.allSettled([
+  const [
+    mentorRes,
+    programRes,
+    taskRes,
+    projRes,
+    evalRes,
+    fbRes,
+    attRes,
+    leaveRes,
+    annRes,
+    sessRes,
+    resDocRes,
+  ] = await Promise.allSettled([
     Promise.race([mentorPromise, timeout]),
     Promise.race([programPromise, timeout]),
-    Promise.race([taskPromise, timeout]),
-    Promise.race([fbPromise, timeout]),
-    Promise.race([attPromise, timeout]),
-    Promise.race([leavePromise, timeout]),
-    Promise.race([annPromise, timeout]),
+    Promise.race([
+      getDocs(query(collection(db, 'projectTasks'), where('assignedTo', '==', uid), limit(100))),
+      timeout,
+    ]),
+    Promise.race([
+      getDocs(query(collection(db, 'projects'), where('assignedInterns', 'array-contains', uid), limit(30))),
+      timeout,
+    ]),
+    Promise.race([
+      getDocs(query(collection(db, 'evaluations'), where('subjectUserId', '==', uid), limit(50))),
+      timeout,
+    ]),
+    Promise.race([
+      getDocs(query(collection(db, 'auditLogs'), where('resourceId', '==', uid), limit(100))),
+      timeout,
+    ]),
+    Promise.race([
+      getDocs(query(collection(db, 'attendance'), where('userId', '==', uid), limit(90))),
+      timeout,
+    ]),
+    Promise.race([
+      getDocs(query(collection(db, 'leaveRequests'), where('userId', '==', uid), limit(50))),
+      timeout,
+    ]),
+    Promise.race([getDocs(query(collection(db, 'announcements'), limit(25))), timeout]),
+    Promise.race([
+      getDocs(query(collection(db, 'mentoringSessions'), where('internIds', 'array-contains', uid), limit(30))),
+      timeout,
+    ]),
+    Promise.race([
+      getDocs(
+        query(collection(db, 'documents'), where('accessLevel', 'in', ['public', 'company']), limit(40))
+      ),
+      timeout,
+    ]),
   ]);
 
   const mentor: User | null =
@@ -972,6 +1217,16 @@ export async function fetchInternDashboard(
   const tasks: ProjectTask[] =
     taskRes.status === 'fulfilled' && taskRes.value && 'docs' in taskRes.value
       ? taskRes.value.docs.map((d) => ({ id: d.id, ...d.data() } as ProjectTask))
+      : [];
+
+  const projects: Project[] =
+    projRes.status === 'fulfilled' && projRes.value && 'docs' in projRes.value
+      ? projRes.value.docs.map((d) => ({ id: d.id, ...d.data() } as Project))
+      : [];
+
+  const evaluations: Evaluation[] =
+    evalRes.status === 'fulfilled' && evalRes.value && 'docs' in evalRes.value
+      ? evalRes.value.docs.map((d) => ({ id: d.id, ...d.data() } as Evaluation))
       : [];
 
   const feedback: ActivityHistory[] =
@@ -1004,7 +1259,29 @@ export async function fetchInternDashboard(
           )
       : [];
 
-  return { mentor, program, tasks, feedback, attendances, leaveRequests, announcements };
+  const sessions: MentoringSession[] =
+    sessRes.status === 'fulfilled' && sessRes.value && 'docs' in sessRes.value
+      ? sessRes.value.docs.map((d) => ({ id: d.id, ...d.data() } as MentoringSession))
+      : [];
+
+  const learningResources: AppDocument[] =
+    resDocRes.status === 'fulfilled' && resDocRes.value && 'docs' in resDocRes.value
+      ? resDocRes.value.docs.map((d) => ({ id: d.id, ...d.data() } as AppDocument))
+      : [];
+
+  return {
+    mentor,
+    program,
+    tasks,
+    projects,
+    evaluations,
+    feedback,
+    attendances,
+    leaveRequests,
+    announcements,
+    sessions,
+    learningResources,
+  };
 }
 
 /**
