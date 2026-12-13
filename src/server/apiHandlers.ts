@@ -4,15 +4,16 @@ import crypto from "crypto";
 import nodemailer, { type Transporter } from "nodemailer";
 import { z } from "zod";
 import dotenv from "dotenv";
-import { initializeApp, getApps, getApp } from "firebase-admin/app";
-import { getAuth, type DecodedIdToken } from "firebase-admin/auth";
-import appletConfig from "../../firebase-applet-config.json";
-import { applyApiSecurityHeaders, escapeHtml } from "./apiMiddleware";
+import { applyApiSecurityHeaders, escapeHtml } from "./apiMiddleware.js";
+import {
+  loadFirebaseServerConfig,
+  verifyFirebaseIdToken,
+  type VerifiedFirebaseToken,
+} from "./firebaseTokenVerifier.js";
 
 dotenv.config();
 
-const FIREBASE_PROJECT_ID =
-  process.env.FIREBASE_PROJECT_ID || appletConfig.projectId || "sri-core-solutions";
+const { projectId: FIREBASE_PROJECT_ID } = loadFirebaseServerConfig();
 const BOOTSTRAP_ADMIN_EMAILS = new Set(["saranramesh709@gmail.com"]);
 
 const PUBLIC_COMPANY_INBOXES = new Set(
@@ -25,20 +26,14 @@ const PUBLIC_COMPANY_INBOXES = new Set(
   ].filter(Boolean)
 );
 
-function getFirebaseAdminApp() {
-  return getApps().length > 0
-    ? getApp()
-    : initializeApp({ projectId: FIREBASE_PROJECT_ID });
-}
-
-async function verifyRequestToken(req: Request): Promise<DecodedIdToken | null> {
+async function verifyRequestToken(req: Request): Promise<VerifiedFirebaseToken | null> {
   const authHeader = req.headers.authorization || "";
   if (!authHeader.startsWith("Bearer ")) return null;
   const idToken = authHeader.slice("Bearer ".length).trim();
   if (!idToken) return null;
 
   try {
-    const decoded = await getAuth(getFirebaseAdminApp()).verifyIdToken(idToken);
+    const decoded = await verifyFirebaseIdToken(idToken, FIREBASE_PROJECT_ID);
     if (decoded.firebase?.sign_in_provider === "anonymous") {
       return null;
     }
@@ -48,7 +43,7 @@ async function verifyRequestToken(req: Request): Promise<DecodedIdToken | null> 
   }
 }
 
-function isTokenPrivilegedStaff(decoded: DecodedIdToken | null): boolean {
+function isTokenPrivilegedStaff(decoded: VerifiedFirebaseToken | null): boolean {
   if (!decoded) return false;
   const role = typeof decoded.role === "string" ? decoded.role.toUpperCase() : "";
   const email = typeof decoded.email === "string" ? decoded.email.toLowerCase() : "";

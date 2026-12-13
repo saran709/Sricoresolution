@@ -339,26 +339,79 @@ export function withServerlessGuard(
   handler: (req: Request, res: Response) => unknown | Promise<unknown>
 ) {
   return async (req: Request, res: Response) => {
-    applyApiSecurityHeaders(res);
+    try {
+      applyApiSecurityHeaders(res);
 
-    const method = (req.method || 'GET').toUpperCase() as 'GET' | 'POST';
-    if (method === 'OPTIONS' as string) {
-      res.setHeader('Allow', allowedMethods.join(', '));
-      return res.status(204).end();
+      const method = (req.method || 'GET').toUpperCase() as 'GET' | 'POST';
+      if (method === ('OPTIONS' as string)) {
+        res.setHeader('Allow', allowedMethods.join(', '));
+        return res.status(204).end();
+      }
+
+      if (!allowedMethods.includes(method)) {
+        res.setHeader('Allow', allowedMethods.join(', '));
+        return res.status(405).json({
+          valid: false,
+          allowed: false,
+          error: `Method ${method} not allowed. Expected ${allowedMethods.join(' or ')}.`,
+          reason: `Method ${method} not allowed. Expected ${allowedMethods.join(' or ')}.`,
+        });
+      }
+
+      if (rateLimit && !checkRateLimit(req, res, rateLimit)) {
+        return;
+      }
+
+      if (typeof req.body === 'string') {
+        const trimmed = req.body.trim();
+        if (trimmed) {
+          try {
+            req.body = JSON.parse(trimmed);
+          } catch {
+            return res.status(400).json({
+              valid: false,
+              allowed: false,
+              error: 'Malformed JSON request payload.',
+              reason: 'Malformed JSON request payload.',
+            });
+          }
+        } else {
+          req.body = {};
+        }
+      } else if (Buffer.isBuffer(req.body)) {
+        const trimmed = req.body.toString('utf8').trim();
+        if (trimmed) {
+          try {
+            req.body = JSON.parse(trimmed);
+          } catch {
+            return res.status(400).json({
+              valid: false,
+              allowed: false,
+              error: 'Malformed JSON request payload.',
+              reason: 'Malformed JSON request payload.',
+            });
+          }
+        } else {
+          req.body = {};
+        }
+      }
+
+      return await handler(req, res);
+    } catch (error: unknown) {
+      const message =
+        error instanceof Error && error.message
+          ? error.message
+          : 'Unexpected server error while processing API request.';
+      if (!res.headersSent) {
+        return res.status(500).json({
+          valid: false,
+          allowed: false,
+          error: message,
+          reason: message,
+        });
+      }
+      return undefined;
     }
-
-    if (!allowedMethods.includes(method)) {
-      res.setHeader('Allow', allowedMethods.join(', '));
-      return res.status(405).json({
-        error: `Method ${method} not allowed. Expected ${allowedMethods.join(' or ')}.`,
-      });
-    }
-
-    if (rateLimit && !checkRateLimit(req, res, rateLimit)) {
-      return;
-    }
-
-    return handler(req, res);
   };
 }
 

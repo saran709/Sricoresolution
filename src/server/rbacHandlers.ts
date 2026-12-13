@@ -1,19 +1,17 @@
 import type { Request, Response } from 'express';
 import crypto from 'crypto';
 import { z } from 'zod';
-import { initializeApp, getApps, getApp } from 'firebase-admin/app';
-import { getAuth, type DecodedIdToken } from 'firebase-admin/auth';
-import appletConfig from '../../firebase-applet-config.json';
-import { applyApiSecurityHeaders } from './apiMiddleware';
+import { applyApiSecurityHeaders } from './apiMiddleware.js';
+import {
+  loadFirebaseServerConfig,
+  verifyFirebaseIdToken,
+  type VerifiedFirebaseToken,
+} from './firebaseTokenVerifier.js';
 
-const FIREBASE_PROJECT_ID =
-  process.env.FIREBASE_PROJECT_ID || appletConfig.projectId || 'sri-core-solutions';
-const FIRESTORE_DATABASE_ID =
-  appletConfig.firestoreDatabaseId && appletConfig.firestoreDatabaseId !== '(default)'
-    ? appletConfig.firestoreDatabaseId
-    : '(default)';
+const { projectId: FIREBASE_PROJECT_ID, firestoreDatabaseId: FIRESTORE_DATABASE_ID } =
+  loadFirebaseServerConfig();
 const BOOTSTRAP_ADMIN_EMAILS = new Set(['saranramesh709@gmail.com']);
-const PROTECTED_SYSTEM_RESOURCE_KEYS = new Set(['settings', 'users', 'auditLogs']);
+const PROTECTED_SYSTEM_RESOURCE_KEYS = new Set(['settings', 'users', 'auditLogs', 'auditlogs']);
 
 const FIVE_ROLES = new Set([
   'ADMIN',
@@ -336,11 +334,6 @@ async function fetchFirestoreDocWithToken(
   }
 }
 
-function getFirebaseAdminApp() {
-  return getApps().length > 0
-    ? getApp()
-    : initializeApp({ projectId: FIREBASE_PROJECT_ID });
-}
 
 interface VerifiedAdminActor {
   uid: string;
@@ -380,7 +373,7 @@ function setCachedAdmin(uid: string, actor: VerifiedAdminActor, tokenExpSeconds?
 async function requireVerifiedBearerToken(
   req: Request
 ): Promise<
-  | { ok: true; decoded: DecodedIdToken; idToken: string }
+  | { ok: true; decoded: VerifiedFirebaseToken; idToken: string }
   | { ok: false; status: number; reason: string }
 > {
   const authHeader = req.headers.authorization || '';
@@ -401,7 +394,7 @@ async function requireVerifiedBearerToken(
   }
 
   try {
-    const decoded = await getAuth(getFirebaseAdminApp()).verifyIdToken(idToken);
+    const decoded = await verifyFirebaseIdToken(idToken, FIREBASE_PROJECT_ID);
     if (decoded.firebase?.sign_in_provider === 'anonymous') {
       return {
         ok: false,
@@ -415,7 +408,7 @@ async function requireVerifiedBearerToken(
       ok: false,
       status: 401,
       reason:
-        verifyErr instanceof Error
+        verifyErr instanceof Error && verifyErr.message
           ? `Invalid or expired Firebase Auth token: ${verifyErr.message}`
           : 'Invalid or expired Firebase Auth token.',
     };
@@ -423,7 +416,7 @@ async function requireVerifiedBearerToken(
 }
 
 async function resolveAuthoritativeUserContext(
-  decoded: DecodedIdToken,
+  decoded: VerifiedFirebaseToken,
   idToken: string
 ): Promise<{
   uid: string;
@@ -542,15 +535,15 @@ async function verifyAdminBearerToken(
     };
   }
 
-  let decoded: DecodedIdToken;
+  let decoded: VerifiedFirebaseToken;
   try {
-    decoded = await getAuth(getFirebaseAdminApp()).verifyIdToken(idToken);
+    decoded = await verifyFirebaseIdToken(idToken, FIREBASE_PROJECT_ID);
   } catch (verifyErr: unknown) {
     return {
       ok: false,
       status: 401,
       reason:
-        verifyErr instanceof Error
+        verifyErr instanceof Error && verifyErr.message
           ? `Invalid or expired Firebase Auth token: ${verifyErr.message}`
           : 'Invalid or expired Firebase Auth token.',
     };
@@ -751,12 +744,14 @@ export async function validatePermissionMutationHandler(req: Request, res: Respo
       payload: data,
     });
   } catch (error: unknown) {
+    const reason =
+      error instanceof Error && error.message
+        ? error.message
+        : 'Server-side permission validation failed.';
     return res.status(500).json({
       valid: false,
-      reason:
-        error instanceof Error
-          ? error.message
-          : 'Server-side permission validation failed.',
+      reason,
+      error: reason,
     });
   }
 }

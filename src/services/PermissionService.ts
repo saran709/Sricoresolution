@@ -70,6 +70,7 @@ interface ServerValidationResponse {
   validatedAt: string;
   validationDigest: string;
   reason?: string;
+  error?: string;
 }
 
 const DEFAULT_ROLE_CRUD_TEMPLATE: Record<CanonicalRole, ResourceCRUDPermissions> = {
@@ -172,6 +173,30 @@ function buildCanonicalRoleAccess(
   return result;
 }
 
+function buildCanonicalRolePermissions(
+  partialRolePerms?: Partial<Record<CanonicalRole, Partial<RolePermissionsMap>>>
+): Record<CanonicalRole, RolePermissionsMap> {
+  const result = {} as Record<CanonicalRole, RolePermissionsMap>;
+  for (const role of FIVE_ROLES) {
+    const base = DEFAULT_ROLE_PERMISSIONS[role];
+    const override = partialRolePerms?.[role] || {};
+    result[role] = {
+      view: Boolean(override.view ?? base.view),
+      create: Boolean(override.create ?? base.create),
+      edit: Boolean(override.edit ?? base.edit),
+      delete: Boolean(override.delete ?? base.delete),
+      upload: Boolean(override.upload ?? base.upload),
+      download: Boolean(override.download ?? base.download),
+      approve: Boolean(override.approve ?? base.approve),
+      review: Boolean(override.review ?? base.review),
+      assign: Boolean(override.assign ?? base.assign),
+      export: Boolean(override.export ?? base.export),
+      manage: Boolean(override.manage ?? base.manage),
+    };
+  }
+  return result;
+}
+
 function resolveActorUid(actor?: PermissionMutationActor): string {
   const uid = actor?.uid || auth.currentUser?.uid;
   if (!uid) {
@@ -225,6 +250,7 @@ async function validatePermissionMutationWithServer(
   if (!response.ok || parsed.valid !== true) {
     throw new Error(
       parsed.reason ||
+        parsed.error ||
         `Server-side security validation failed with HTTP ${response.status}.`
     );
   }
@@ -563,7 +589,9 @@ export async function deletePermission(
   const actorUid = resolveActorUid(actor);
   const cleanKey = normalizeResourceKey(resourceKey);
 
-  if ((PROTECTED_SYSTEM_RESOURCES as readonly string[]).includes(cleanKey)) {
+  if (
+    PROTECTED_SYSTEM_RESOURCES.some((protectedKey) => protectedKey.toLowerCase() === cleanKey)
+  ) {
     throw new Error(
       `Protected system security resource "${cleanKey}" cannot be deleted.`
     );
@@ -691,11 +719,15 @@ export async function syncPermissionMatrix(
     };
   }
 
+  const normalizedRolePermissions = params.rolePermissions
+    ? buildCanonicalRolePermissions(params.rolePermissions)
+    : undefined;
+
   // 1. Server-side validation
   const serverValidation = await validatePermissionMutationWithServer({
     operation: 'batch_sync',
     resourcePermissions: serverEntriesPayload,
-    ...(params.rolePermissions ? { rolePermissions: params.rolePermissions } : {}),
+    ...(normalizedRolePermissions ? { rolePermissions: normalizedRolePermissions } : {}),
   });
 
   // 2. Atomic Firestore transaction across all `/permissions/{key}` docs + `settings/rbac_config` + `auditLogs`
@@ -744,7 +776,7 @@ export async function syncPermissionMatrix(
 
       tx.set(configRef, {
         rolePermissions:
-          params.rolePermissions ||
+          normalizedRolePermissions ||
           configData.rolePermissions ||
           DEFAULT_ROLE_PERMISSIONS,
         roleLimits:

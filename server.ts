@@ -1,9 +1,9 @@
-import express from "express";
+import express, { type NextFunction, type Request, type Response } from "express";
 import fs from "fs";
 import path from "path";
 import dotenv from "dotenv";
-import { registerApiRoutes } from "./src/server/apiRoutes";
-import { gzipCompressionMiddleware } from "./src/server/apiMiddleware";
+import { registerApiRoutes } from "./src/server/apiRoutes.js";
+import { gzipCompressionMiddleware } from "./src/server/apiMiddleware.js";
 
 dotenv.config();
 
@@ -58,6 +58,28 @@ async function startServer() {
 
   // Register unified API handlers shared with Vercel serverless entrypoints
   registerApiRoutes(app);
+
+  // Ensure API middleware or JSON parsing errors always return structured JSON (never HTML 500)
+  app.use("/api", (err: unknown, _req: Request, res: Response, _next: NextFunction) => {
+    const status =
+      typeof (err as { status?: unknown })?.status === "number"
+        ? (err as { status: number }).status
+        : typeof (err as { statusCode?: unknown })?.statusCode === "number"
+          ? (err as { statusCode: number }).statusCode
+          : 500;
+    const message =
+      err instanceof Error && err.message
+        ? err.message
+        : "Unexpected API server error.";
+    if (!res.headersSent) {
+      res.status(status).json({
+        valid: false,
+        allowed: false,
+        error: message,
+        reason: message,
+      });
+    }
+  });
 
   // Vite middleware for development vs immutable static asset serving in production
   const distPath = path.join(process.cwd(), "dist");

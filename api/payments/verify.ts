@@ -1,5 +1,5 @@
-import { verifyPaymentHandler } from "../../src/server/apiHandlers";
-import { withServerlessGuard } from "../../src/server/apiMiddleware";
+import { verifyPaymentHandler } from "../../src/server/apiHandlers.js";
+import { withServerlessGuard } from "../../src/server/apiMiddleware.js";
 
 export default withServerlessGuard(
   ["POST"],

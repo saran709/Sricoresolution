@@ -935,15 +935,20 @@ export function resolveResourcePermissionsMap(
   stored?: Record<string, ResourcePermissionEntry>
 ): Record<string, ResourcePermissionEntry> {
   const merged: Record<string, ResourcePermissionEntry> = {};
+  const matchedLowerKeys = new Set<string>();
 
   for (const [key, defEntry] of Object.entries(DEFAULT_RESOURCE_PERMISSIONS)) {
-    const customEntry = stored?.[key];
+    const lowerKey = key.toLowerCase();
+    matchedLowerKeys.add(lowerKey);
+    const customEntry = stored?.[key] || stored?.[lowerKey];
     if (!customEntry) {
       merged[key] = defEntry;
     } else {
       merged[key] = {
         ...defEntry,
         ...customEntry,
+        id: key,
+        resourceKey: key,
         roleAccess: {
           ADMIN: {
             ...defEntry.roleAccess.ADMIN,
@@ -972,7 +977,12 @@ export function resolveResourcePermissionsMap(
 
   if (stored) {
     for (const [key, customEntry] of Object.entries(stored)) {
-      if (!merged[key] && customEntry && customEntry.resourceKey) {
+      if (
+        !merged[key] &&
+        !matchedLowerKeys.has(key.toLowerCase()) &&
+        customEntry &&
+        customEntry.resourceKey
+      ) {
         merged[key] = customEntry;
       }
     }

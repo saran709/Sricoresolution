@@ -4,13 +4,13 @@ import {
   createOrderHandler,
   verifyPaymentHandler,
   sendEmailHandler,
-} from "./apiHandlers";
+} from "./apiHandlers.js";
 import {
   validateQuotaHandler,
   validateActionPermissionHandler,
   validatePermissionMutationHandler,
-} from "./rbacHandlers";
-import { apiTimingMiddleware, createRateLimitMiddleware } from "./apiMiddleware";
+} from "./rbacHandlers.js";
+import { apiTimingMiddleware, createRateLimitMiddleware } from "./apiMiddleware.js";
 
 const paymentRateLimit = createRateLimitMiddleware({
   keyPrefix: "payments",

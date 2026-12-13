@@ -1,5 +1,5 @@
-import { validateQuotaHandler } from "../../src/server/rbacHandlers";
-import { withServerlessGuard } from "../../src/server/apiMiddleware";
+import { validateQuotaHandler } from "../../src/server/rbacHandlers.js";
+import { withServerlessGuard } from "../../src/server/apiMiddleware.js";
 
 export default withServerlessGuard(
   ["POST"],
