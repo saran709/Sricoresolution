@@ -53,6 +53,8 @@ import {
 interface RBACContextValue {
   /** The authenticated user's true canonical role (1 of 5) */
   actualRole: CanonicalRole;
+  /** Whether the authenticated user holds the canonical ADMIN role */
+  isAdmin: boolean;
   /** The active canonical role (supports Admin Role Simulation / Testing preview) */
   activeRole: CanonicalRole;
   /** Admin-only role preview override for testing all 5 roles independently */
@@ -132,6 +134,7 @@ const DEFAULT_CONFIG: RBACConfigDocument = DEFAULT_RBAC_CONFIG;
 
 const RBACContext = createContext<RBACContextValue>({
   actualRole: 'INTERN_STUDENT',
+  isAdmin: false,
   activeRole: 'INTERN_STUDENT',
   simulatedRole: null,
   setSimulatedRole: () => {},
@@ -637,6 +640,7 @@ export const RBACProvider: React.FC<{ children: React.ReactNode }> = ({
   const value = useMemo<RBACContextValue>(
     () => ({
       actualRole,
+      isAdmin: actualRole === 'ADMIN',
       activeRole,
       simulatedRole,
       setSimulatedRole,

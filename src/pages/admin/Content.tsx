@@ -121,8 +121,8 @@ const COLOR_PRESETS = [
 type ActiveTab = 'theme' | 'announcement' | 'branding' | 'home' | 'about' | 'contact' | 'preview';
 
 export default function AdminContent() {
-  const { currentUser, userProfile } = useAuth();
-  const { actualRole, isAdmin, simulatedRole } = useRBAC();
+  const { currentUser, userProfile, isAdmin } = useAuth();
+  const { actualRole, simulatedRole } = useRBAC();
   const { settings, loading, saveSettings, resetToDefaults } = useWebsiteSettings();
 
   const [activeTab, setActiveTab] = useState<ActiveTab>('theme');
@@ -144,8 +144,7 @@ export default function AdminContent() {
       !currentUser.isAnonymous &&
       userProfile?.uid === currentUser.uid &&
       userProfile?.isActive !== false &&
-      isAdmin &&
-      actualRole === 'ADMIN' &&
+      (isAdmin || actualRole === 'ADMIN') &&
       !simulatedRole
   );
 

@@ -74,7 +74,7 @@ export function DashboardShell({ forcedRole }: DashboardShellProps) {
   } = useRBAC();
   const { settings } = useWebsiteSettings();
   const location = useLocation();
-  const [searchParams, setSearchParams] = useSearchParams();
+  const [searchParams] = useSearchParams();
   const activeTab = searchParams.get('tab');
 
   const routeTargetRole = forcedRole || resolveRoleFromDashboardPath(location.pathname);
@@ -166,18 +166,6 @@ export function DashboardShell({ forcedRole }: DashboardShellProps) {
       ? `${userProfile?.firstName || ''} ${userProfile?.lastName || ''}`.trim()
       : currentUser?.email || undefined;
 
-  const primaryTabs = roleCategories
-    .flatMap((category) => category.items)
-    .filter((item) => Boolean(item.tab));
-
-  const currentResolvedTab = activeTab || 'overview';
-
-  const handleSelectTab = (tabKey: string) => {
-    const next = new URLSearchParams(searchParams);
-    next.set('tab', tabKey);
-    setSearchParams(next);
-  };
-
   const renderRoleWorkspace = () => {
     switch (workspaceRole) {
       case 'EMPLOYEE':
@@ -219,35 +207,6 @@ export function DashboardShell({ forcedRole }: DashboardShellProps) {
           </div>
         }
       />
-
-      {/* Role-Scoped Interactive Module Navigation Strip */}
-      {primaryTabs.length > 0 && (
-        <nav
-          aria-label={`${roleDescriptor.portalName} quick navigation`}
-          className="flex items-center gap-1 overflow-x-auto p-1.5 bg-white dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800"
-        >
-          {primaryTabs.map((item) => {
-            const tabKey = item.tab || 'overview';
-            const isSelected = currentResolvedTab === tabKey;
-            const Icon = item.icon;
-            return (
-              <button
-                key={tabKey}
-                type="button"
-                onClick={() => handleSelectTab(tabKey)}
-                className={`inline-flex items-center gap-2 px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
-                  isSelected
-                    ? 'bg-[#101828] text-[#F5B800] dark:bg-[#F5B800] dark:text-[#101828]'
-                    : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800'
-                }`}
-              >
-                <Icon className="w-3.5 h-3.5 shrink-0" />
-                <span>{item.name}</span>
-              </button>
-            );
-          })}
-        </nav>
-      )}
 
       {/* Structured 5-Stage Standard Operating Procedure Pipeline (visible on overview) */}
       {(!activeTab || activeTab === 'overview') && (
