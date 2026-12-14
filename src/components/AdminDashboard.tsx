@@ -273,24 +273,11 @@ export function UnifiedSidebarLayout({ children }: AdminDashboardProps) {
 
   const roleCategories = cachedSidebar?.categories || getRoleSidebarCategories(effectiveRole);
 
-  const userEmail = (currentUser?.email || '').toLowerCase().trim();
-  const isGoogleOrVerified =
-    Boolean(currentUser?.emailVerified) ||
-    Boolean(currentUser?.providerData?.some((p) => p.providerId === 'google.com'));
-  const isVerifiedSiteOwner = Boolean(
-    currentUser &&
-      !currentUser.isAnonymous &&
-      isGoogleOrVerified &&
-      userEmail === 'saranramesh709@gmail.com' &&
-      actualRole === 'ADMIN' &&
-      !simulatedRole
-  );
-
   const filteredCategories = roleCategories
     .map((category) => ({
       ...category,
       items: category.items.filter((item) => {
-        if (item.path === '/admin/content' && !isVerifiedSiteOwner) {
+        if (item.path === '/admin/content' && (!isAdminUser || Boolean(simulatedRole))) {
           return false;
         }
         return item.name.toLowerCase().includes(navFilter.trim().toLowerCase());

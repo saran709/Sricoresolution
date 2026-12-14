@@ -464,11 +464,7 @@ service cloud.firestore {
       allow read: if (docId in ['website_cms', 'website_content']) ||
         (docId == 'company_billing' && isAuthenticated()) ||
         hasValidRole();
-      allow write: if (
-        (docId in ['website_cms', 'website_content']) && isVerifiedBootstrapAdmin()
-      ) || (
-        !(docId in ['website_cms', 'website_content']) && isVerifiedEmail() && isAdmin()
-      );
+      allow write: if isAdmin();
     }
 
     // =========================================================================
@@ -862,7 +858,7 @@ service cloud.firestore {
 
     match /websiteContent/{docId} {
       allow read: if hasValidRole();
-      allow write: if isVerifiedBootstrapAdmin();
+      allow write: if isAdmin();
     }
 
     // =========================================================================

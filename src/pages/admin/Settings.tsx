@@ -250,8 +250,7 @@ export default function AdminSettings() {
       if (!ok) {
         setPopupStatus({
           type: 'error',
-          message:
-            'Only the verified site owner account can publish live site-wide update popups.',
+          message: 'Administrator authorization is required to publish live site-wide update popups.',
         });
       } else {
         if (currentUser) {

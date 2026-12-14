@@ -3,6 +3,8 @@ import { doc, getDoc, getDocFromCache, setDoc, writeBatch, serverTimestamp } fro
 import { auth, db } from '../lib/firebase';
 import { APP_CONFIG } from '../config';
 import { purgeUntrustedClientStorage } from '../lib/securityGuard';
+import { useAuth } from './AuthContext';
+import { useRBAC } from './RBACContext';
 
 export interface ThemeColors {
   primary: string;           // e.g. '#2563eb'
@@ -230,8 +232,6 @@ export const DEFAULT_WEBSITE_SETTINGS: WebsiteSettings = {
   footerCopyright: '© ' + new Date().getFullYear() + ' Sricore Solutions Pvt Ltd. All rights reserved.'
 };
 
-const AUTHORIZED_SITE_OWNER_EMAILS = ['saranramesh709@gmail.com'];
-
 function sanitizeSafeLink(raw: string | undefined, fallback: string): string {
   if (!raw || typeof raw !== 'string') return fallback;
   const trimmed = raw.trim();
@@ -256,21 +256,7 @@ function sanitizeSafeHex(raw: string | undefined, fallback: string): string {
   return /^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/.test(trimmed) ? trimmed : fallback;
 }
 
-function isVerifiedSiteOwnerClient(): { ok: boolean; email: string; uid: string } {
-  const user = auth.currentUser;
-  if (!user || user.isAnonymous) {
-    return { ok: false, email: '', uid: '' };
-  }
-  const email = (user.email || '').toLowerCase().trim();
-  const isGoogleProvider = user.providerData?.some((p) => p.providerId === 'google.com');
-  const isVerified = Boolean(user.emailVerified || isGoogleProvider);
-  if (!email || !isVerified || !AUTHORIZED_SITE_OWNER_EMAILS.includes(email)) {
-    return { ok: false, email, uid: user.uid };
-  }
-  return { ok: true, email, uid: user.uid };
-}
-
-async function verifyWebsiteWriteWithServer(): Promise<boolean> {
+async function verifyAdminWriteWithOptionalServer(): Promise<boolean> {
   const user = auth.currentUser;
   if (!user || user.isAnonymous) return false;
   try {
@@ -283,11 +269,16 @@ async function verifyWebsiteWriteWithServer(): Promise<boolean> {
       },
       body: JSON.stringify({ action: 'manage' }),
     });
+    // If optional backend route is not deployed (e.g. static SPA hosting), defer directly to Firestore Security Rules
+    if (res.status === 404 || res.status === 405 || res.status >= 500) {
+      return true;
+    }
     if (!res.ok) return false;
     const data = await res.json();
     return Boolean(data?.allowed);
   } catch {
-    return false;
+    // Network/offline/static fallback: Firestore Security Rules enforce isAdmin() authoritatively
+    return true;
   }
 }
 
@@ -427,11 +418,29 @@ const WebsiteSettingsContext = createContext<WebsiteSettingsContextType>({
 });
 
 export function WebsiteSettingsProvider({ children }: { children: React.ReactNode }) {
+  const { currentUser, userProfile, isAdmin: authIsAdmin } = useAuth();
+  const { actualRole, simulatedRole } = useRBAC();
   // Never hydrate or cache website CMS settings in localStorage where DevTools can alter them.
   const [settings, setSettings] = useState<WebsiteSettings>(DEFAULT_WEBSITE_SETTINGS);
   const [loading, setLoading] = useState<boolean>(true);
   const settingsRef = useRef<WebsiteSettings>(settings);
   settingsRef.current = settings;
+
+  const isAuthorizedAdmin = Boolean(
+    currentUser &&
+      !currentUser.isAnonymous &&
+      userProfile?.isActive !== false &&
+      (authIsAdmin || actualRole === 'ADMIN') &&
+      !simulatedRole
+  );
+  const adminContextRef = useRef({
+    isAuthorizedAdmin,
+    uid: currentUser?.uid || '',
+  });
+  adminContextRef.current = {
+    isAuthorizedAdmin,
+    uid: currentUser?.uid || '',
+  };
 
   useEffect(() => {
     let cancelled = false;
@@ -496,12 +505,12 @@ export function WebsiteSettingsProvider({ children }: { children: React.ReactNod
   }, []);
 
   const saveSettings = useCallback(async (newSettings: Partial<WebsiteSettings>, updatedByUid?: string): Promise<boolean> => {
-    const ownerCheck = isVerifiedSiteOwnerClient();
-    if (!ownerCheck.ok) {
+    const { isAuthorizedAdmin: canEdit, uid } = adminContextRef.current;
+    if (!canEdit || !uid) {
       return false;
     }
 
-    const serverAllowed = await verifyWebsiteWriteWithServer();
+    const serverAllowed = await verifyAdminWriteWithOptionalServer();
     if (!serverAllowed) {
       return false;
     }
@@ -515,7 +524,7 @@ export function WebsiteSettingsProvider({ children }: { children: React.ReactNod
       const merged: WebsiteSettings = {
         ...sanitizedNext,
         updatedAt: serverTimestamp(),
-        updatedBy: updatedByUid || ownerCheck.uid,
+        updatedBy: updatedByUid || uid,
       };
 
       // Optimistically apply verified settings to UI while atomic batch commits
@@ -531,7 +540,7 @@ export function WebsiteSettingsProvider({ children }: { children: React.ReactNod
           contactPhone: merged.contact.primaryPhone,
           contactAddress: merged.contact.address,
           updatedAt: serverTimestamp(),
-          updatedBy: updatedByUid || ownerCheck.uid,
+          updatedBy: updatedByUid || uid,
         },
         { merge: true }
       );
@@ -547,12 +556,12 @@ export function WebsiteSettingsProvider({ children }: { children: React.ReactNod
   }, []);
 
   const resetToDefaults = useCallback(async (updatedByUid?: string): Promise<boolean> => {
-    const ownerCheck = isVerifiedSiteOwnerClient();
-    if (!ownerCheck.ok) {
+    const { isAuthorizedAdmin: canEdit, uid } = adminContextRef.current;
+    if (!canEdit || !uid) {
       return false;
     }
 
-    const serverAllowed = await verifyWebsiteWriteWithServer();
+    const serverAllowed = await verifyAdminWriteWithOptionalServer();
     if (!serverAllowed) {
       return false;
     }
@@ -561,7 +570,7 @@ export function WebsiteSettingsProvider({ children }: { children: React.ReactNod
       const defaults = {
         ...DEFAULT_WEBSITE_SETTINGS,
         updatedAt: serverTimestamp(),
-        updatedBy: updatedByUid || ownerCheck.uid,
+        updatedBy: updatedByUid || uid,
       };
       await setDoc(doc(db, 'settings', 'website_cms'), defaults);
       purgeUntrustedClientStorage();

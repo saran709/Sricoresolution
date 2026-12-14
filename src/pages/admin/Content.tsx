@@ -139,15 +139,9 @@ export default function AdminContent() {
   const [jsonText, setJsonText] = useState('');
   const [previewDevice, setPreviewDevice] = useState<'desktop' | 'mobile'>('desktop');
 
-  const userEmail = (currentUser?.email || '').toLowerCase().trim();
-  const isGoogleOrVerified =
-    Boolean(currentUser?.emailVerified) ||
-    Boolean(currentUser?.providerData?.some((p) => p.providerId === 'google.com'));
-  const isAuthorizedSiteOwner = Boolean(
+  const isAuthorizedAdmin = Boolean(
     currentUser &&
       !currentUser.isAnonymous &&
-      isGoogleOrVerified &&
-      userEmail === 'saranramesh709@gmail.com' &&
       userProfile?.uid === currentUser.uid &&
       userProfile?.isActive !== false &&
       isAdmin &&
@@ -155,12 +149,10 @@ export default function AdminContent() {
       !simulatedRole
   );
 
-  // Lock editor immediately whenever verified Site Owner status is absent or lost
+  // Automatically unlock editor for active Administrators and lock if Admin status is absent
   useEffect(() => {
-    if (!isAuthorizedSiteOwner) {
-      setIsEditorUnlocked(false);
-    }
-  }, [isAuthorizedSiteOwner]);
+    setIsEditorUnlocked(isAuthorizedAdmin);
+  }, [isAuthorizedAdmin]);
 
   // Load from context into form state
   useEffect(() => {
@@ -170,41 +162,23 @@ export default function AdminContent() {
   }, [settings]);
 
   const handleUnlockEditor = async () => {
-    if (!isAuthorizedSiteOwner || !currentUser) {
-      setErrorMessage('Only the verified Site Owner may unlock the website editor.');
+    if (!isAuthorizedAdmin || !currentUser) {
+      setErrorMessage('Administrator access is required to unlock the website editor.');
       return;
     }
     setUnlocking(true);
     setErrorMessage('');
     try {
-      const idToken = await currentUser.getIdToken();
-      const res = await fetch('/api/rbac/validate-action', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${idToken}`,
-        },
-        body: JSON.stringify({ action: 'manage' }),
-      });
-      const data = res.ok ? await res.json() : null;
-      if (!res.ok || !data?.allowed) {
-        setIsEditorUnlocked(false);
-        setErrorMessage('Server authorization rejected editor unlock request.');
-        return;
-      }
       setIsEditorUnlocked(true);
-      setSuccessMessage('Website Editor unlocked for this session. Remember to re-lock after publishing.');
+      setSuccessMessage('Website Editor unlocked for Administrator editing.');
       setTimeout(() => setSuccessMessage(''), 4000);
-    } catch {
-      setIsEditorUnlocked(false);
-      setErrorMessage('Could not verify server authorization to unlock website editing.');
     } finally {
       setUnlocking(false);
     }
   };
 
   const handlePresetSelect = (preset: typeof COLOR_PRESETS[0]) => {
-    if (!isAuthorizedSiteOwner || !isEditorUnlocked) return;
+    if (!isAuthorizedAdmin || !isEditorUnlocked) return;
     setFormData((prev) => ({
       ...prev,
       theme: {
@@ -219,8 +193,8 @@ export default function AdminContent() {
 
   const handleSave = async (e?: React.FormEvent) => {
     if (e) e.preventDefault();
-    if (!isAuthorizedSiteOwner || !isEditorUnlocked) {
-      setErrorMessage('Unlock Website Editor with verified Site Owner credentials before saving.');
+    if (!isAuthorizedAdmin || !isEditorUnlocked) {
+      setErrorMessage('Unlock Website Editor with Administrator credentials before saving.');
       return;
     }
     setSaving(true);
@@ -242,7 +216,7 @@ export default function AdminContent() {
         setSuccessMessage('Website theme, colors & content saved and published across the entire site successfully!');
         setTimeout(() => setSuccessMessage(''), 5000);
       } else {
-        setErrorMessage('Failed to save website content. Server or owner authorization denied.');
+        setErrorMessage('Failed to save website content. Administrator authorization denied.');
       }
     } catch (err: any) {
       console.error('Error saving content:', err);
@@ -253,7 +227,7 @@ export default function AdminContent() {
   };
 
   const handleResetConfirm = async () => {
-    if (!isAuthorizedSiteOwner || !isEditorUnlocked) {
+    if (!isAuthorizedAdmin || !isEditorUnlocked) {
       setIsResetModalOpen(false);
       setErrorMessage('Unlock Website Editor before resetting website configuration.');
       return;
@@ -266,7 +240,7 @@ export default function AdminContent() {
         setSuccessMessage('Successfully reset all website themes and content to official defaults.');
         setTimeout(() => setSuccessMessage(''), 4000);
       } else {
-        setErrorMessage('Failed to reset settings. Owner authorization denied.');
+        setErrorMessage('Failed to reset settings. Administrator authorization denied.');
       }
     } catch (err: any) {
       setErrorMessage(err?.message || 'Error resetting.');
@@ -277,7 +251,7 @@ export default function AdminContent() {
   };
 
   const handleExportJson = () => {
-    if (!isAuthorizedSiteOwner || !isEditorUnlocked) {
+    if (!isAuthorizedAdmin || !isEditorUnlocked) {
       setErrorMessage('Unlock Website Editor to export or import configuration JSON.');
       return;
     }
@@ -286,7 +260,7 @@ export default function AdminContent() {
   };
 
   const handleImportJson = () => {
-    if (!isAuthorizedSiteOwner || !isEditorUnlocked) {
+    if (!isAuthorizedAdmin || !isEditorUnlocked) {
       setErrorMessage('Unlock Website Editor before importing configuration JSON.');
       return;
     }
@@ -312,7 +286,7 @@ export default function AdminContent() {
 
   // Helpers for Core Values array
   const handleAddCoreValue = () => {
-    if (!isAuthorizedSiteOwner || !isEditorUnlocked) return;
+    if (!isAuthorizedAdmin || !isEditorUnlocked) return;
     const newItem: CoreValueItem = {
       id: Date.now().toString(),
       title: 'New Core Value',
@@ -328,7 +302,7 @@ export default function AdminContent() {
   };
 
   const handleRemoveCoreValue = (id: string) => {
-    if (!isAuthorizedSiteOwner || !isEditorUnlocked) return;
+    if (!isAuthorizedAdmin || !isEditorUnlocked) return;
     setFormData((prev) => ({
       ...prev,
       about: {
@@ -339,7 +313,7 @@ export default function AdminContent() {
   };
 
   const handleUpdateCoreValue = (id: string, field: 'title' | 'description', value: string) => {
-    if (!isAuthorizedSiteOwner || !isEditorUnlocked) return;
+    if (!isAuthorizedAdmin || !isEditorUnlocked) return;
     setFormData((prev) => ({
       ...prev,
       about: {
@@ -351,7 +325,7 @@ export default function AdminContent() {
 
   // Helpers for Metrics array
   const handleUpdateMetric = (id: string, field: keyof MetricItem, value: string) => {
-    if (!isAuthorizedSiteOwner || !isEditorUnlocked) return;
+    if (!isAuthorizedAdmin || !isEditorUnlocked) return;
     setFormData((prev) => ({
       ...prev,
       metrics: prev.metrics.map((m) => (m.id === id ? { ...m, [field]: value } : m))
@@ -362,17 +336,17 @@ export default function AdminContent() {
     return <DashboardModuleSkeleton variant="panel" label="Loading CMS content..." />;
   }
 
-  if (!isAuthorizedSiteOwner) {
+  if (!isAuthorizedAdmin) {
     return (
       <div className="max-w-2xl mx-auto py-16 px-4">
         <div className="bg-white border border-rose-200 rounded-2xl p-8 shadow-sm text-center space-y-4">
           <div className="w-12 h-12 rounded-xl bg-rose-50 text-rose-600 flex items-center justify-center mx-auto">
             <ShieldAlert className="w-6 h-6" />
           </div>
-          <h1 className="text-xl font-bold text-slate-900">Website Content Access Restricted</h1>
+          <h1 className="text-xl font-bold text-slate-900">Administrator Access Required</h1>
           <p className="text-sm text-slate-600 leading-relaxed">
-            Modifying public branding, theme colors, announcement banners, and page copy is restricted
-            exclusively to the verified Site Owner account.
+            Modifying public branding, theme colors, announcement banners, and page copy requires an
+            active Administrator account.
           </p>
         </div>
       </div>
@@ -411,7 +385,7 @@ export default function AdminContent() {
               disabled={unlocking}
               leftIcon={<Lock className="w-4 h-4 text-amber-600" />}
             >
-              {unlocking ? 'Verifying Owner...' : 'Unlock Website Editor'}
+              {unlocking ? 'Unlocking...' : 'Unlock Website Editor'}
             </Button>
           ) : (
             <Button
@@ -463,7 +437,7 @@ export default function AdminContent() {
           <div className="flex items-center gap-3">
             <Lock className="w-5 h-5 text-amber-600 shrink-0" />
             <div className="text-sm">
-              <span className="font-bold">Read-Only Mode Active:</span> Website editing controls are locked by default. Verify Site Owner permissions with the server to make changes.
+              <span className="font-bold">Editor Locked:</span> Click &ldquo;Unlock Website Editor&rdquo; to edit and publish live site changes.
             </div>
           </div>
           <Button

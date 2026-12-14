@@ -27,6 +27,33 @@ export const OPEN_RELEASE_POPUP_EVENT = 'sricore:open-release-popup';
  */
 export const PLATFORM_RELEASES: PlatformRelease[] = [
   {
+    id: '2026.12.14-r4',
+    versionLabel: 'Release 2026.12.14',
+    dateLabel: 'Dec 14, 2026',
+    title: 'Full Admin Website Content Access & Dashboard Polish',
+    summary:
+      'Administrators now have complete access to edit website content alongside smoother dashboard navigation.',
+    changes: [
+      {
+        title: 'Full Website Content Access for All Admins',
+        description:
+          'Any active Administrator account can now edit and publish live website copy, branding, themes, and update popups.',
+      },
+      {
+        title: 'Persistent Dashboard Sidebar Scroll & Cleaner Menu',
+        description:
+          'Clicking pages near the bottom of the admin or user sidebar preserves your scroll position, with the visible scrollbar hidden.',
+      },
+      {
+        title: 'Separated Admin Settings & Role Permissions',
+        description:
+          'Company identity, UPI QR billing, bank details, and invoice terms now live in a dedicated Settings page distinct from Role Permissions.',
+      },
+    ],
+    ctaLabel: 'Explore Engineering Blog',
+    ctaUrl: '/blog',
+  },
+  {
     id: '2026.12.14-r3',
     versionLabel: 'Release 2026.12.14',
     dateLabel: 'Dec 14, 2026',
