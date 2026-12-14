@@ -36,6 +36,10 @@ import {
   FileSpreadsheet,
   Send,
   UserCog,
+  Repeat,
+  Zap,
+  Gauge,
+  ShoppingBag,
 } from 'lucide-react';
 import {
   CanonicalRole,
@@ -94,7 +98,9 @@ export const ADMIN_NAV_CATEGORIES: SidebarCategory[] = [
       { name: 'Enquiries', path: '/admin/enquiries', icon: Inbox, requiredPermission: 'view', requiredResource: { resourceKey: 'enquiries', action: 'read' } },
       { name: 'Clients', path: '/admin/clients', icon: Handshake, requiredPermission: 'manage', requiredResource: { resourceKey: 'users', action: 'read' } },
       { name: 'Projects', path: '/admin/projects', icon: FolderKanban, requiredPermission: 'view', requiredResource: { resourceKey: 'projects', action: 'read' } },
-      { name: 'Payments', path: '/admin/payments', icon: CreditCard, requiredPermission: 'manage', requiredResource: { resourceKey: 'payments', action: 'read' } },
+      { name: 'Revenue & Orders', path: '/admin/revenue', icon: ShoppingBag, requiredPermission: 'manage', requiredResource: { resourceKey: 'payments', action: 'read' } },
+      { name: 'Finance & Payments', path: '/admin/payments', icon: CreditCard, requiredPermission: 'manage', requiredResource: { resourceKey: 'payments', action: 'read' } },
+      { name: 'Subscriptions', path: '/admin/subscriptions', icon: Repeat, requiredPermission: 'manage', requiredResource: { resourceKey: 'payments', action: 'read' } },
     ],
   },
   {
@@ -125,6 +131,8 @@ export const ADMIN_NAV_CATEGORIES: SidebarCategory[] = [
   {
     title: 'System',
     items: [
+      { name: 'Automation Engine', path: '/admin/automation', icon: Zap, requiredPermission: 'manage', requiredResource: { resourceKey: 'settings', action: 'read' } },
+      { name: 'Free-Tier Quotas', path: '/admin/resources', icon: Gauge, requiredPermission: 'manage', requiredResource: { resourceKey: 'settings', action: 'read' } },
       { name: 'Permissions', path: '/admin/permissions', icon: KeyRound, requiredPermission: 'manage', requiredResource: { resourceKey: 'settings', action: 'read' } },
       { name: 'Settings', path: '/admin/settings', icon: Settings2, requiredPermission: 'manage', requiredResource: { resourceKey: 'settings', action: 'read' } },
     ],

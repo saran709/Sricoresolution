@@ -9,6 +9,10 @@ import { logActivity } from '../../lib/activityLogger';
 import { useAuth } from '../../contexts/AuthContext';
 import { ConfirmModal } from '../../components/ui/ConfirmModal';
 import { ShimmerTableRows } from '../../components/ui/DashboardSuspense';
+import { Link } from 'react-router-dom';
+import { useAdminAttendance, useAdminTasks } from '../../hooks/useDashboardQueries';
+import { useAdminPayrollRecords } from '../../hooks/useBusinessAutomationQueries';
+import { computeEmployeeProductivity } from '../../lib/businessAutomationEngine';
 
 interface EmployeeRecord extends User {
   departmentId?: string;
@@ -43,6 +47,20 @@ export default function Employees() {
   const [isDeleting, setIsDeleting] = useState(false);
   const [error, setError] = useState('');
   const [feedback, setFeedback] = useState<{ message: string; type: 'success' | 'error' } | null>(null);
+  const { data: tasks = [] } = useAdminTasks(400);
+  const { data: attendance = [] } = useAdminAttendance();
+  const { data: payrollRecords = [] } = useAdminPayrollRecords();
+
+  const productivityByUserId = React.useMemo(() => {
+    const rows = computeEmployeeProductivity({
+      users: employees,
+      tasks: tasks as any,
+      attendances: attendance as any,
+    });
+    return new Map(rows.map((r) => [r.userId, r]));
+  }, [employees, tasks, attendance]);
+
+  const pendingPayrollCount = payrollRecords.filter((p) => p.status === 'pending_approval').length;
 
   // 1. Real-time employees listener (bounded)
   useEffect(() => {
@@ -319,6 +337,40 @@ export default function Employees() {
         </div>
       )}
 
+      {/* Module 5 HR Governance & Integrated Operations Banner */}
+      <div className="p-4 rounded-xl border border-blue-200 bg-blue-50/70 flex flex-col md:flex-row md:items-center justify-between gap-3 text-xs sm:text-sm text-blue-950">
+        <div>
+          <span className="font-bold">Human-Approved HR Governance:</span> Sensitive employment
+          decisions (hiring, promotions, salary changes, and leave approvals) require explicit human
+          Administrator confirmation.{' '}
+          {pendingPayrollCount > 0 && (
+            <span className="font-semibold text-amber-800">
+              {pendingPayrollCount} salary/stipend record(s) awaiting review.
+            </span>
+          )}
+        </div>
+        <div className="flex flex-wrap gap-2 shrink-0">
+          <Link
+            to="/admin/attendance"
+            className="px-3 py-1.5 rounded-lg bg-white border border-blue-200 text-blue-700 font-semibold hover:bg-blue-100"
+          >
+            Attendance Logs
+          </Link>
+          <Link
+            to="/admin/leaves"
+            className="px-3 py-1.5 rounded-lg bg-white border border-blue-200 text-blue-700 font-semibold hover:bg-blue-100"
+          >
+            Leave Requests
+          </Link>
+          <Link
+            to="/admin/payments"
+            className="px-3 py-1.5 rounded-lg bg-slate-900 text-white font-semibold hover:bg-slate-800"
+          >
+            Salaries &amp; Payroll
+          </Link>
+        </div>
+      </div>
+
       <div className="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
         <div className="p-4 border-b border-slate-200 flex flex-col sm:flex-row justify-between items-center gap-4 bg-slate-50">
           <div className="relative w-full max-w-md">
@@ -381,6 +433,15 @@ export default function Employees() {
                           <Building2 className="w-3 h-3" />
                           {getDepartmentName(emp.departmentId)}
                         </div>
+                        {(() => {
+                          const perf = productivityByUserId.get(emp.uid || emp.id || '');
+                          if (!perf) return null;
+                          return (
+                            <div className="text-[11px] text-slate-500 mt-1 tabular-nums">
+                              Tasks: {perf.completedTasks}/{perf.assignedTasks} • Att: {perf.attendanceRate}%
+                            </div>
+                          );
+                        })()}
                       </td>
                       <td className="px-6 py-4">
                         {mentorName ? (

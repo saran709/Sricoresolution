@@ -18,19 +18,34 @@ export interface NavItem {
 export const PRIMARY_NAV_LINKS: NavItem[] = [
   { name: 'Home', href: '/' },
   { name: 'Services', href: '/services' },
-  { name: 'About', href: '/about' },
   {
-    name: 'Solutions',
-    href: '/solutions/software',
+    name: 'Products',
+    href: '/products',
     children: [
+      { name: 'Software Products & SaaS', href: '/products' },
+      { name: 'Digital Source-Code Store', href: '/digital-store' },
+      { name: 'Maintenance Plans', href: '/maintenance' },
+      { name: 'Pricing Overview', href: '/pricing' },
       { name: 'Software Solutions', href: '/solutions/software' },
       { name: 'Hardware & IoT', href: '/solutions/hardware' },
       { name: 'AI/ML Solutions', href: '/solutions/ai-ml' },
       { name: 'Research Services', href: '/services/research' },
     ],
   },
+  {
+    name: 'Academy',
+    href: '/training',
+    children: [
+      { name: 'Paid Training Academy', href: '/training' },
+      { name: 'Technical Consultations', href: '/consultations' },
+      { name: 'Free Internships', href: '/internships' },
+      { name: 'Engineering Blog', href: '/blog' },
+      { name: 'FAQ', href: '/faq' },
+      { name: 'Careers', href: '/careers' },
+    ],
+  },
   { name: 'Projects', href: '/projects' },
-  { name: 'Careers', href: '/careers' },
+  { name: 'Partners', href: '/partners' },
   { name: 'Contact', href: '/contact' },
 ];
 
@@ -74,6 +89,24 @@ export function preloadPublicRoute(href: string) {
       return warm(() => import('../pages/Contact'));
     case '/enquiry':
       return warm(() => import('../pages/Enquiry'));
+    case '/products':
+      return warm(() => import('../pages/Products'));
+    case '/pricing':
+      return warm(() => import('../pages/Pricing'));
+    case '/digital-store':
+      return warm(() => import('../pages/DigitalStore'));
+    case '/maintenance':
+      return warm(() => import('../pages/Maintenance'));
+    case '/training':
+      return warm(() => import('../pages/Training'));
+    case '/consultations':
+      return warm(() => import('../pages/Consultations'));
+    case '/partners':
+      return warm(() => import('../pages/Partners'));
+    case '/blog':
+      return warm(() => import('../pages/Blog'));
+    case '/faq':
+      return warm(() => import('../pages/FAQPage'));
     case '/login':
       return warm(() => import('../pages/auth/Login'));
   }
@@ -180,7 +213,9 @@ export const Navbar = React.memo(function Navbar() {
               {PRIMARY_NAV_LINKS.map((item) => {
                 if (item.children) {
                   const isChildActive = item.children.some(
-                    (child) => location.pathname === child.href
+                    (child) =>
+                      location.pathname === child.href ||
+                      (child.href !== '/' && location.pathname.startsWith(`${child.href}/`))
                   );
                   return (
                     <div
@@ -202,7 +237,7 @@ export const Navbar = React.memo(function Navbar() {
                         <span>{item.name}</span>
                         <ChevronDown className="h-4 w-4 opacity-75" />
                       </button>
-                      <div className="absolute left-0 mt-1 w-52 bg-[var(--bg-surface)] border border-[var(--border-subtle)] rounded-lg shadow-lg opacity-0 invisible group-hover:opacity-100 group-hover:visible transition-all duration-150 z-50">
+                      <div className="absolute left-0 mt-1 w-56 bg-[var(--bg-surface)] border border-[var(--border-subtle)] rounded-lg shadow-lg opacity-0 invisible group-hover:opacity-100 group-hover:visible transition-all duration-150 z-50">
                         <div className="py-1.5">
                           {item.children.map((child) => {
                             const active = location.pathname === child.href;

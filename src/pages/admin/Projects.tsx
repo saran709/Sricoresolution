@@ -57,6 +57,7 @@ import {
   HISTORICAL_PROJECTS_INVENTORY 
 } from '../../lib/projectMigration';
 import { ShimmerTableRows } from '../../components/ui/DashboardSuspense';
+import { ProjectDeliveryModal } from '../../components/admin/ProjectDeliveryModal';
 
 const PROJECT_TYPES: { value: ProjectType; label: string }[] = [
   { value: 'software', label: 'Software' },
@@ -112,6 +113,7 @@ export default function AdminProjects() {
   const [filterStatus, setFilterStatus] = useState<string>('all');
   const [filterVerification, setFilterVerification] = useState<string>('all');
   const [filterVisibility, setFilterVisibility] = useState<string>('all');
+  const [deliveryProject, setDeliveryProject] = useState<Project | null>(null);
 
   useEffect(() => {
     const q = searchParams.get('search');
@@ -979,6 +981,17 @@ export default function AdminProjects() {
                           <Button 
                             variant="outline" 
                             size="sm" 
+                            className="inline-flex items-center gap-1 text-xs py-1 px-2 text-emerald-700 hover:bg-emerald-50 border-emerald-200"
+                            onClick={() => setDeliveryProject(project)}
+                            title="Team, Milestones, Tasks & Delivery"
+                          >
+                            <Layers className="w-3.5 h-3.5" />
+                            Delivery
+                          </Button>
+
+                          <Button 
+                            variant="outline" 
+                            size="sm" 
                             className="inline-flex items-center gap-1 text-xs py-1 px-2 text-slate-700 hover:bg-slate-100"
                             onClick={() => setViewingProject(project)}
                             title="Inspect Details"
@@ -1622,6 +1635,15 @@ export default function AdminProjects() {
             </div>
           </div>
         </div>
+      )}
+
+      {/* MODULE 4: PROJECT DELIVERY & LIFECYCLE MODAL */}
+      {deliveryProject && (
+        <ProjectDeliveryModal
+          project={deliveryProject}
+          onClose={() => setDeliveryProject(null)}
+          onUpdated={(msg) => setFeedback({ message: msg, type: 'success' })}
+        />
       )}
 
       {/* CONFIRM DELETE MODAL */}

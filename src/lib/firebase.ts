@@ -66,29 +66,65 @@ const runtimeFirebaseConfig = {
 // Initialize Firebase App
 const app = getApps().length === 0 ? initializeApp(runtimeFirebaseConfig) : getApp();
 
+function isEmbeddedOrPreviewContext(): boolean {
+  if (typeof window === "undefined") return false;
+  try {
+    if (window.self !== window.top) return true;
+  } catch {
+    return true;
+  }
+  return /\.run\.app$/i.test(window.location.hostname);
+}
+
 // Initialize Firestore with resilient connection settings:
-// - experimentalAutoDetectLongPolling automatically switches to HTTP long-polling when streaming WebChannel is blocked by proxy/iframe/adblockers
-// - persistentLocalCache with unlimited cache size keeps IndexedDB hydrated across tabs and reloads
+// - Embedded iframes & preview hosts use experimentalForceLongPolling + memoryLocalCache
+//   to avoid stalled streaming WebChannels and partitioned IndexedDB tab-lease timeouts.
+// - Top-level browsers use experimentalAutoDetectLongPolling + persistentLocalCache
+//   for offline-resilient multi-tab caching.
 function initDb(): Firestore {
-  const databaseId =
-    firebaseConfig.firestoreDatabaseId && firebaseConfig.firestoreDatabaseId !== "(default)"
-      ? firebaseConfig.firestoreDatabaseId
-      : undefined;
+  const databaseId = firebaseConfig.firestoreDatabaseId || "(default)";
+  const useForceLongPolling = isEmbeddedOrPreviewContext();
+
+  if (useForceLongPolling) {
+    try {
+      return initializeFirestore(
+        app,
+        {
+          experimentalForceLongPolling: true,
+          experimentalLongPollingOptions: { timeoutSeconds: 30 },
+          localCache: memoryLocalCache(),
+        },
+        databaseId
+      );
+    } catch {
+      return getFirestore(app, databaseId);
+    }
+  }
 
   try {
-    return initializeFirestore(app, {
-      experimentalAutoDetectLongPolling: true,
-      localCache: persistentLocalCache({
-        cacheSizeBytes: CACHE_SIZE_UNLIMITED,
-        tabManager: persistentMultipleTabManager()
-      })
-    }, databaseId);
+    return initializeFirestore(
+      app,
+      {
+        experimentalAutoDetectLongPolling: true,
+        experimentalLongPollingOptions: { timeoutSeconds: 30 },
+        localCache: persistentLocalCache({
+          cacheSizeBytes: CACHE_SIZE_UNLIMITED,
+          tabManager: persistentMultipleTabManager(),
+        }),
+      },
+      databaseId
+    );
   } catch {
     try {
-      return initializeFirestore(app, {
-        experimentalAutoDetectLongPolling: true,
-        localCache: memoryLocalCache()
-      }, databaseId);
+      return initializeFirestore(
+        app,
+        {
+          experimentalForceLongPolling: true,
+          experimentalLongPollingOptions: { timeoutSeconds: 30 },
+          localCache: memoryLocalCache(),
+        },
+        databaseId
+      );
     } catch {
       return getFirestore(app, databaseId);
     }
@@ -100,11 +136,28 @@ export const db = initDb();
 // Validate connection to Firestore on startup in browser environment
 async function testConnection() {
   if (typeof window === "undefined") return;
+  if (typeof navigator !== "undefined" && navigator.onLine === false) return;
+
   try {
     await getDocFromServer(doc(db, "test", "connection"));
   } catch (error) {
     if (error instanceof Error && error.message.includes("the client is offline")) {
-      console.error("Please check your Firebase configuration. The Firestore client is offline.");
+      // Retry once after a brief delay in case the initial transport handshake was still settling
+      await new Promise((resolve) => setTimeout(resolve, 1500));
+      if (typeof navigator !== "undefined" && navigator.onLine === false) return;
+      try {
+        await getDocFromServer(doc(db, "test", "connection"));
+        return;
+      } catch (retryError) {
+        if (
+          retryError instanceof Error &&
+          retryError.message.includes("the client is offline")
+        ) {
+          console.error(
+            "Please check your Firebase configuration. The Firestore client is offline."
+          );
+        }
+      }
     }
   }
 }

@@ -1441,6 +1441,9 @@ export function preloadDashboardChunk(params: {
     if (params.path.startsWith('/admin/clients')) return load(() => import('../pages/admin/Clients'));
     if (params.path.startsWith('/admin/projects')) return load(() => import('../pages/admin/Projects'));
     if (params.path.startsWith('/admin/payments')) return load(() => import('../pages/admin/Payments'));
+    if (params.path.startsWith('/admin/subscriptions')) return load(() => import('../pages/admin/Subscriptions'));
+    if (params.path.startsWith('/admin/automation')) return load(() => import('../pages/admin/Automation'));
+    if (params.path.startsWith('/admin/resources')) return load(() => import('../pages/admin/ResourceControl'));
     if (params.path.startsWith('/admin/internships')) return load(() => import('../pages/admin/Internships'));
     if (params.path.startsWith('/admin/candidates')) return load(() => import('../pages/admin/Candidates'));
     if (params.path.startsWith('/admin/interns')) return load(() => import('../pages/admin/Interns'));

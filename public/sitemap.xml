@@ -1,177 +1,343 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
-  <!-- Core Public Content & Service Pages -->
+  <!-- Core Public Content & Commercial Platform Pages -->
   <url>
-    <loc>https://www.sricoresolutions.com/</loc>
+    <loc>https://sricoresolution.vercel.app/</loc>
     <changefreq>weekly</changefreq>
     <priority>1.0</priority>
   </url>
   <url>
-    <loc>https://www.sricoresolutions.com/services</loc>
-    <changefreq>monthly</changefreq>
-    <priority>0.9</priority>
+    <loc>https://sricoresolution.vercel.app/services</loc>
+    <changefreq>weekly</changefreq>
+    <priority>0.95</priority>
   </url>
   <url>
-    <loc>https://www.sricoresolutions.com/solutions/software</loc>
-    <changefreq>monthly</changefreq>
-    <priority>0.9</priority>
+    <loc>https://sricoresolution.vercel.app/products</loc>
+    <changefreq>weekly</changefreq>
+    <priority>0.95</priority>
   </url>
   <url>
-    <loc>https://www.sricoresolutions.com/solutions/hardware</loc>
-    <changefreq>monthly</changefreq>
-    <priority>0.9</priority>
-  </url>
-  <url>
-    <loc>https://www.sricoresolutions.com/solutions/ai-ml</loc>
-    <changefreq>monthly</changefreq>
-    <priority>0.9</priority>
-  </url>
-  <url>
-    <loc>https://www.sricoresolutions.com/services/research</loc>
-    <changefreq>monthly</changefreq>
-    <priority>0.9</priority>
-  </url>
-  <url>
-    <loc>https://www.sricoresolutions.com/projects</loc>
+    <loc>https://sricoresolution.vercel.app/digital-store</loc>
     <changefreq>weekly</changefreq>
     <priority>0.9</priority>
   </url>
   <url>
-    <loc>https://www.sricoresolutions.com/internships</loc>
+    <loc>https://sricoresolution.vercel.app/maintenance</loc>
+    <changefreq>monthly</changefreq>
+    <priority>0.9</priority>
+  </url>
+  <url>
+    <loc>https://sricoresolution.vercel.app/training</loc>
+    <changefreq>weekly</changefreq>
+    <priority>0.9</priority>
+  </url>
+  <url>
+    <loc>https://sricoresolution.vercel.app/consultations</loc>
+    <changefreq>weekly</changefreq>
+    <priority>0.9</priority>
+  </url>
+  <url>
+    <loc>https://sricoresolution.vercel.app/partners</loc>
+    <changefreq>monthly</changefreq>
+    <priority>0.85</priority>
+  </url>
+  <url>
+    <loc>https://sricoresolution.vercel.app/solutions/software</loc>
+    <changefreq>monthly</changefreq>
+    <priority>0.9</priority>
+  </url>
+  <url>
+    <loc>https://sricoresolution.vercel.app/solutions/hardware</loc>
+    <changefreq>monthly</changefreq>
+    <priority>0.9</priority>
+  </url>
+  <url>
+    <loc>https://sricoresolution.vercel.app/solutions/ai-ml</loc>
+    <changefreq>monthly</changefreq>
+    <priority>0.9</priority>
+  </url>
+  <url>
+    <loc>https://sricoresolution.vercel.app/services/research</loc>
+    <changefreq>monthly</changefreq>
+    <priority>0.9</priority>
+  </url>
+  <url>
+    <loc>https://sricoresolution.vercel.app/projects</loc>
+    <changefreq>weekly</changefreq>
+    <priority>0.9</priority>
+  </url>
+  <url>
+    <loc>https://sricoresolution.vercel.app/internships</loc>
     <changefreq>daily</changefreq>
     <priority>0.9</priority>
   </url>
   <url>
-    <loc>https://www.sricoresolutions.com/internships/apply</loc>
+    <loc>https://sricoresolution.vercel.app/internships/apply</loc>
     <changefreq>weekly</changefreq>
     <priority>0.85</priority>
   </url>
   <url>
-    <loc>https://www.sricoresolutions.com/about</loc>
+    <loc>https://sricoresolution.vercel.app/about</loc>
     <changefreq>monthly</changefreq>
     <priority>0.8</priority>
   </url>
   <url>
-    <loc>https://www.sricoresolutions.com/careers</loc>
+    <loc>https://sricoresolution.vercel.app/careers</loc>
     <changefreq>daily</changefreq>
     <priority>0.95</priority>
   </url>
   <url>
-    <loc>https://www.sricoresolutions.com/contact</loc>
+    <loc>https://sricoresolution.vercel.app/contact</loc>
     <changefreq>monthly</changefreq>
     <priority>0.75</priority>
   </url>
   <url>
-    <loc>https://www.sricoresolutions.com/enquiry</loc>
+    <loc>https://sricoresolution.vercel.app/enquiry</loc>
     <changefreq>monthly</changefreq>
-    <priority>0.75</priority>
+    <priority>0.85</priority>
+  </url>
+
+  <!-- 12 Custom Software Development Service Detail Pages -->
+  <url>
+    <loc>https://sricoresolution.vercel.app/services/business-website-development</loc>
+    <changefreq>monthly</changefreq>
+    <priority>0.85</priority>
+  </url>
+  <url>
+    <loc>https://sricoresolution.vercel.app/services/ecommerce-development</loc>
+    <changefreq>monthly</changefreq>
+    <priority>0.85</priority>
+  </url>
+  <url>
+    <loc>https://sricoresolution.vercel.app/services/custom-web-applications</loc>
+    <changefreq>monthly</changefreq>
+    <priority>0.85</priority>
+  </url>
+  <url>
+    <loc>https://sricoresolution.vercel.app/services/android-application-development</loc>
+    <changefreq>monthly</changefreq>
+    <priority>0.85</priority>
+  </url>
+  <url>
+    <loc>https://sricoresolution.vercel.app/services/inventory-management-systems</loc>
+    <changefreq>monthly</changefreq>
+    <priority>0.85</priority>
+  </url>
+  <url>
+    <loc>https://sricoresolution.vercel.app/services/school-college-management-systems</loc>
+    <changefreq>monthly</changefreq>
+    <priority>0.85</priority>
+  </url>
+  <url>
+    <loc>https://sricoresolution.vercel.app/services/hr-management-systems</loc>
+    <changefreq>monthly</changefreq>
+    <priority>0.85</priority>
+  </url>
+  <url>
+    <loc>https://sricoresolution.vercel.app/services/crm-systems</loc>
+    <changefreq>monthly</changefreq>
+    <priority>0.85</priority>
+  </url>
+  <url>
+    <loc>https://sricoresolution.vercel.app/services/business-automation</loc>
+    <changefreq>monthly</changefreq>
+    <priority>0.85</priority>
+  </url>
+  <url>
+    <loc>https://sricoresolution.vercel.app/services/api-development-integrations</loc>
+    <changefreq>monthly</changefreq>
+    <priority>0.85</priority>
+  </url>
+  <url>
+    <loc>https://sricoresolution.vercel.app/services/database-design</loc>
+    <changefreq>monthly</changefreq>
+    <priority>0.85</priority>
+  </url>
+  <url>
+    <loc>https://sricoresolution.vercel.app/services/custom-enterprise-software</loc>
+    <changefreq>monthly</changefreq>
+    <priority>0.85</priority>
+  </url>
+
+  <!-- Commercial Pricing, FAQ & Engineering Blog -->
+  <url>
+    <loc>https://sricoresolution.vercel.app/pricing</loc>
+    <changefreq>weekly</changefreq>
+    <priority>0.95</priority>
+  </url>
+  <url>
+    <loc>https://sricoresolution.vercel.app/faq</loc>
+    <changefreq>monthly</changefreq>
+    <priority>0.85</priority>
+  </url>
+  <url>
+    <loc>https://sricoresolution.vercel.app/blog</loc>
+    <changefreq>weekly</changefreq>
+    <priority>0.9</priority>
+  </url>
+  <url>
+    <loc>https://sricoresolution.vercel.app/blog/zero-cost-saas-architecture-firebase-spark-vercel</loc>
+    <changefreq>monthly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://sricoresolution.vercel.app/blog/manual-upi-verification-gst-billing-indian-smes</loc>
+    <changefreq>monthly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://sricoresolution.vercel.app/blog/hardening-multi-role-firestore-security-rules</loc>
+    <changefreq>monthly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://sricoresolution.vercel.app/blog/custom-software-vs-ready-saas-roi-guide</loc>
+    <changefreq>monthly</changefreq>
+    <priority>0.8</priority>
+  </url>
+
+  <!-- Software Product Landing Pages -->
+  <url>
+    <loc>https://sricoresolution.vercel.app/products/corestock-inventory-suite</loc>
+    <changefreq>monthly</changefreq>
+    <priority>0.85</priority>
+  </url>
+  <url>
+    <loc>https://sricoresolution.vercel.app/products/billflow-gst-billing-invoice</loc>
+    <changefreq>monthly</changefreq>
+    <priority>0.85</priority>
+  </url>
+  <url>
+    <loc>https://sricoresolution.vercel.app/products/campuscore-student-management</loc>
+    <changefreq>monthly</changefreq>
+    <priority>0.85</priority>
+  </url>
+  <url>
+    <loc>https://sricoresolution.vercel.app/products/peopledesk-employee-management</loc>
+    <changefreq>monthly</changefreq>
+    <priority>0.85</priority>
+  </url>
+  <url>
+    <loc>https://sricoresolution.vercel.app/products/bookeasy-appointment-booking</loc>
+    <changefreq>monthly</changefreq>
+    <priority>0.85</priority>
+  </url>
+  <url>
+    <loc>https://sricoresolution.vercel.app/products/corecrm-small-business-crm</loc>
+    <changefreq>monthly</changefreq>
+    <priority>0.85</priority>
+  </url>
+  <url>
+    <loc>https://sricoresolution.vercel.app/products/dineflow-restaurant-pos-billing</loc>
+    <changefreq>monthly</changefreq>
+    <priority>0.85</priority>
   </url>
 
   <!-- Trust & Policy Pages -->
   <url>
-    <loc>https://www.sricoresolutions.com/privacy</loc>
+    <loc>https://sricoresolution.vercel.app/privacy</loc>
     <changefreq>monthly</changefreq>
     <priority>0.6</priority>
   </url>
   <url>
-    <loc>https://www.sricoresolutions.com/terms</loc>
+    <loc>https://sricoresolution.vercel.app/terms</loc>
     <changefreq>monthly</changefreq>
     <priority>0.6</priority>
   </url>
   <url>
-    <loc>https://www.sricoresolutions.com/editorial-policy</loc>
+    <loc>https://sricoresolution.vercel.app/editorial-policy</loc>
     <changefreq>monthly</changefreq>
     <priority>0.6</priority>
   </url>
 
   <!-- All 18 Verified Engineering Case Studies & Showcase Projects -->
   <url>
-    <loc>https://www.sricoresolutions.com/projects/quality-inspection</loc>
+    <loc>https://sricoresolution.vercel.app/projects/quality-inspection</loc>
     <changefreq>monthly</changefreq>
     <priority>0.85</priority>
   </url>
   <url>
-    <loc>https://www.sricoresolutions.com/projects/iot-dashboard</loc>
+    <loc>https://sricoresolution.vercel.app/projects/iot-dashboard</loc>
     <changefreq>monthly</changefreq>
     <priority>0.85</priority>
   </url>
   <url>
-    <loc>https://www.sricoresolutions.com/projects/health-api</loc>
+    <loc>https://sricoresolution.vercel.app/projects/health-api</loc>
     <changefreq>monthly</changefreq>
     <priority>0.85</priority>
   </url>
   <url>
-    <loc>https://www.sricoresolutions.com/projects/nexushr-enterprise-hr-intelligence-platform</loc>
+    <loc>https://sricoresolution.vercel.app/projects/nexushr-enterprise-hr-intelligence-platform</loc>
     <changefreq>monthly</changefreq>
     <priority>0.8</priority>
   </url>
   <url>
-    <loc>https://www.sricoresolutions.com/projects/event-resource-allocation-management</loc>
+    <loc>https://sricoresolution.vercel.app/projects/event-resource-allocation-management</loc>
     <changefreq>monthly</changefreq>
     <priority>0.8</priority>
   </url>
   <url>
-    <loc>https://www.sricoresolutions.com/projects/ai-prediction-adsorption-efficiency-heavy-metal-removal</loc>
+    <loc>https://sricoresolution.vercel.app/projects/ai-prediction-adsorption-efficiency-heavy-metal-removal</loc>
     <changefreq>monthly</changefreq>
     <priority>0.8</priority>
   </url>
   <url>
-    <loc>https://www.sricoresolutions.com/projects/fake-review-detection-system-ml-dl</loc>
+    <loc>https://sricoresolution.vercel.app/projects/fake-review-detection-system-ml-dl</loc>
     <changefreq>monthly</changefreq>
     <priority>0.8</priority>
   </url>
   <url>
-    <loc>https://www.sricoresolutions.com/projects/bioprint-ai-waste-to-material-converter</loc>
+    <loc>https://sricoresolution.vercel.app/projects/bioprint-ai-waste-to-material-converter</loc>
     <changefreq>monthly</changefreq>
     <priority>0.8</priority>
   </url>
   <url>
-    <loc>https://www.sricoresolutions.com/projects/ecobinx-smart-ai-dustbin</loc>
+    <loc>https://sricoresolution.vercel.app/projects/ecobinx-smart-ai-dustbin</loc>
     <changefreq>monthly</changefreq>
     <priority>0.8</priority>
   </url>
   <url>
-    <loc>https://www.sricoresolutions.com/projects/low-cost-ai-enabled-3l-bioreactor-iot-process-control</loc>
+    <loc>https://sricoresolution.vercel.app/projects/low-cost-ai-enabled-3l-bioreactor-iot-process-control</loc>
     <changefreq>monthly</changefreq>
     <priority>0.8</priority>
   </url>
   <url>
-    <loc>https://www.sricoresolutions.com/projects/unified-health-environmental-risk-prediction-platform</loc>
+    <loc>https://sricoresolution.vercel.app/projects/unified-health-environmental-risk-prediction-platform</loc>
     <changefreq>monthly</changefreq>
     <priority>0.8</priority>
   </url>
   <url>
-    <loc>https://www.sricoresolutions.com/projects/smart-helmet-detection-system</loc>
+    <loc>https://sricoresolution.vercel.app/projects/smart-helmet-detection-system</loc>
     <changefreq>monthly</changefreq>
     <priority>0.8</priority>
   </url>
   <url>
-    <loc>https://www.sricoresolutions.com/projects/smart-helmet-alcohol-drowsiness-detection</loc>
+    <loc>https://sricoresolution.vercel.app/projects/smart-helmet-alcohol-drowsiness-detection</loc>
     <changefreq>monthly</changefreq>
     <priority>0.8</priority>
   </url>
   <url>
-    <loc>https://www.sricoresolutions.com/projects/thavam-skin-disease-scanner</loc>
+    <loc>https://sricoresolution.vercel.app/projects/thavam-skin-disease-scanner</loc>
     <changefreq>monthly</changefreq>
     <priority>0.8</priority>
   </url>
   <url>
-    <loc>https://www.sricoresolutions.com/projects/traffic-signal-communication-tsc</loc>
+    <loc>https://sricoresolution.vercel.app/projects/traffic-signal-communication-tsc</loc>
     <changefreq>monthly</changefreq>
     <priority>0.8</priority>
   </url>
   <url>
-    <loc>https://www.sricoresolutions.com/projects/library-management-system</loc>
+    <loc>https://sricoresolution.vercel.app/projects/library-management-system</loc>
     <changefreq>monthly</changefreq>
     <priority>0.75</priority>
   </url>
   <url>
-    <loc>https://www.sricoresolutions.com/projects/world-trivia-website</loc>
+    <loc>https://sricoresolution.vercel.app/projects/world-trivia-website</loc>
     <changefreq>monthly</changefreq>
     <priority>0.75</priority>
   </url>
   <url>
-    <loc>https://www.sricoresolutions.com/projects/automatic-water-tap-ir-sensor-load-cell</loc>
+    <loc>https://sricoresolution.vercel.app/projects/automatic-water-tap-ir-sensor-load-cell</loc>
     <changefreq>monthly</changefreq>
     <priority>0.75</priority>
   </url>

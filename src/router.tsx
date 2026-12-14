@@ -1,5 +1,6 @@
-import React, { Suspense } from 'react';
-import { Routes, Route } from 'react-router-dom';
+import React, { Suspense, useEffect } from 'react';
+import { Routes, Route, useLocation } from 'react-router-dom';
+import { captureReferralCodeFromUrl } from './lib/revenueOrderEngine';
 import { MainLayout } from './components/layout/MainLayout';
 import {
   PrivateRoute,
@@ -65,6 +66,17 @@ const Internships = lazyWithRetry(() => import('./pages/Internships'));
 const Projects = lazyWithRetry(() => import('./pages/Projects'));
 const ProjectDetail = lazyWithRetry(() => import('./pages/ProjectDetail'));
 const Careers = lazyWithRetry(() => import('./pages/Careers'));
+const ServiceDetail = lazyWithRetry(() => import('./pages/ServiceDetail'));
+const Products = lazyWithRetry(() => import('./pages/Products'));
+const ProductDetail = lazyWithRetry(() => import('./pages/ProductDetail'));
+const Pricing = lazyWithRetry(() => import('./pages/Pricing'));
+const DigitalStore = lazyWithRetry(() => import('./pages/DigitalStore'));
+const Maintenance = lazyWithRetry(() => import('./pages/Maintenance'));
+const Training = lazyWithRetry(() => import('./pages/Training'));
+const Consultations = lazyWithRetry(() => import('./pages/Consultations'));
+const Partners = lazyWithRetry(() => import('./pages/Partners'));
+const Blog = lazyWithRetry(() => import('./pages/Blog'));
+const FAQPage = lazyWithRetry(() => import('./pages/FAQPage'));
 const Privacy = lazyWithRetry(() => import('./pages/Privacy'));
 const Terms = lazyWithRetry(() => import('./pages/Terms'));
 const EditorialPolicy = lazyWithRetry(() => import('./pages/EditorialPolicy'));
@@ -103,8 +115,20 @@ const AdminVendors = lazyWithRetry(() => import('./pages/admin/Vendors'));
 const AdminAnnouncements = lazyWithRetry(() => import('./pages/admin/Announcements'));
 const AdminNotifications = lazyWithRetry(() => import('./pages/admin/Notifications'));
 const AdminReports = lazyWithRetry(() => import('./pages/admin/Reports'));
+const AdminSubscriptions = lazyWithRetry(() => import('./pages/admin/Subscriptions'));
+const AdminRevenueHub = lazyWithRetry(() => import('./pages/admin/RevenueHub'));
+const AdminAutomation = lazyWithRetry(() => import('./pages/admin/Automation'));
+const AdminResourceControl = lazyWithRetry(() => import('./pages/admin/ResourceControl'));
 const AdminSettings = lazyWithRetry(() => import('./pages/admin/Settings'));
 const AdminPermissions = lazyWithRetry(() => import('./components/PermissionConfiguration'));
+
+function ReferralTracker() {
+  const location = useLocation();
+  useEffect(() => {
+    captureReferralCodeFromUrl(location.search);
+  }, [location.search]);
+  return null;
+}
 
 const PageLoader = () => (
   <div className="min-h-[60vh] bg-slate-50/50 dark:bg-slate-950/50 p-4 sm:p-6">
@@ -118,6 +142,7 @@ export function AppRouter() {
   return (
     <>
       <ScrollToTop />
+      <ReferralTracker />
       <DashboardErrorBoundary moduleName="Application View">
         <Suspense fallback={<PageLoader />}>
           <Routes>
@@ -144,6 +169,8 @@ export function AppRouter() {
             <Route path="clients" element={<AdminClients />} />
             <Route path="projects" element={<AdminProjects />} />
             <Route path="payments" element={<AdminPayments />} />
+            <Route path="revenue" element={<AdminRevenueHub />} />
+            <Route path="subscriptions" element={<AdminSubscriptions />} />
             
             <Route path="internships" element={<AdminInternships />} />
             <Route path="candidates" element={<AdminCandidates />} />
@@ -157,6 +184,8 @@ export function AppRouter() {
             <Route path="announcements" element={<AdminAnnouncements />} />
             <Route path="notifications" element={<AdminNotifications />} />
             
+            <Route path="automation" element={<AdminAutomation />} />
+            <Route path="resources" element={<AdminResourceControl />} />
             <Route path="permissions" element={<AdminPermissions />} />
             <Route path="settings" element={<AdminSettings />} />
           </Route>
@@ -220,25 +249,42 @@ export function AppRouter() {
             <Route path="about" element={<About />} />
             <Route path="services" element={<Services />} />
             <Route path="services/research" element={<ResearchServices />} />
+            <Route path="services/:slug" element={<ServiceDetail />} />
+            <Route path="products" element={<Products />} />
+            <Route path="products/:slug" element={<ProductDetail />} />
+            <Route path="pricing" element={<Pricing />} />
+            <Route path="digital-store" element={<DigitalStore />} />
+            <Route path="maintenance" element={<Maintenance />} />
+            <Route path="training" element={<Training />} />
+            <Route path="consultations" element={<Consultations />} />
+            <Route path="partners" element={<Partners />} />
+            <Route path="blog" element={<Blog />} />
+            <Route path="blog/:slug" element={<Blog />} />
+            <Route path="faq" element={<FAQPage />} />
             <Route path="solutions/software" element={<SoftwareSolutions />} />
             <Route path="solutions/hardware" element={<HardwareSolutions />} />
             <Route path="solutions/ai-ml" element={<AISolutions />} />
             <Route path="internships" element={<Internships />} />
             <Route path="internships/apply" element={<InternshipRegistration />} />
             <Route path="projects" element={<Projects />} />
+            <Route path="portfolio" element={<Projects />} />
             <Route path="projects/:slug" element={<ProjectDetail />} />
             <Route path="careers" element={<Careers />} />
             <Route path="career" element={<Careers />} />
             <Route path="contact" element={<Contact />} />
             <Route path="enquiry" element={<Enquiry />} />
             <Route path="privacy" element={<Privacy />} />
+            <Route path="privacy-policy" element={<Privacy />} />
             <Route path="terms" element={<Terms />} />
+            <Route path="terms-of-service" element={<Terms />} />
+            <Route path="refund-policy" element={<Terms />} />
             <Route path="editorial-policy" element={<EditorialPolicy />} />
             <Route path="profile/:slug" element={<PublicProfile />} />
             
             {/* Auth Routes */}
             <Route path="login" element={<Login />} />
             <Route path="register" element={<Register />} />
+            <Route path="signup" element={<Register />} />
             <Route path="verify-email" element={<VerifyEmail />} />
             <Route path="setup" element={<Setup />} />
             <Route path="forgot-password" element={<ForgotPassword />} />

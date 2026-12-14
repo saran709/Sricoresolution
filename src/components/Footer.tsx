@@ -69,22 +69,17 @@ export function Footer() {
           {/* Column 2: Quick Navigation (2 cols) */}
           <div className="lg:col-span-2">
             <h3 className="text-white font-bold text-xs uppercase tracking-widest mb-4">
-              Navigation
+              Company
             </h3>
             <ul className="space-y-2.5 text-xs md:text-sm">
               <li>
-                <Link to="/" className="text-slate-400 hover:text-white transition-colors">
-                  Home
+                <Link to="/about" className="text-slate-400 hover:text-white transition-colors">
+                  About Us
                 </Link>
               </li>
               <li>
                 <Link to="/services" className="text-slate-400 hover:text-white transition-colors">
-                  Services
-                </Link>
-              </li>
-              <li>
-                <Link to="/about" className="text-slate-400 hover:text-white transition-colors">
-                  About Us
+                  Custom Software
                 </Link>
               </li>
               <li>
@@ -93,8 +88,28 @@ export function Footer() {
                 </Link>
               </li>
               <li>
+                <Link to="/partners" className="text-slate-400 hover:text-white transition-colors">
+                  Referral Partners
+                </Link>
+              </li>
+              <li>
+                <Link to="/internships" className="text-slate-400 hover:text-white transition-colors">
+                  Free Internships
+                </Link>
+              </li>
+              <li>
                 <Link to="/careers" className="text-slate-400 hover:text-white transition-colors">
                   Careers
+                </Link>
+              </li>
+              <li>
+                <Link to="/blog" className="text-slate-400 hover:text-white transition-colors">
+                  Engineering Blog
+                </Link>
+              </li>
+              <li>
+                <Link to="/faq" className="text-slate-400 hover:text-white transition-colors">
+                  FAQ
                 </Link>
               </li>
               <li>
@@ -105,18 +120,40 @@ export function Footer() {
             </ul>
           </div>
 
-          {/* Column 3: Core Practice Areas (3 cols) */}
+          {/* Column 3: Commercial Platforms & Services (3 cols) */}
           <div className="lg:col-span-3">
             <h3 className="text-white font-bold text-xs uppercase tracking-widest mb-4">
-              Core Practice Areas
+              Products &amp; Revenue Streams
             </h3>
             <ul className="space-y-2.5 text-xs md:text-sm">
               <li>
-                <Link
-                  to="/solutions/software"
-                  className="text-slate-400 hover:text-white transition-colors"
-                >
-                  Software Development
+                <Link to="/pricing" className="text-slate-400 hover:text-white transition-colors">
+                  Pricing Overview (INR)
+                </Link>
+              </li>
+              <li>
+                <Link to="/products" className="text-slate-400 hover:text-white transition-colors">
+                  Software Products &amp; SaaS
+                </Link>
+              </li>
+              <li>
+                <Link to="/digital-store" className="text-slate-400 hover:text-white transition-colors">
+                  Digital Source-Code Store
+                </Link>
+              </li>
+              <li>
+                <Link to="/maintenance" className="text-slate-400 hover:text-white transition-colors">
+                  Monthly Maintenance Plans
+                </Link>
+              </li>
+              <li>
+                <Link to="/training" className="text-slate-400 hover:text-white transition-colors">
+                  Paid Technical Training
+                </Link>
+              </li>
+              <li>
+                <Link to="/consultations" className="text-slate-400 hover:text-white transition-colors">
+                  Technical Consultations
                 </Link>
               </li>
               <li>
@@ -124,15 +161,7 @@ export function Footer() {
                   to="/solutions/hardware"
                   className="text-slate-400 hover:text-white transition-colors"
                 >
-                  Hardware & Industrial IoT
-                </Link>
-              </li>
-              <li>
-                <Link
-                  to="/solutions/ai-ml"
-                  className="text-slate-400 hover:text-white transition-colors"
-                >
-                  AI & Machine Learning
+                  Hardware, IoT &amp; AI/ML
                 </Link>
               </li>
               <li>
@@ -140,15 +169,7 @@ export function Footer() {
                   to="/services/research"
                   className="text-slate-400 hover:text-white transition-colors"
                 >
-                  Research & Development Services
-                </Link>
-              </li>
-              <li>
-                <Link
-                  to="/internships"
-                  className="text-slate-400 hover:text-white transition-colors"
-                >
-                  Internship & Training Programs
+                  Scientific R&amp;D Services
                 </Link>
               </li>
             </ul>

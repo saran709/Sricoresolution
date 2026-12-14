@@ -6,12 +6,13 @@ import { db } from '../../lib/firebase';
 import { useAuth } from '../../contexts/AuthContext';
 import { Payment, CompanySettings } from '../../types';
 import { QrCode, X, CheckCircle2, Copy, Check, ArrowRight, ShieldCheck, AlertCircle } from 'lucide-react';
+import { buildUpiPaymentUri, generateUpiQrDataUrl } from '../../lib/revenueOrderEngine';
 
 interface CheckoutButtonProps {
   amount: number;
   purpose: string;
   referenceId?: string; // e.g. projectId or invoiceId
-  referenceType?: 'project' | 'internship' | 'service';
+  referenceType?: 'project' | 'service';
   paymentType?: Payment['paymentType'];
   onSuccess?: () => void;
   className?: string;
@@ -32,6 +33,7 @@ export function CheckoutButton({
   const [isOpen, setIsOpen] = useState(false);
   const [settings, setSettings] = useState<CompanySettings | null>(null);
   const [loadingSettings, setLoadingSettings] = useState(false);
+  const [localQrSrc, setLocalQrSrc] = useState<string>('');
   
   // Form submission state
   const [transactionRef, setTransactionRef] = useState('');
@@ -46,34 +48,44 @@ export function CheckoutButton({
   // Fetch company billing / UPI settings when modal opens
   useEffect(() => {
     if (!isOpen) return;
+    let active = true;
 
     const fetchBillingSettings = async () => {
       setLoadingSettings(true);
       try {
         const snap = await getDoc(doc(db, 'settings', 'company_billing'));
-        if (snap.exists()) {
-          setSettings(snap.data() as CompanySettings);
+        const loaded = snap.exists() ? (snap.data() as CompanySettings) : null;
+        if (active && loaded) {
+          setSettings(loaded);
         }
+        const resolvedUpiId = loaded?.upiId || 'sricoresolutions@upi';
+        const resolvedPayee = loaded?.upiName || loaded?.companyName || 'Sri Core Solutions';
+        const uri = buildUpiPaymentUri({
+          upiId: resolvedUpiId,
+          payeeName: resolvedPayee,
+          amount,
+          note: purpose,
+        });
+        const qr = loaded?.qrCodeUrl || (await generateUpiQrDataUrl(uri));
+        if (active) setLocalQrSrc(qr);
       } catch (err) {
         console.error("Failed to load billing settings:", err);
       } finally {
-        setLoadingSettings(false);
+        if (active) setLoadingSettings(false);
       }
     };
 
     fetchBillingSettings();
-  }, [isOpen]);
+    return () => {
+      active = false;
+    };
+  }, [isOpen, amount, purpose]);
 
   const fallbackUpiId = "sricoresolutions@upi";
   const upiId = settings?.upiId || fallbackUpiId;
-  const payeeName = settings?.upiName || settings?.companyName || "Sricore Solutions";
+  const payeeName = settings?.upiName || settings?.companyName || "Sri Core Solutions";
 
-  // Build standard UPI URI for QR code generation
-  const cleanPurpose = purpose.replace(/[^a-zA-Z0-9 ]/g, ' ').substring(0, 30);
-  const upiUri = `upi://pay?pa=${encodeURIComponent(upiId)}&pn=${encodeURIComponent(payeeName)}&am=${amount}&cu=INR&tn=${encodeURIComponent(cleanPurpose)}`;
-
-  const qrImageSrc = settings?.qrCodeUrl || 
-    `https://api.qrserver.com/v1/create-qr-code/?size=250x250&data=${encodeURIComponent(upiUri)}`;
+  const qrImageSrc = localQrSrc;
 
   const handleCopyUpi = () => {
     navigator.clipboard.writeText(upiId);

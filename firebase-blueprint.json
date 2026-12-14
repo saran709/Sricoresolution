@@ -225,6 +225,333 @@
         "status": { "type": "string", "enum": ["pending", "approved", "rejected"] }
       },
       "required": ["userId", "date", "reason", "status"]
+    },
+    "Quotation": {
+      "title": "Quotation",
+      "description": "Commercial project quotation managed by ADMIN and readable by assigned CLIENT",
+      "type": "object",
+      "properties": {
+        "quoteNumber": { "type": "string", "maxLength": 40 },
+        "enquiryId": { "type": "string", "maxLength": 128 },
+        "projectId": { "type": "string", "maxLength": 128 },
+        "clientId": { "type": "string", "maxLength": 128 },
+        "clientName": { "type": "string", "maxLength": 160 },
+        "serviceCategory": { "type": "string", "maxLength": 80 },
+        "subtotal": { "type": "number" },
+        "taxPercent": { "type": "number" },
+        "taxAmount": { "type": "number" },
+        "totalAmount": { "type": "number" },
+        "status": { "type": "string", "enum": ["draft", "sent", "approved", "revision_requested", "rejected", "expired"] },
+        "createdBy": { "type": "string", "maxLength": 128 }
+      },
+      "required": ["quoteNumber", "clientName", "totalAmount", "status", "createdBy"]
+    },
+    "Invoice": {
+      "title": "Invoice",
+      "description": "Client billing invoice where verifiedPaidAmount is updated strictly from ADMIN-verified payments",
+      "type": "object",
+      "properties": {
+        "invoiceNumber": { "type": "string", "maxLength": 40 },
+        "projectId": { "type": "string", "maxLength": 128 },
+        "clientId": { "type": "string", "maxLength": 128 },
+        "clientName": { "type": "string", "maxLength": 160 },
+        "totalAmount": { "type": "number" },
+        "verifiedPaidAmount": { "type": "number" },
+        "outstandingAmount": { "type": "number" },
+        "dueDate": { "type": "string", "maxLength": 32 },
+        "status": { "type": "string", "enum": ["draft", "issued", "partially_paid", "paid", "overdue", "cancelled"] },
+        "createdBy": { "type": "string", "maxLength": 128 }
+      },
+      "required": ["invoiceNumber", "clientName", "totalAmount", "verifiedPaidAmount", "outstandingAmount", "status", "createdBy"]
+    },
+    "BusinessExpense": {
+      "title": "BusinessExpense",
+      "description": "ADMIN-only operational and project-linked business expense record",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string", "maxLength": 200 },
+        "category": { "type": "string", "maxLength": 40 },
+        "amount": { "type": "number" },
+        "expenseDate": { "type": "string", "maxLength": 32 },
+        "projectId": { "type": "string", "maxLength": 128 },
+        "status": { "type": "string", "enum": ["recorded", "approved", "reimbursed"] },
+        "recordedBy": { "type": "string", "maxLength": 128 }
+      },
+      "required": ["title", "category", "amount", "expenseDate", "status", "recordedBy"]
+    },
+    "PayrollRecord": {
+      "title": "PayrollRecord",
+      "description": "Restricted employee salary and intern stipend record requiring human ADMIN approval",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "maxLength": 128 },
+        "userName": { "type": "string", "maxLength": 160 },
+        "roleType": { "type": "string", "enum": ["EMPLOYEE", "MENTOR", "INTERN_STUDENT"] },
+        "recordType": { "type": "string", "enum": ["salary", "stipend", "bonus", "reimbursement"] },
+        "periodMonth": { "type": "string", "maxLength": 16 },
+        "netAmount": { "type": "number" },
+        "status": { "type": "string", "enum": ["pending_approval", "approved", "paid", "on_hold"] },
+        "createdBy": { "type": "string", "maxLength": 128 }
+      },
+      "required": ["userId", "userName", "recordType", "periodMonth", "netAmount", "status", "createdBy"]
+    },
+    "ServiceSubscription": {
+      "title": "ServiceSubscription",
+      "description": "Recurring maintenance agreement or monthly retainer plan",
+      "type": "object",
+      "properties": {
+        "planName": { "type": "string", "maxLength": 160 },
+        "serviceType": { "type": "string", "maxLength": 64 },
+        "clientId": { "type": "string", "maxLength": 128 },
+        "clientName": { "type": "string", "maxLength": 160 },
+        "billingCycle": { "type": "string", "enum": ["monthly", "quarterly", "annual"] },
+        "amount": { "type": "number" },
+        "mrrEquivalent": { "type": "number" },
+        "renewalDate": { "type": "string", "maxLength": 32 },
+        "status": { "type": "string", "enum": ["active", "expiring_soon", "overdue", "paused", "cancelled", "expired"] },
+        "createdBy": { "type": "string", "maxLength": 128 }
+      },
+      "required": ["planName", "clientName", "billingCycle", "amount", "renewalDate", "status", "createdBy"]
+    },
+    "AutomationLog": {
+      "title": "AutomationLog",
+      "description": "Immutable browser-side and scheduled automation execution audit record",
+      "type": "object",
+      "properties": {
+        "ruleName": { "type": "string", "maxLength": 120 },
+        "triggerType": { "type": "string", "enum": ["manual", "session_check", "github_action"] },
+        "status": { "type": "string", "enum": ["completed", "warning", "failed"] },
+        "alertsGenerated": { "type": "number" },
+        "summary": { "type": "string", "maxLength": 1000 },
+        "executedBy": { "type": "string", "maxLength": 128 }
+      },
+      "required": ["ruleName", "triggerType", "status", "alertsGenerated", "summary", "executedBy"]
+    },
+    "ResourceUsageSnapshot": {
+      "title": "ResourceUsageSnapshot",
+      "description": "Daily Spark free-tier Firestore read/write/storage/automation telemetry snapshot",
+      "type": "object",
+      "properties": {
+        "dateKey": { "type": "string", "maxLength": 16 },
+        "firestoreReads": { "type": "number" },
+        "firestoreWrites": { "type": "number" },
+        "firestoreDeletes": { "type": "number" },
+        "automationRuns": { "type": "number" },
+        "estimatedStorageMB": { "type": "number" },
+        "authUsersCount": { "type": "number" },
+        "lowReadModeActive": { "type": "boolean" }
+      },
+      "required": ["dateKey", "firestoreReads", "firestoreWrites", "firestoreDeletes"]
+    },
+    "SoftwareProduct": {
+      "title": "SoftwareProduct",
+      "description": "Public software product and SaaS marketplace catalog item",
+      "type": "object",
+      "properties": {
+        "slug": { "type": "string", "maxLength": 100 },
+        "name": { "type": "string", "maxLength": 160 },
+        "category": { "type": "string", "maxLength": 64 },
+        "pricingModel": { "type": "string", "enum": ["subscription", "one_time", "hybrid"] },
+        "monthlyPriceInr": { "type": "number" },
+        "oneTimePriceInr": { "type": "number" },
+        "status": { "type": "string", "enum": ["active", "coming_soon", "archived"] }
+      },
+      "required": ["slug", "name", "category", "pricingModel", "status"]
+    },
+    "DigitalProduct": {
+      "title": "DigitalProduct",
+      "description": "Public digital product metadata (zero private download URLs)",
+      "type": "object",
+      "properties": {
+        "slug": { "type": "string", "maxLength": 100 },
+        "title": { "type": "string", "maxLength": 160 },
+        "category": { "type": "string", "maxLength": 64 },
+        "priceInr": { "type": "number" },
+        "version": { "type": "string", "maxLength": 32 },
+        "status": { "type": "string", "enum": ["active", "draft", "archived"] }
+      },
+      "required": ["slug", "title", "category", "priceInr", "version", "status"]
+    },
+    "DigitalProductSecret": {
+      "title": "DigitalProductSecret",
+      "description": "ADMIN-only private delivery link and access instructions for digital products",
+      "type": "object",
+      "properties": {
+        "productId": { "type": "string", "maxLength": 128 },
+        "deliveryUrl": { "type": "string", "maxLength": 2048 },
+        "accessInstructions": { "type": "string", "maxLength": 2000 },
+        "version": { "type": "string", "maxLength": 32 },
+        "updatedBy": { "type": "string", "maxLength": 128 }
+      },
+      "required": ["productId", "deliveryUrl", "accessInstructions", "version", "updatedBy"]
+    },
+    "DigitalEntitlement": {
+      "title": "DigitalEntitlement",
+      "description": "Buyer-locked digital product access record created strictly after ADMIN payment verification",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "maxLength": 128 },
+        "productId": { "type": "string", "maxLength": 128 },
+        "orderId": { "type": "string", "maxLength": 128 },
+        "licenseKey": { "type": "string", "maxLength": 80 },
+        "deliveryUrl": { "type": "string", "maxLength": 2048 },
+        "downloadCount": { "type": "number" },
+        "status": { "type": "string", "enum": ["active", "revoked"] },
+        "grantedBy": { "type": "string", "maxLength": 128 }
+      },
+      "required": ["userId", "productId", "orderId", "licenseKey", "deliveryUrl", "status", "grantedBy"]
+    },
+    "MaintenancePlan": {
+      "title": "MaintenancePlan",
+      "description": "Public monthly/annual software maintenance plan tier",
+      "type": "object",
+      "properties": {
+        "slug": { "type": "string", "maxLength": 64 },
+        "name": { "type": "string", "maxLength": 120 },
+        "tier": { "type": "string", "enum": ["basic", "standard", "premium"] },
+        "monthlyPriceInr": { "type": "number" },
+        "annualPriceInr": { "type": "number" },
+        "status": { "type": "string", "enum": ["active", "archived"] }
+      },
+      "required": ["slug", "name", "tier", "monthlyPriceInr", "status"]
+    },
+    "TrainingProgram": {
+      "title": "TrainingProgram",
+      "description": "Optional paid technical training course strictly separate from free internships",
+      "type": "object",
+      "properties": {
+        "slug": { "type": "string", "maxLength": 100 },
+        "title": { "type": "string", "maxLength": 160 },
+        "category": { "type": "string", "maxLength": 64 },
+        "priceInr": { "type": "number" },
+        "isPaidTrainingOnly": { "type": "boolean" },
+        "status": { "type": "string", "enum": ["active", "upcoming", "archived"] }
+      },
+      "required": ["slug", "title", "category", "priceInr", "isPaidTrainingOnly", "status"]
+    },
+    "TrainingEnrolment": {
+      "title": "TrainingEnrolment",
+      "description": "Verified paid training enrolment record",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "maxLength": 128 },
+        "programId": { "type": "string", "maxLength": 128 },
+        "orderId": { "type": "string", "maxLength": 128 },
+        "status": { "type": "string", "enum": ["active", "completed", "revoked"] },
+        "progressPercent": { "type": "number" },
+        "grantedBy": { "type": "string", "maxLength": 128 }
+      },
+      "required": ["userId", "programId", "orderId", "status", "grantedBy"]
+    },
+    "ConsultationService": {
+      "title": "ConsultationService",
+      "description": "Paid technical consultation service catalog item",
+      "type": "object",
+      "properties": {
+        "slug": { "type": "string", "maxLength": 100 },
+        "title": { "type": "string", "maxLength": 160 },
+        "durationMinutes": { "type": "number" },
+        "priceInr": { "type": "number" },
+        "status": { "type": "string", "enum": ["active", "archived"] }
+      },
+      "required": ["slug", "title", "durationMinutes", "priceInr", "status"]
+    },
+    "ConsultationBooking": {
+      "title": "ConsultationBooking",
+      "description": "Customer technical consultation booking with manual payment verification",
+      "type": "object",
+      "properties": {
+        "bookingNumber": { "type": "string", "maxLength": 40 },
+        "userId": { "type": "string", "maxLength": 128 },
+        "serviceId": { "type": "string", "maxLength": 128 },
+        "preferredDate": { "type": "string", "maxLength": 32 },
+        "preferredSlot": { "type": "string", "maxLength": 64 },
+        "topicSummary": { "type": "string", "maxLength": 2000 },
+        "amountInr": { "type": "number" },
+        "status": { "type": "string", "enum": ["pending_payment", "confirmed", "completed", "cancelled", "rescheduled"] }
+      },
+      "required": ["bookingNumber", "userId", "serviceId", "preferredDate", "preferredSlot", "topicSummary", "amountInr", "status"]
+    },
+    "ConsultationSlotLock": {
+      "title": "ConsultationSlotLock",
+      "description": "Zero-PII consultation slot occupancy lock preventing overlapping bookings",
+      "type": "object",
+      "properties": {
+        "slotKey": { "type": "string", "maxLength": 80 },
+        "date": { "type": "string", "maxLength": 32 },
+        "slot": { "type": "string", "maxLength": 64 },
+        "bookingId": { "type": "string", "maxLength": 128 },
+        "reservedBy": { "type": "string", "maxLength": 128 },
+        "status": { "type": "string", "enum": ["reserved", "confirmed", "released"] }
+      },
+      "required": ["slotKey", "date", "slot", "reservedBy", "status"]
+    },
+    "ProductOrder": {
+      "title": "ProductOrder",
+      "description": "Unified manual payment order ledger requiring explicit ADMIN verification before activation",
+      "type": "object",
+      "properties": {
+        "orderNumber": { "type": "string", "maxLength": 40 },
+        "userId": { "type": "string", "maxLength": 128 },
+        "orderType": { "type": "string", "enum": ["custom_project", "software_product", "digital_product", "maintenance_plan", "training_program", "consultation"] },
+        "itemId": { "type": "string", "maxLength": 128 },
+        "itemName": { "type": "string", "maxLength": 200 },
+        "amount": { "type": "number" },
+        "status": { "type": "string", "enum": ["pending_payment", "payment_submitted", "under_review", "verified", "rejected", "refunded"] },
+        "transactionRef": { "type": "string", "maxLength": 120 }
+      },
+      "required": ["orderNumber", "userId", "orderType", "itemId", "itemName", "amount", "status"]
+    },
+    "ReferralPartner": {
+      "title": "ReferralPartner",
+      "description": "Registered referral partner account requiring ADMIN approval",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "maxLength": 128 },
+        "partnerName": { "type": "string", "maxLength": 160 },
+        "referralCode": { "type": "string", "maxLength": 40 },
+        "commissionRatePercent": { "type": "number" },
+        "status": { "type": "string", "enum": ["pending", "approved", "suspended"] }
+      },
+      "required": ["userId", "partnerName", "referralCode", "commissionRatePercent", "status"]
+    },
+    "ReferralCodeLookup": {
+      "title": "ReferralCodeLookup",
+      "description": "Zero-PII public lookup mapping referral codes to approved partner IDs",
+      "type": "object",
+      "properties": {
+        "code": { "type": "string", "maxLength": 40 },
+        "partnerId": { "type": "string", "maxLength": 128 },
+        "partnerUserId": { "type": "string", "maxLength": 128 },
+        "active": { "type": "boolean" }
+      },
+      "required": ["code", "partnerId", "partnerUserId", "active"]
+    },
+    "ReferralTransaction": {
+      "title": "ReferralTransaction",
+      "description": "Verified referral sale commission accrual created strictly by ADMIN on verified order",
+      "type": "object",
+      "properties": {
+        "partnerId": { "type": "string", "maxLength": 128 },
+        "partnerUserId": { "type": "string", "maxLength": 128 },
+        "orderId": { "type": "string", "maxLength": 128 },
+        "orderAmount": { "type": "number" },
+        "commissionAmount": { "type": "number" },
+        "status": { "type": "string", "enum": ["eligible", "approved", "paid", "voided"] }
+      },
+      "required": ["partnerId", "partnerUserId", "orderId", "orderAmount", "commissionAmount", "status"]
+    },
+    "CommissionRecord": {
+      "title": "CommissionRecord",
+      "description": "Partner commission payout record managed exclusively by ADMIN",
+      "type": "object",
+      "properties": {
+        "partnerId": { "type": "string", "maxLength": 128 },
+        "partnerUserId": { "type": "string", "maxLength": 128 },
+        "amount": { "type": "number" },
+        "status": { "type": "string", "enum": ["pending", "paid", "cancelled"] }
+      },
+      "required": ["partnerId", "partnerUserId", "amount", "status"]
     }
   },
   "firestore": {
@@ -287,6 +614,94 @@
     "/attendanceCorrections/{corrId}": {
       "schema": { "$ref": "#/entities/AttendanceCorrection" },
       "description": "Attendance correction requests"
+    },
+    "/quotations/{quotationId}": {
+      "schema": { "$ref": "#/entities/Quotation" },
+      "description": "Commercial project quotations linked to CRM enquiries and clients"
+    },
+    "/invoices/{invoiceId}": {
+      "schema": { "$ref": "#/entities/Invoice" },
+      "description": "Client billing invoices with verified payment settlement tracking"
+    },
+    "/expenses/{expenseId}": {
+      "schema": { "$ref": "#/entities/BusinessExpense" },
+      "description": "ADMIN-only operational and project-linked expenses"
+    },
+    "/payrollRecords/{payrollId}": {
+      "schema": { "$ref": "#/entities/PayrollRecord" },
+      "description": "Restricted employee salary and intern stipend records"
+    },
+    "/subscriptions/{subscriptionId}": {
+      "schema": { "$ref": "#/entities/ServiceSubscription" },
+      "description": "Recurring service plans and maintenance agreements"
+    },
+    "/automationLogs/{runId}": {
+      "schema": { "$ref": "#/entities/AutomationLog" },
+      "description": "Immutable automation execution audit logs"
+    },
+    "/resourceUsage/{dateKey}": {
+      "schema": { "$ref": "#/entities/ResourceUsageSnapshot" },
+      "description": "Spark free-tier daily quota usage telemetry"
+    },
+    "/software_products/{productId}": {
+      "schema": { "$ref": "#/entities/SoftwareProduct" },
+      "description": "Public software products & SaaS marketplace catalog"
+    },
+    "/digital_products/{productId}": {
+      "schema": { "$ref": "#/entities/DigitalProduct" },
+      "description": "Public digital product catalog metadata (zero private URLs)"
+    },
+    "/digital_product_secrets/{productId}": {
+      "schema": { "$ref": "#/entities/DigitalProductSecret" },
+      "description": "ADMIN-only private digital delivery URLs and instructions"
+    },
+    "/digital_entitlements/{entitlementId}": {
+      "schema": { "$ref": "#/entities/DigitalEntitlement" },
+      "description": "Verified buyer-only digital product entitlements"
+    },
+    "/maintenance_plans/{planId}": {
+      "schema": { "$ref": "#/entities/MaintenancePlan" },
+      "description": "Public software maintenance plans"
+    },
+    "/training_programs/{programId}": {
+      "schema": { "$ref": "#/entities/TrainingProgram" },
+      "description": "Paid technical training courses strictly separate from internships"
+    },
+    "/training_enrolments/{enrolmentId}": {
+      "schema": { "$ref": "#/entities/TrainingEnrolment" },
+      "description": "Verified paid training enrolments and completion certificates"
+    },
+    "/consultation_services/{serviceId}": {
+      "schema": { "$ref": "#/entities/ConsultationService" },
+      "description": "Public technical consultation services catalog"
+    },
+    "/consultation_bookings/{bookingId}": {
+      "schema": { "$ref": "#/entities/ConsultationBooking" },
+      "description": "Customer technical consultation bookings"
+    },
+    "/consultation_slots/{slotKey}": {
+      "schema": { "$ref": "#/entities/ConsultationSlotLock" },
+      "description": "Zero-PII slot lock records preventing overlapping consultation bookings"
+    },
+    "/product_orders/{orderId}": {
+      "schema": { "$ref": "#/entities/ProductOrder" },
+      "description": "Unified manual payment order ledger across all revenue streams"
+    },
+    "/referral_partners/{partnerId}": {
+      "schema": { "$ref": "#/entities/ReferralPartner" },
+      "description": "Referral partner registrations and approved accounts"
+    },
+    "/referral_codes/{code}": {
+      "schema": { "$ref": "#/entities/ReferralCodeLookup" },
+      "description": "Zero-PII public lookup of active referral codes"
+    },
+    "/referral_transactions/{txId}": {
+      "schema": { "$ref": "#/entities/ReferralTransaction" },
+      "description": "Verified referral commission accruals"
+    },
+    "/commission_records/{recordId}": {
+      "schema": { "$ref": "#/entities/CommissionRecord" },
+      "description": "Partner commission payout history"
     }
   }
 }

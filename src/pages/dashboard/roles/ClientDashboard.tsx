@@ -48,6 +48,7 @@ import { queryClient } from '../../../lib/queryClient';
 import { logActivity } from '../../../lib/activityLogger';
 import { exportInvoicePdf } from '../../../lib/pdfExportService';
 import { DashboardModuleSkeleton } from '../../../components/ui/DashboardSuspense';
+import { CustomerCommerceHub } from '../../../components/dashboard/CustomerCommerceHub';
 
 type ClientTab = 'overview' | 'projects' | 'enquiries' | 'payments' | 'documents' | 'support';
 const VALID_CLIENT_TABS: ClientTab[] = [
@@ -120,6 +121,9 @@ export default function ClientDashboard() {
     'technical' | 'billing' | 'deliverable' | 'account' | 'general'
   >('technical');
   const [supportPriority, setSupportPriority] = useState<'low' | 'medium' | 'high'>('medium');
+  const [supportScope, setSupportScope] = useState<
+    'maintenance_bug' | 'new_feature_quote' | 'general'
+  >('general');
   const [supportProjectId, setSupportProjectId] = useState('');
   const [supportMessage, setSupportMessage] = useState('');
   const [submittingSupport, setSubmittingSupport] = useState(false);
@@ -380,6 +384,7 @@ export default function ClientDashboard() {
         subject: supportSubject.trim(),
         category: supportCategory,
         priority: supportPriority,
+        requestScope: supportScope,
         message: supportMessage.trim(),
         status: 'open',
         createdAt: serverTimestamp(),
@@ -642,6 +647,9 @@ export default function ClientDashboard() {
               </div>
             )}
           </div>
+
+          {/* Multi-Revenue Self-Service Portal: Orders, Quotations, Digital Vault, Subscriptions, Training, Consultations & Partner Wallet */}
+          <CustomerCommerceHub />
         </div>
       )}
 
@@ -1316,6 +1324,20 @@ export default function ClientDashboard() {
                     ))}
                   </select>
                 </div>
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-200 mb-1">
+                  Request Scope (Maintenance Plan Clarity)
+                </label>
+                <select
+                  value={supportScope}
+                  onChange={(e) => setSupportScope(e.target.value as any)}
+                  className="w-full px-2.5 py-2 text-xs rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white"
+                >
+                  <option value="general">General Support / Clarification</option>
+                  <option value="maintenance_bug">Covered Bug Fix / Maintenance Issue</option>
+                  <option value="new_feature_quote">New Feature / Change Request (Requires Separate Quotation)</option>
+                </select>
               </div>
               <Textarea
                 label="Message *"

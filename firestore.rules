@@ -284,8 +284,7 @@ service cloud.firestore {
         isAdmin() ||
         isEmployee() ||
         isMentor() ||
-        isInternStudent() ||
-        (isClient() && isAssignedToProject(existing()));
+        ((isClient() || isInternStudent()) && isAssignedToProject(existing()));
 
       // ADMIN and EMPLOYEE can create any project; CLIENT can submit their own non-showcase request.
       allow create: if isValidId(projectId) && (
@@ -682,11 +681,13 @@ service cloud.firestore {
 
       allow create: if isValidId(paymentId) && hasValidRole() && (
         isAdmin() ||
-        isEmployee() ||
         (
-          (incoming().get('clientId', '') == request.auth.uid ||
-            incoming().get('userId', '') == request.auth.uid) &&
-          incoming().get('status', '') in ['PENDING', 'pending'] &&
+          (
+            isEmployee() ||
+            incoming().get('clientId', '') == request.auth.uid ||
+            incoming().get('userId', '') == request.auth.uid
+          ) &&
+          incoming().get('status', '') in ['PENDING', 'pending', 'INITIATED'] &&
           incoming().get('verificationStatus', 'pending') == 'pending' &&
           incoming().get('amount', 0) is number &&
           incoming().get('amount', 0) > 0 &&
@@ -694,7 +695,7 @@ service cloud.firestore {
         )
       );
 
-      allow update, delete: if isAdmin();
+      allow update, delete: if isValidId(paymentId) && isAdmin();
     }
 
     match /enquiries/{enquiryId} {
@@ -708,6 +709,8 @@ service cloud.firestore {
           incoming().get('email', '').size() <= 254 &&
           incoming().get('message', '') is string &&
           incoming().get('message', '').size() <= 5000 &&
+          (!('attachmentUrl' in incoming()) || incoming().attachmentUrl == '' || isSafeHttpUrl(incoming().attachmentUrl)) &&
+          (!('referralCode' in incoming()) || (incoming().referralCode is string && incoming().referralCode.size() <= 40)) &&
           (!('clientId' in incoming()) || (isAuthenticated() && incoming().clientId == request.auth.uid))
         )
       );
@@ -1066,6 +1069,514 @@ service cloud.firestore {
       );
 
       allow update, delete: if isAdmin();
+    }
+
+    // =========================================================================
+    // 10. Zero-Cost Business Automation, Finance, Payroll & Resource Control
+    // =========================================================================
+    function isValidQuotation(data) {
+      return data.keys().hasAll([
+          'quoteNumber', 'clientName', 'serviceCategory', 'items',
+          'subtotal', 'taxPercent', 'taxAmount', 'totalAmount', 'status', 'createdBy'
+        ]) &&
+        data.keys().hasOnly([
+          'quoteNumber', 'enquiryId', 'projectId', 'clientId', 'clientName',
+          'clientEmail', 'companyName', 'serviceCategory', 'items', 'subtotal',
+          'taxPercent', 'taxAmount', 'totalAmount', 'advancePercent', 'currency',
+          'validUntil', 'status', 'clientDecisionNote', 'notes', 'createdBy', 'createdAt', 'updatedAt'
+        ]) &&
+        data.quoteNumber is string && data.quoteNumber.size() >= 2 && data.quoteNumber.size() <= 40 &&
+        data.clientName is string && data.clientName.size() >= 1 && data.clientName.size() <= 160 &&
+        data.serviceCategory is string && data.serviceCategory.size() >= 1 && data.serviceCategory.size() <= 80 &&
+        data.items is list && data.items.size() >= 1 && data.items.size() <= 50 &&
+        data.subtotal is number && data.subtotal >= 0 &&
+        data.taxPercent is number && data.taxPercent >= 0 && data.taxPercent <= 100 &&
+        data.taxAmount is number && data.taxAmount >= 0 &&
+        data.totalAmount is number && data.totalAmount >= 0 &&
+        data.status in ['draft', 'sent', 'approved', 'revision_requested', 'rejected', 'expired'] &&
+        data.createdBy is string && data.createdBy.size() >= 1 && data.createdBy.size() <= 128 &&
+        (!('clientEmail' in data) || (data.clientEmail is string && data.clientEmail.size() <= 254)) &&
+        (!('companyName' in data) || (data.companyName is string && data.companyName.size() <= 160)) &&
+        (!('clientDecisionNote' in data) || (data.clientDecisionNote is string && data.clientDecisionNote.size() <= 1000)) &&
+        (!('notes' in data) || (data.notes is string && data.notes.size() <= 2000));
+    }
+
+    function isValidInvoice(data) {
+      return data.keys().hasAll([
+          'invoiceNumber', 'clientName', 'billingType', 'items',
+          'subtotal', 'taxPercent', 'taxAmount', 'totalAmount',
+          'verifiedPaidAmount', 'outstandingAmount', 'issueDate', 'dueDate', 'status', 'createdBy'
+        ]) &&
+        data.keys().hasOnly([
+          'invoiceNumber', 'quotationId', 'projectId', 'projectName', 'subscriptionId',
+          'clientId', 'clientName', 'clientEmail', 'billingType', 'items',
+          'subtotal', 'taxPercent', 'taxAmount', 'totalAmount', 'verifiedPaidAmount',
+          'outstandingAmount', 'currency', 'issueDate', 'dueDate', 'status',
+          'notes', 'createdBy', 'createdAt', 'updatedAt'
+        ]) &&
+        data.invoiceNumber is string && data.invoiceNumber.size() >= 2 && data.invoiceNumber.size() <= 40 &&
+        data.clientName is string && data.clientName.size() >= 1 && data.clientName.size() <= 160 &&
+        data.billingType in ['advance', 'milestone', 'final', 'subscription', 'internship_fee', 'other'] &&
+        data.items is list && data.items.size() >= 1 && data.items.size() <= 50 &&
+        data.subtotal is number && data.subtotal >= 0 &&
+        data.taxPercent is number && data.taxPercent >= 0 && data.taxPercent <= 100 &&
+        data.taxAmount is number && data.taxAmount >= 0 &&
+        data.totalAmount is number && data.totalAmount >= 0 &&
+        data.verifiedPaidAmount is number && data.verifiedPaidAmount >= 0 &&
+        data.outstandingAmount is number && data.outstandingAmount >= 0 &&
+        data.issueDate is string && data.issueDate.size() >= 8 && data.issueDate.size() <= 32 &&
+        data.dueDate is string && data.dueDate.size() >= 8 && data.dueDate.size() <= 32 &&
+        data.status in ['draft', 'issued', 'partially_paid', 'paid', 'overdue', 'cancelled'] &&
+        data.createdBy is string && data.createdBy.size() >= 1 && data.createdBy.size() <= 128 &&
+        (!('notes' in data) || (data.notes is string && data.notes.size() <= 2000));
+    }
+
+    function isValidExpense(data) {
+      return data.keys().hasAll([
+          'title', 'category', 'amount', 'currency', 'expenseDate', 'status', 'recordedBy'
+        ]) &&
+        data.keys().hasOnly([
+          'title', 'category', 'amount', 'currency', 'expenseDate', 'projectId',
+          'projectName', 'vendorName', 'paymentMethod', 'receiptUrl', 'status',
+          'notes', 'recordedBy', 'createdAt', 'updatedAt'
+        ]) &&
+        data.title is string && data.title.size() >= 2 && data.title.size() <= 200 &&
+        data.category in [
+          'infrastructure', 'hardware_components', 'software_tools', 'vendor_service',
+          'office_operations', 'marketing', 'travel', 'other'
+        ] &&
+        data.amount is number && data.amount > 0 &&
+        data.currency is string && data.currency.size() >= 3 && data.currency.size() <= 8 &&
+        data.expenseDate is string && data.expenseDate.size() >= 8 && data.expenseDate.size() <= 32 &&
+        data.status in ['recorded', 'approved', 'reimbursed'] &&
+        data.recordedBy is string && data.recordedBy.size() >= 1 && data.recordedBy.size() <= 128 &&
+        (!('receiptUrl' in data) || data.receiptUrl == '' || isSafeHttpUrl(data.receiptUrl)) &&
+        (!('notes' in data) || (data.notes is string && data.notes.size() <= 1500));
+    }
+
+    function isValidPayrollRecord(data) {
+      return data.keys().hasAll([
+          'userId', 'userName', 'roleType', 'recordType', 'periodMonth',
+          'baseAmount', 'bonusAmount', 'deductions', 'netAmount', 'currency', 'status', 'createdBy'
+        ]) &&
+        data.keys().hasOnly([
+          'userId', 'userName', 'userEmail', 'roleType', 'recordType', 'periodMonth',
+          'baseAmount', 'bonusAmount', 'deductions', 'netAmount', 'currency',
+          'status', 'approvedBy', 'paidDate', 'transactionRef', 'notes',
+          'createdBy', 'createdAt', 'updatedAt'
+        ]) &&
+        data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+        data.userName is string && data.userName.size() >= 1 && data.userName.size() <= 160 &&
+        data.roleType in ['EMPLOYEE', 'MENTOR', 'INTERN_STUDENT'] &&
+        data.recordType in ['salary', 'stipend', 'bonus', 'reimbursement'] &&
+        data.periodMonth is string && data.periodMonth.size() >= 7 && data.periodMonth.size() <= 16 &&
+        data.baseAmount is number && data.baseAmount >= 0 &&
+        data.bonusAmount is number && data.bonusAmount >= 0 &&
+        data.deductions is number && data.deductions >= 0 &&
+        data.netAmount is number && data.netAmount >= 0 &&
+        data.currency is string && data.currency.size() >= 3 && data.currency.size() <= 8 &&
+        data.status in ['pending_approval', 'approved', 'paid', 'on_hold'] &&
+        data.createdBy is string && data.createdBy.size() >= 1 && data.createdBy.size() <= 128 &&
+        (!('notes' in data) || (data.notes is string && data.notes.size() <= 1500));
+    }
+
+    function isValidSubscription(data) {
+      return data.keys().hasAll([
+          'planName', 'serviceType', 'clientName', 'billingCycle',
+          'amount', 'mrrEquivalent', 'currency', 'startDate', 'renewalDate', 'status', 'createdBy'
+        ]) &&
+        data.keys().hasOnly([
+          'planName', 'serviceType', 'clientId', 'clientName', 'clientEmail',
+          'projectId', 'projectName', 'billingCycle', 'amount', 'mrrEquivalent',
+          'currency', 'startDate', 'renewalDate', 'endDate', 'status',
+          'autoRemind', 'lastReminderSentAt', 'notes', 'createdBy', 'createdAt', 'updatedAt'
+        ]) &&
+        data.planName is string && data.planName.size() >= 2 && data.planName.size() <= 160 &&
+        data.serviceType in [
+          'maintenance', 'cloud_hosting_support', 'iot_monitoring', 'ai_retainer', 'software_support'
+        ] &&
+        data.clientName is string && data.clientName.size() >= 1 && data.clientName.size() <= 160 &&
+        data.billingCycle in ['monthly', 'quarterly', 'annual'] &&
+        data.amount is number && data.amount > 0 &&
+        data.mrrEquivalent is number && data.mrrEquivalent >= 0 &&
+        data.currency is string && data.currency.size() >= 3 && data.currency.size() <= 8 &&
+        data.startDate is string && data.startDate.size() >= 8 && data.startDate.size() <= 32 &&
+        data.renewalDate is string && data.renewalDate.size() >= 8 && data.renewalDate.size() <= 32 &&
+        data.status in ['active', 'expiring_soon', 'overdue', 'paused', 'cancelled', 'expired'] &&
+        data.createdBy is string && data.createdBy.size() >= 1 && data.createdBy.size() <= 128 &&
+        (!('notes' in data) || (data.notes is string && data.notes.size() <= 1500));
+    }
+
+    function isValidAutomationLog(data) {
+      return data.keys().hasAll([
+          'ruleName', 'triggerType', 'status', 'alertsGenerated', 'summary', 'executedBy'
+        ]) &&
+        data.keys().hasOnly([
+          'ruleName', 'triggerType', 'status', 'alertsGenerated',
+          'summary', 'metricsSnapshot', 'executedBy', 'executedAt'
+        ]) &&
+        data.ruleName is string && data.ruleName.size() >= 2 && data.ruleName.size() <= 120 &&
+        data.triggerType in ['manual', 'session_check', 'github_action'] &&
+        data.status in ['completed', 'warning', 'failed'] &&
+        data.alertsGenerated is number && data.alertsGenerated >= 0 &&
+        data.summary is string && data.summary.size() >= 1 && data.summary.size() <= 1000 &&
+        data.executedBy == request.auth.uid;
+    }
+
+    function isValidResourceUsage(data, dateKey) {
+      return data.keys().hasAll([
+          'dateKey', 'firestoreReads', 'firestoreWrites', 'firestoreDeletes'
+        ]) &&
+        data.keys().hasOnly([
+          'dateKey', 'firestoreReads', 'firestoreWrites', 'firestoreDeletes',
+          'automationRuns', 'estimatedStorageMB', 'authUsersCount',
+          'lowReadModeActive', 'updatedBy', 'updatedAt'
+        ]) &&
+        data.dateKey == dateKey &&
+        data.dateKey is string && data.dateKey.size() == 10 &&
+        data.firestoreReads is number && data.firestoreReads >= 0 &&
+        data.firestoreWrites is number && data.firestoreWrites >= 0 &&
+        data.firestoreDeletes is number && data.firestoreDeletes >= 0 &&
+        (!('automationRuns' in data) || (data.automationRuns is number && data.automationRuns >= 0)) &&
+        (!('estimatedStorageMB' in data) || (data.estimatedStorageMB is number && data.estimatedStorageMB >= 0)) &&
+        (!('authUsersCount' in data) || (data.authUsersCount is number && data.authUsersCount >= 0)) &&
+        (!('lowReadModeActive' in data) || data.lowReadModeActive is bool);
+    }
+
+    match /quotations/{quotationId} {
+      allow read: if isAdmin() || (isClient() && existing().get('clientId', '') == request.auth.uid);
+      allow create: if isAuthenticated() &&
+        isValidId(quotationId) &&
+        isValidQuotation(incoming()) &&
+        isAdmin();
+      allow update: if isAuthenticated() &&
+        isValidId(quotationId) &&
+        isValidQuotation(incoming()) && (
+          isAdmin() ||
+          (
+            isClient() &&
+            existing().get('clientId', '') == request.auth.uid &&
+            existing().get('status', '') == 'sent' &&
+            incoming().get('status', '') in ['approved', 'revision_requested', 'rejected'] &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['status', 'clientDecisionNote', 'updatedAt'])
+          )
+        );
+      allow delete: if isValidId(quotationId) && isAdmin();
+    }
+
+    match /invoices/{invoiceId} {
+      allow read: if isAdmin() || (isClient() && existing().get('clientId', '') == request.auth.uid);
+      allow create, update: if isAuthenticated() &&
+        isValidId(invoiceId) &&
+        isValidInvoice(incoming()) &&
+        isAdmin();
+      allow delete: if isValidId(invoiceId) && isAdmin();
+    }
+
+    match /expenses/{expenseId} {
+      allow read: if isAdmin();
+      allow create, update: if isAuthenticated() &&
+        isValidId(expenseId) &&
+        isValidExpense(incoming()) &&
+        isAdmin();
+      allow delete: if isValidId(expenseId) && isAdmin();
+    }
+
+    match /payrollRecords/{payrollId} {
+      // Strictly isolate compensation data: ADMIN or the individual recipient only.
+      allow read: if isAdmin() || (isAuthenticated() && existing().get('userId', '') == request.auth.uid);
+      allow create, update: if isAuthenticated() &&
+        isValidId(payrollId) &&
+        isValidPayrollRecord(incoming()) &&
+        isAdmin();
+      allow delete: if isValidId(payrollId) && isAdmin();
+    }
+
+    match /subscriptions/{subscriptionId} {
+      allow read: if isAdmin() || (isClient() && existing().get('clientId', '') == request.auth.uid);
+      allow create, update: if isAuthenticated() &&
+        isValidId(subscriptionId) &&
+        isValidSubscription(incoming()) &&
+        isAdmin();
+      allow delete: if isValidId(subscriptionId) && isAdmin();
+    }
+
+    match /automationLogs/{runId} {
+      allow read: if isAdmin();
+      allow create: if isAuthenticated() &&
+        isValidId(runId) &&
+        isValidAutomationLog(incoming()) &&
+        isAdmin();
+      allow update, delete: if false;
+    }
+
+    match /resourceUsage/{dateKey} {
+      allow read: if isAdmin();
+      allow create, update: if isAuthenticated() &&
+        isValidId(dateKey) &&
+        isValidResourceUsage(incoming(), dateKey) &&
+        isAdmin();
+      allow delete: if isValidId(dateKey) && isAdmin();
+    }
+
+    // =========================================================================
+    // 11. Multi-Revenue Software Business Platform Collections (7 Streams)
+    // Zero-Trust Payment Verification, Protected Digital Entitlements & Anti-Fraud
+    // =========================================================================
+    function hasNoPrivateDeliveryFields(data) {
+      return !('deliveryUrl' in data) &&
+        !('downloadUrl' in data) &&
+        !('secretKey' in data) &&
+        !('privateRepoUrl' in data) &&
+        !('accessInstructions' in data);
+    }
+
+    function isValidProductOrderCreate(data) {
+      return data.keys().hasAll([
+          'orderNumber', 'userId', 'userName', 'userEmail', 'orderType',
+          'itemId', 'itemName', 'amount', 'currency', 'status', 'paymentMethod'
+        ]) &&
+        data.userId == request.auth.uid &&
+        data.orderNumber is string && data.orderNumber.size() >= 6 && data.orderNumber.size() <= 40 &&
+        data.userName is string && data.userName.size() >= 1 && data.userName.size() <= 160 &&
+        data.userEmail is string && data.userEmail.size() >= 3 && data.userEmail.size() <= 254 &&
+        data.orderType in [
+          'custom_project', 'software_product', 'digital_product',
+          'maintenance_plan', 'training_program', 'consultation'
+        ] &&
+        data.itemId is string && data.itemId.size() >= 1 && data.itemId.size() <= 128 &&
+        data.itemName is string && data.itemName.size() >= 1 && data.itemName.size() <= 200 &&
+        data.amount is number && data.amount > 0 && data.amount <= 50000000 &&
+        data.currency is string && data.currency.size() >= 3 && data.currency.size() <= 8 &&
+        data.paymentMethod in ['UPI_QR', 'BANK_TRANSFER'] &&
+        // Buyers can NEVER create pre-verified orders; strictly pending_payment or payment_submitted
+        data.status in ['pending_payment', 'payment_submitted'] &&
+        !('verifiedBy' in data) &&
+        !('verifiedAt' in data) &&
+        !('linkedEntitlementId' in data) &&
+        !('linkedSubscriptionId' in data) &&
+        !('linkedEnrolmentId' in data) &&
+        !('linkedPaymentId' in data) &&
+        (!('transactionRef' in data) || (data.transactionRef is string && data.transactionRef.size() <= 120)) &&
+        (!('proofUrl' in data) || data.proofUrl == '' || isSafeHttpUrl(data.proofUrl)) &&
+        (!('payerNotes' in data) || (data.payerNotes is string && data.payerNotes.size() <= 1000)) &&
+        (!('referralCode' in data) || (data.referralCode is string && data.referralCode.size() <= 40));
+    }
+
+    match /software_products/{productId} {
+      allow read: if existing().get('status', '') in ['active', 'coming_soon'] || isAdmin();
+      allow create, update, delete: if isValidId(productId) && isAdmin();
+    }
+
+    match /digital_products/{productId} {
+      // Strictly public catalog metadata only — private delivery URLs live in digital_product_secrets
+      allow read: if existing().get('status', '') == 'active' || isAdmin();
+      allow create, update: if isValidId(productId) && isAdmin() && hasNoPrivateDeliveryFields(incoming());
+      allow delete: if isValidId(productId) && isAdmin();
+    }
+
+    match /digital_product_secrets/{productId} {
+      // Strictly ADMIN-only private delivery sources; never readable by visitors or unverified buyers
+      allow read, write: if isValidId(productId) && isAdmin();
+    }
+
+    match /digital_entitlements/{entitlementId} {
+      // Buyer can read ONLY their own ACTIVE entitlement granted by ADMIN after verified payment
+      allow read: if isAdmin() || (
+        isAuthenticated() &&
+        existing().get('userId', '') == request.auth.uid &&
+        existing().get('status', '') == 'active'
+      );
+      allow create, delete: if isValidId(entitlementId) && isAdmin();
+      allow update: if isValidId(entitlementId) && (
+        isAdmin() ||
+        (
+          isAuthenticated() &&
+          existing().get('userId', '') == request.auth.uid &&
+          existing().get('status', '') == 'active' &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['downloadCount', 'lastDownloadedAt', 'updatedAt']) &&
+          incoming().get('downloadCount', 0) is number &&
+          incoming().get('downloadCount', 0) == existing().get('downloadCount', 0) + 1
+        )
+      );
+    }
+
+    match /maintenance_plans/{planId} {
+      allow read: if existing().get('status', '') == 'active' || isAdmin();
+      allow create, update, delete: if isValidId(planId) && isAdmin();
+    }
+
+    match /training_programs/{programId} {
+      allow read: if existing().get('status', '') in ['active', 'upcoming'] || isAdmin();
+      allow create, update: if isValidId(programId) &&
+        isAdmin() &&
+        incoming().get('isPaidTrainingOnly', false) == true;
+      allow delete: if isValidId(programId) && isAdmin();
+    }
+
+    match /training_enrolments/{enrolmentId} {
+      allow read: if isAdmin() || (
+        isAuthenticated() && existing().get('userId', '') == request.auth.uid
+      );
+      allow create, delete: if isValidId(enrolmentId) && isAdmin();
+      allow update: if isValidId(enrolmentId) && (
+        isAdmin() ||
+        (
+          isAuthenticated() &&
+          existing().get('userId', '') == request.auth.uid &&
+          existing().get('status', '') == 'active' &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['completedModules', 'progressPercent', 'updatedAt']) &&
+          incoming().get('completedModules', []) is list &&
+          incoming().get('completedModules', []).size() <= 100 &&
+          incoming().get('progressPercent', 0) is number &&
+          incoming().get('progressPercent', 0) >= 0 &&
+          incoming().get('progressPercent', 0) <= 100
+        )
+      );
+    }
+
+    match /consultation_services/{serviceId} {
+      allow read: if existing().get('status', '') == 'active' || isAdmin();
+      allow create, update, delete: if isValidId(serviceId) && isAdmin();
+    }
+
+    match /consultation_bookings/{bookingId} {
+      allow read: if isAdmin() || (
+        isAuthenticated() && existing().get('userId', '') == request.auth.uid
+      );
+      allow create: if isValidId(bookingId) && (
+        isAdmin() ||
+        (
+          isAccountActive() &&
+          incoming().get('userId', '') == request.auth.uid &&
+          incoming().get('status', '') == 'pending_payment' &&
+          incoming().get('bookingNumber', '') is string &&
+          incoming().get('bookingNumber', '').size() <= 40 &&
+          incoming().get('topicSummary', '') is string &&
+          incoming().get('topicSummary', '').size() >= 5 &&
+          incoming().get('topicSummary', '').size() <= 2000 &&
+          incoming().get('amountInr', 0) is number &&
+          incoming().get('amountInr', 0) > 0
+        )
+      );
+      allow update: if isValidId(bookingId) && (
+        isAdmin() ||
+        (
+          isAuthenticated() &&
+          existing().get('userId', '') == request.auth.uid &&
+          existing().get('status', '') in ['pending_payment', 'confirmed', 'rescheduled'] &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['topicSummary', 'preparationNotes', 'updatedAt']) &&
+          incoming().get('topicSummary', '') is string &&
+          incoming().get('topicSummary', '').size() <= 2000 &&
+          (!('preparationNotes' in incoming()) || (incoming().preparationNotes is string && incoming().preparationNotes.size() <= 2000))
+        )
+      );
+      allow delete: if isValidId(bookingId) && isAdmin();
+    }
+
+    match /consultation_slots/{slotKey} {
+      // Zero-PII slot occupancy locks prevent overlapping consultation bookings on Spark free tier.
+      // Only date, slot, bookingId, status, and reservedBy UID are stored (no emails/topics/links).
+      allow read: if isAuthenticated() || isAdmin();
+      allow create: if isValidId(slotKey) && (
+        isAdmin() ||
+        (
+          isAccountActive() &&
+          incoming().keys().hasOnly([
+            'slotKey', 'date', 'slot', 'bookingId', 'reservedBy', 'status', 'createdAt', 'updatedAt'
+          ]) &&
+          incoming().get('slotKey', '') == slotKey &&
+          incoming().get('reservedBy', '') == request.auth.uid &&
+          incoming().get('status', '') == 'reserved' &&
+          incoming().get('date', '') is string &&
+          incoming().get('date', '').size() >= 8 &&
+          incoming().get('date', '').size() <= 32 &&
+          incoming().get('slot', '') is string &&
+          incoming().get('slot', '').size() >= 3 &&
+          incoming().get('slot', '').size() <= 64
+        )
+      );
+      allow update, delete: if isValidId(slotKey) && isAdmin();
+    }
+
+    match /product_orders/{orderId} {
+      allow read: if isAdmin() || (
+        isAuthenticated() && existing().get('userId', '') == request.auth.uid
+      );
+      allow create: if isValidId(orderId) && (
+        isAdmin() ||
+        (isAccountActive() && isValidProductOrderCreate(incoming()))
+      );
+      allow update: if isValidId(orderId) && (
+        isAdmin() ||
+        (
+          isAccountActive() &&
+          existing().get('userId', '') == request.auth.uid &&
+          existing().get('status', '') in ['pending_payment', 'payment_submitted', 'rejected'] &&
+          incoming().get('status', '') == 'payment_submitted' &&
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'transactionRef', 'proofUrl', 'payerNotes', 'status', 'submittedAt', 'updatedAt'
+          ]) &&
+          incoming().get('transactionRef', '') is string &&
+          incoming().get('transactionRef', '').size() >= 4 &&
+          incoming().get('transactionRef', '').size() <= 120 &&
+          (!('proofUrl' in incoming()) || incoming().proofUrl == '' || isSafeHttpUrl(incoming().proofUrl))
+        )
+      );
+      allow delete: if isValidId(orderId) && isAdmin();
+    }
+
+    match /referral_partners/{partnerId} {
+      allow read: if isAdmin() || (
+        isAuthenticated() && existing().get('userId', '') == request.auth.uid
+      );
+      allow create: if isValidId(partnerId) && (
+        isAdmin() ||
+        (
+          isAccountActive() &&
+          incoming().get('userId', '') == request.auth.uid &&
+          incoming().get('status', '') == 'pending' &&
+          incoming().get('commissionRatePercent', 10) == 10 &&
+          incoming().get('totalReferrals', 0) == 0 &&
+          incoming().get('verifiedSalesAmount', 0) == 0 &&
+          incoming().get('totalCommissionEarned', 0) == 0 &&
+          incoming().get('totalCommissionPaid', 0) == 0 &&
+          incoming().get('referralCode', '') is string &&
+          incoming().get('referralCode', '').size() >= 4 &&
+          incoming().get('referralCode', '').size() <= 40
+        )
+      );
+      allow update: if isValidId(partnerId) && (
+        isAdmin() ||
+        (
+          isAccountActive() &&
+          existing().get('userId', '') == request.auth.uid &&
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'organization', 'upiOrPayoutDetails', 'promotionChannels', 'updatedAt'
+          ])
+        )
+      );
+      allow delete: if isValidId(partnerId) && isAdmin();
+    }
+
+    match /referral_codes/{code} {
+      // Zero-PII public lookup of active referral codes (stores only code, partnerId, partnerUserId, active)
+      allow read: if existing().get('active', false) == true || isAdmin();
+      allow create, update, delete: if isValidId(code) && isAdmin();
+    }
+
+    match /referral_transactions/{txId} {
+      allow read: if isAdmin() || (
+        isAuthenticated() && existing().get('partnerUserId', '') == request.auth.uid
+      );
+      allow create, update, delete: if isValidId(txId) && isAdmin();
+    }
+
+    match /commission_records/{recordId} {
+      allow read: if isAdmin() || (
+        isAuthenticated() && existing().get('partnerUserId', '') == request.auth.uid
+      );
+      allow create, update, delete: if isValidId(recordId) && isAdmin();
     }
 
     match /test/connection {

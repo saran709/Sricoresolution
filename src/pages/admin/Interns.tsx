@@ -8,6 +8,10 @@ import { useAuth } from '../../contexts/AuthContext';
 import { logActivity } from '../../lib/activityLogger';
 import { ConfirmModal } from '../../components/ui/ConfirmModal';
 import { ShimmerBlock } from '../../components/ui/DashboardSuspense';
+import { Link } from 'react-router-dom';
+import { useAdminAttendance, useAdminTasks } from '../../hooks/useDashboardQueries';
+import { useAdminPayrollRecords } from '../../hooks/useBusinessAutomationQueries';
+import { computeEmployeeProductivity } from '../../lib/businessAutomationEngine';
 
 export default function Interns() {
   const { currentUser } = useAuth();
@@ -27,6 +31,18 @@ export default function Interns() {
   const [isPromoting, setIsPromoting] = useState(false);
 
   const [feedback, setFeedback] = useState<{ message: string; type: 'success' | 'error' } | null>(null);
+  const { data: tasks = [] } = useAdminTasks(400);
+  const { data: attendance = [] } = useAdminAttendance();
+  const { data: payrollRecords = [] } = useAdminPayrollRecords();
+
+  const internPerfMap = React.useMemo(() => {
+    const rows = computeEmployeeProductivity({
+      users: interns,
+      tasks: tasks as any,
+      attendances: attendance as any,
+    });
+    return new Map(rows.map((r) => [r.userId, r]));
+  }, [interns, tasks, attendance]);
 
   useEffect(() => {
     setLoading(true);
@@ -159,6 +175,27 @@ export default function Interns() {
         </div>
       )}
 
+      <div className="p-3.5 rounded-xl border border-indigo-200 bg-indigo-50/70 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs text-indigo-950">
+        <span>
+          <strong>Human-Approved Internship Decisions:</strong> Selection, mentor pairing, stipend
+          payouts, and permanent employee promotions require explicit human Admin confirmation.
+        </span>
+        <div className="flex gap-2 shrink-0">
+          <Link
+            to="/admin/candidates"
+            className="px-2.5 py-1.5 rounded-lg bg-white border border-indigo-200 text-indigo-700 font-semibold hover:bg-indigo-100"
+          >
+            Applications
+          </Link>
+          <Link
+            to="/admin/payments"
+            className="px-2.5 py-1.5 rounded-lg bg-slate-900 text-white font-semibold hover:bg-slate-800"
+          >
+            Stipend Records
+          </Link>
+        </div>
+      </div>
+
       <div className="flex items-center gap-3 bg-white p-3 rounded-xl border border-slate-200 shadow-sm">
         <Search className="w-4 h-4 text-slate-400 ml-1" />
         <input 
@@ -235,6 +272,24 @@ export default function Interns() {
                       </span>
                       <span className="text-slate-700 font-medium">Core Engineering</span>
                     </div>
+                    {(() => {
+                      const uid = intern.uid || intern.id || '';
+                      const perf = internPerfMap.get(uid);
+                      const stipendsPaid = payrollRecords
+                        .filter((r) => r.userId === uid && r.status === 'paid')
+                        .reduce((sum, r) => sum + (Number(r.netAmount) || 0), 0);
+                      return (
+                        <div className="flex items-center justify-between pt-1 text-[11px] text-slate-500 tabular-nums">
+                          <span>
+                            Tasks: <strong className="text-slate-700">{perf?.completedTasks || 0}/{perf?.assignedTasks || 0}</strong> • Att:{' '}
+                            <strong className="text-slate-700">{perf?.attendanceRate || 0}%</strong>
+                          </span>
+                          <span>
+                            Stipends: <strong className="text-emerald-700">₹{stipendsPaid.toLocaleString('en-IN')}</strong>
+                          </span>
+                        </div>
+                      );
+                    })()}
                   </div>
                 </div>
 

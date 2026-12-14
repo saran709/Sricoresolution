@@ -21,4 +21,4 @@ Disallow: /dashboard
 Disallow: /setup
 Disallow: /api/
 
-Sitemap: https://www.sricoresolutions.com/sitemap.xml
+Sitemap: https://sricoresolution.vercel.app/sitemap.xml

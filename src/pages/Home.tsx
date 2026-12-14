@@ -4,6 +4,7 @@ import { SectionHeader } from '../components/ui/SectionHeader';
 import { Hero } from '../components/Hero';
 import { HeroBanner } from '../components/HeroBanner';
 import { ServicesSection } from '../components/ServicesSection';
+import { TechStackMatrix } from '../components/TechStackMatrix';
 import { FeaturedProjects } from '../components/FeaturedProjects';
 import { FAQ } from '../components/FAQ';
 import { ArrowRight, CheckCircle2 } from 'lucide-react';
@@ -120,6 +121,100 @@ export default function Home() {
 
       {/* Core Services Section (Software, Hardware/IoT, AI/ML, Research, Internships) */}
       <ServicesSection />
+
+      {/* Multi-Revenue Business Platform & Self-Service Catalog */}
+      <section className="content-visibility-auto py-10 md:py-14 bg-[var(--bg-light)] border-y border-[var(--border-color)] transition-colors">
+        <Container>
+          <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-8">
+            <SectionHeader
+              title="Complete Software &amp; Revenue Ecosystem"
+              align="left"
+              badge="Products · Kits · Maintenance · Academy"
+              className="mb-0"
+            />
+            <Link
+              to="/pricing"
+              className="inline-flex items-center gap-1.5 text-xs md:text-sm font-bold text-[#101828] dark:text-[#F5B800] hover:underline shrink-0"
+            >
+              View Full INR Pricing Overview
+              <ArrowRight className="w-4 h-4" />
+            </Link>
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+            {[
+              {
+                tag: 'Ready SaaS',
+                title: 'Software Products',
+                price: 'From ₹699 / mo',
+                desc: 'Inventory, GST Billing, Campus ERP, HR, CRM, Appointment & POS platforms ready to deploy.',
+                to: '/products',
+              },
+              {
+                tag: 'Source Code Vault',
+                title: 'Digital Store & Starter Kits',
+                price: 'From ₹499 one-time',
+                desc: 'Production React, TypeScript & Firebase templates with commercial licensing and buyer vault access.',
+                to: '/digital-store',
+              },
+              {
+                tag: 'Recurring SLA',
+                title: 'Monthly Maintenance Plans',
+                price: '₹499 – ₹2,499 / mo',
+                desc: 'Backups, security patching, uptime checks, and guaranteed bug-fix response windows.',
+                to: '/maintenance',
+              },
+              {
+                tag: 'Paid Academy',
+                title: 'Practical Training Programs',
+                price: 'Structured Cohorts',
+                desc: 'Project-driven technical bootcamps with verified certificates (separate from our 100% free internships).',
+                to: '/training',
+              },
+              {
+                tag: '1-on-1 Advisory',
+                title: 'Technical Consultations',
+                price: 'From ₹999 / session',
+                desc: 'Architecture audits, code reviews, cloud cost optimization, and written engineering action plans.',
+                to: '/consultations',
+              },
+              {
+                tag: '10% Commission',
+                title: 'Referral Partner Program',
+                price: 'Zero Upfront Cost',
+                desc: 'Share your approved partner link and earn transparent commissions on verified client purchases.',
+                to: '/partners',
+              },
+            ].map((item) => (
+              <Link
+                key={item.title}
+                to={item.to}
+                className="group p-5 rounded-xl bg-white dark:bg-slate-900 border border-[var(--border-color)] hover:border-[#F5B800] transition-colors flex flex-col justify-between gap-3"
+              >
+                <div>
+                  <div className="flex items-center justify-between gap-2 text-[11px] font-bold uppercase tracking-wider text-amber-600 dark:text-[#F5B800]">
+                    <span>{item.tag}</span>
+                    <span className="font-mono text-slate-700 dark:text-slate-300 normal-case">
+                      {item.price}
+                    </span>
+                  </div>
+                  <h3 className="text-base font-bold text-[var(--text-primary)] mt-1.5 group-hover:text-amber-600 dark:group-hover:text-[#F5B800] transition-colors">
+                    {item.title}
+                  </h3>
+                  <p className="text-xs text-[var(--text-secondary)] mt-1 leading-relaxed">
+                    {item.desc}
+                  </p>
+                </div>
+                <span className="inline-flex items-center gap-1 text-xs font-semibold text-slate-900 dark:text-white">
+                  Explore <ArrowRight className="w-3.5 h-3.5 text-[#F5B800]" />
+                </span>
+              </Link>
+            ))}
+          </div>
+        </Container>
+      </section>
+
+      {/* Interactive Technology Stack Proficiency Matrix */}
+      <TechStackMatrix />
 
       {/* Featured Projects Carousel & Case Study Grid */}
       <FeaturedProjects />

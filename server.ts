@@ -29,7 +29,7 @@ async function startServer() {
       origin === `https://${host}` ||
       origin === `http://${host}` ||
       /^https?:\/\/(?:localhost|127\.0\.0\.1)(?::\d+)?$/i.test(origin) ||
-      /^https:\/\/[a-z0-9-]+\.(?:sricoresolutions\.com|run\.app|web\.app|firebaseapp\.com)$/i.test(
+      /^https:\/\/[a-z0-9-]+\.(?:sricoresolutions\.com|vercel\.app|run\.app|web\.app|firebaseapp\.com)$/i.test(
         origin
       );
 

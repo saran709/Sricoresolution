@@ -199,6 +199,11 @@ export interface Project {
     dueDate?: string;
     status: 'pending' | 'in_progress' | 'completed';
   }>;
+  deliveryConfirmed?: boolean;
+  deliveryConfirmedAt?: any;
+  deliveryConfirmedBy?: string;
+  maintenanceSubscriptionId?: string;
+  maintenancePlanName?: string;
   documentationPath?: string;
   imageUrl?: string;
   portfolioVisibility?: boolean;
@@ -293,24 +298,63 @@ export interface InternshipApplication {
   updatedAt?: any;
 }
 
+export interface LeadCommunicationNote {
+  id: string;
+  channel: 'call' | 'email' | 'meeting' | 'whatsapp' | 'note';
+  summary: string;
+  authorId: string;
+  authorName?: string;
+  createdAt: string;
+}
+
 export interface Enquiry {
   id?: string;
   clientId?: string;
   firstName?: string;
   lastName?: string;
   company?: string;
+  phone?: string;
   serviceInterest?: string;
   projectDetails?: string;
   name?: string;
   email: string;
   subject?: string;
   message?: string;
+  quotationId?: string;
   quotationAmount?: number;
   quotationStatus?: 'pending' | 'sent' | 'approved' | 'revision_requested';
   quotationNotes?: string;
-  status: 'NEW' | 'CONTACTED' | 'QUALIFIED' | 'PROPOSAL' | 'NEGOTIATION' | 'APPROVED' | 'REJECTED' | 'CONVERTED';
+  estimatedValue?: number;
+  priority?: 'low' | 'medium' | 'high' | 'urgent';
+  assignedTo?: string;
+  assignedToName?: string;
+  nextFollowUpDate?: string;
+  lostReason?: string;
+  source?: string;
+  communications?: LeadCommunicationNote[];
+  referenceCode?: string;
+  serviceSlug?: string;
+  budgetRange?: string;
+  expectedDeliveryDate?: string;
+  attachmentUrl?: string;
+  referralCode?: string;
+  convertedProjectId?: string;
+  convertedAt?: any;
+  status:
+    | 'NEW'
+    | 'CONTACTED'
+    | 'QUALIFIED'
+    | 'QUOTATION_SENT'
+    | 'PROPOSAL'
+    | 'NEGOTIATION'
+    | 'APPROVED'
+    | 'WON'
+    | 'LOST'
+    | 'REJECTED'
+    | 'CONVERTED';
   enquiryType: 'commercial' | 'student' | 'research' | 'internship' | 'general';
   createdAt: any;
+  updatedAt?: any;
 }
 
 export interface Payment {
@@ -328,7 +372,22 @@ export interface Payment {
   status: 'PENDING' | 'INITIATED' | 'SUCCESS' | 'FAILED' | 'CANCELLED' | 'REFUNDED';
   verificationStatus?: 'pending' | 'verified' | 'failed';
   method?: string; // e.g. 'UPI_QR' or 'NEFT'
-  paymentType: 'advance' | 'milestone' | 'final' | 'internship_fee' | 'other';
+  invoiceId?: string;
+  subscriptionId?: string;
+  productOrderId?: string;
+  revenueStream?: RevenueStreamType;
+  paymentType:
+    | 'advance'
+    | 'milestone'
+    | 'final'
+    | 'internship_fee' // Deprecated legacy value (read-only backward compatibility; internships are strictly free)
+    | 'subscription'
+    | 'software_product'
+    | 'digital_product'
+    | 'maintenance_plan'
+    | 'training_fee'
+    | 'consultation'
+    | 'other';
   receiptUrl?: string;
   proofUrl?: string;
   proofFileName?: string;
@@ -353,6 +412,10 @@ export interface CompanySettings {
   email: string;
   taxId?: string;
   bankDetails?: string;
+  bankName?: string;
+  accountHolderName?: string;
+  accountNumber?: string;
+  ifscCode?: string;
   upiId?: string;
   upiName?: string;
   qrCodeUrl?: string;
@@ -376,7 +439,29 @@ export interface ActivityHistory {
   action: string;
   performedBy: string; // userId
   resourceId: string;
-  resourceType: 'project' | 'enquiry' | 'internship' | 'payment' | 'task' | 'ticket' | 'user' | 'system' | 'content';
+  resourceType:
+    | 'project'
+    | 'enquiry'
+    | 'internship'
+    | 'payment'
+    | 'task'
+    | 'ticket'
+    | 'user'
+    | 'system'
+    | 'content'
+    | 'quotation'
+    | 'invoice'
+    | 'expense'
+    | 'payroll'
+    | 'subscription'
+    | 'automation'
+    | 'resource'
+    | 'order'
+    | 'product'
+    | 'digital_product'
+    | 'training'
+    | 'consultation'
+    | 'partner';
   details: string;
   timestamp: any;
 }
@@ -562,6 +647,8 @@ export interface SupportRequest {
   projectName?: string;
   subject: string;
   category: 'technical' | 'billing' | 'deliverable' | 'account' | 'general';
+  requestScope?: 'maintenance_bug' | 'new_feature_quote' | 'general';
+  subscriptionId?: string;
   priority: 'low' | 'medium' | 'high';
   message: string;
   status: 'open' | 'in_progress' | 'resolved' | 'closed';
@@ -633,4 +720,523 @@ export interface AttendanceCorrection {
   adminNotes?: string;
   createdAt?: any;
 }
+
+// ---------------------------------------------------------------------------
+// Zero-Cost Business Automation, Finance, Recurring Revenue & Quota Models
+// ---------------------------------------------------------------------------
+
+export interface QuotationLineItem {
+  id: string;
+  description: string;
+  quantity: number;
+  unitPrice: number;
+  amount: number;
+}
+
+export interface Quotation {
+  id?: string;
+  quoteNumber: string;
+  enquiryId?: string;
+  projectId?: string;
+  clientId?: string;
+  clientName: string;
+  clientEmail?: string;
+  companyName?: string;
+  serviceCategory: string;
+  items: QuotationLineItem[];
+  subtotal: number;
+  taxPercent: number;
+  taxAmount: number;
+  totalAmount: number;
+  advancePercent: number;
+  currency: string;
+  validUntil: string;
+  status: 'draft' | 'sent' | 'approved' | 'revision_requested' | 'rejected' | 'expired';
+  clientDecisionNote?: string;
+  notes?: string;
+  createdBy: string;
+  createdAt?: any;
+  updatedAt?: any;
+}
+
+export interface Invoice {
+  id?: string;
+  invoiceNumber: string;
+  quotationId?: string;
+  projectId?: string;
+  projectName?: string;
+  subscriptionId?: string;
+  clientId?: string;
+  clientName: string;
+  clientEmail?: string;
+  billingType: 'advance' | 'milestone' | 'final' | 'subscription' | 'internship_fee' | 'other';
+  items: QuotationLineItem[];
+  subtotal: number;
+  taxPercent: number;
+  taxAmount: number;
+  totalAmount: number;
+  /** Strictly updated ONLY from admin-verified payments (`status === 'SUCCESS' && verificationStatus === 'verified'`). */
+  verifiedPaidAmount: number;
+  outstandingAmount: number;
+  currency: string;
+  issueDate: string;
+  dueDate: string;
+  status: 'draft' | 'issued' | 'partially_paid' | 'paid' | 'overdue' | 'cancelled';
+  notes?: string;
+  createdBy: string;
+  createdAt?: any;
+  updatedAt?: any;
+}
+
+export interface BusinessExpense {
+  id?: string;
+  title: string;
+  category:
+    | 'infrastructure'
+    | 'hardware_components'
+    | 'software_tools'
+    | 'vendor_service'
+    | 'office_operations'
+    | 'marketing'
+    | 'travel'
+    | 'other';
+  amount: number;
+  currency: string;
+  expenseDate: string;
+  projectId?: string;
+  projectName?: string;
+  vendorName?: string;
+  paymentMethod?: string;
+  receiptUrl?: string;
+  status: 'recorded' | 'approved' | 'reimbursed';
+  notes?: string;
+  recordedBy: string;
+  createdAt?: any;
+  updatedAt?: any;
+}
+
+export interface PayrollRecord {
+  id?: string;
+  userId: string;
+  userName: string;
+  userEmail?: string;
+  roleType: 'EMPLOYEE' | 'MENTOR' | 'INTERN_STUDENT';
+  recordType: 'salary' | 'stipend' | 'bonus' | 'reimbursement';
+  periodMonth: string; // YYYY-MM
+  baseAmount: number;
+  bonusAmount: number;
+  deductions: number;
+  netAmount: number;
+  currency: string;
+  status: 'pending_approval' | 'approved' | 'paid' | 'on_hold';
+  approvedBy?: string;
+  paidDate?: string;
+  transactionRef?: string;
+  notes?: string;
+  createdBy: string;
+  createdAt?: any;
+  updatedAt?: any;
+}
+
+export interface ServiceSubscription {
+  id?: string;
+  planName: string;
+  serviceType: 'maintenance' | 'cloud_hosting_support' | 'iot_monitoring' | 'ai_retainer' | 'software_support';
+  clientId?: string;
+  clientName: string;
+  clientEmail?: string;
+  projectId?: string;
+  projectName?: string;
+  billingCycle: 'monthly' | 'quarterly' | 'annual';
+  amount: number;
+  mrrEquivalent: number;
+  currency: string;
+  startDate: string;
+  renewalDate: string;
+  endDate?: string;
+  status: 'active' | 'expiring_soon' | 'overdue' | 'paused' | 'cancelled' | 'expired';
+  autoRemind: boolean;
+  lastReminderSentAt?: string;
+  notes?: string;
+  createdBy: string;
+  createdAt?: any;
+  updatedAt?: any;
+}
+
+export interface AutomationAlert {
+  id: string;
+  category: 'invoice' | 'subscription' | 'task' | 'lead' | 'quota' | 'hr';
+  severity: 'info' | 'warning' | 'critical';
+  title: string;
+  message: string;
+  targetPath: string;
+  entityId?: string;
+  dueDate?: string;
+}
+
+export interface AutomationLog {
+  id?: string;
+  ruleName: string;
+  triggerType: 'manual' | 'session_check' | 'github_action';
+  status: 'completed' | 'warning' | 'failed';
+  alertsGenerated: number;
+  summary: string;
+  metricsSnapshot?: Record<string, number>;
+  executedBy: string;
+  executedAt?: any;
+}
+
+export interface ResourceUsageSnapshot {
+  id?: string;
+  dateKey: string; // YYYY-MM-DD
+  firestoreReads: number;
+  firestoreWrites: number;
+  firestoreDeletes: number;
+  automationRuns: number;
+  estimatedStorageMB: number;
+  authUsersCount: number;
+  lowReadModeActive: boolean;
+  updatedBy?: string;
+  updatedAt?: any;
+}
+
+// ---------------------------------------------------------------------------
+// Multi-Revenue Software Business Platform Models (7 Independent Streams)
+// ---------------------------------------------------------------------------
+
+export type RevenueStreamType =
+  | 'custom_project'
+  | 'software_product'
+  | 'digital_product'
+  | 'maintenance_plan'
+  | 'training_program'
+  | 'consultation'
+  | 'referral';
+
+export type ProductOrderType =
+  | 'custom_project'
+  | 'software_product'
+  | 'digital_product'
+  | 'maintenance_plan'
+  | 'training_program'
+  | 'consultation';
+
+export type ProductOrderStatus =
+  | 'pending_payment'
+  | 'payment_submitted'
+  | 'under_review'
+  | 'verified'
+  | 'rejected'
+  | 'refunded';
+
+export interface SoftwareServiceCatalogItem {
+  slug: string;
+  title: string;
+  shortTitle: string;
+  category:
+    | 'Web & Commerce'
+    | 'Business Systems'
+    | 'Mobile & Cloud'
+    | 'Automation & APIs';
+  tagline: string;
+  description: string;
+  startingPriceInr: number;
+  typicalTimeline: string;
+  idealFor: string;
+  deliverables: string[];
+  techStack: string[];
+  workflowSteps: string[];
+  faq: Array<{ question: string; answer: string }>;
+}
+
+export interface SoftwareProduct {
+  id?: string;
+  slug: string;
+  name: string;
+  tagline: string;
+  category:
+    | 'Inventory & Billing'
+    | 'Education & Campus'
+    | 'HR & Workforce'
+    | 'CRM & Bookings'
+    | 'Retail & POS'
+    | 'Custom SaaS';
+  description: string;
+  features: string[];
+  techStack: string[];
+  pricingModel: 'subscription' | 'one_time' | 'hybrid';
+  monthlyPriceInr?: number;
+  annualPriceInr?: number;
+  oneTimePriceInr?: number;
+  setupFeeInr?: number;
+  demoUrl?: string;
+  documentationSummary?: string;
+  deploymentType: 'Hosted SaaS' | 'Self-Hosted Deployment' | 'Hybrid';
+  status: 'active' | 'coming_soon' | 'archived';
+  featured?: boolean;
+  createdAt?: any;
+  updatedAt?: any;
+}
+
+/** Public catalog record — MUST NEVER contain private download URLs or secrets. */
+export interface DigitalProduct {
+  id?: string;
+  slug: string;
+  title: string;
+  tagline: string;
+  category:
+    | 'Website Templates'
+    | 'Admin Dashboards'
+    | 'Full-Stack Kits'
+    | 'API Boilerplates'
+    | 'UI Component Kits'
+    | 'Automation Scripts';
+  description: string;
+  priceInr: number;
+  version: string;
+  licenseType: 'Single Project Commercial License' | 'Multi-Project Agency License' | 'Personal & Learning License';
+  includedItems: string[];
+  techStack: string[];
+  previewUrl?: string;
+  changelogSummary?: string;
+  status: 'active' | 'draft' | 'archived';
+  featured?: boolean;
+  createdAt?: any;
+  updatedAt?: any;
+}
+
+/** ADMIN-only private delivery instructions/URLs for Digital Products. */
+export interface DigitalProductSecret {
+  id?: string; // matches digital_products/{productId}
+  productId: string;
+  deliveryUrl: string;
+  accessInstructions: string;
+  version: string;
+  licenseNotes?: string;
+  updatedBy: string;
+  updatedAt?: any;
+}
+
+/** Buyer-only + ADMIN unlocked entitlement created strictly on verified payment. */
+export interface DigitalEntitlement {
+  id?: string;
+  userId: string;
+  userEmail?: string;
+  userName?: string;
+  productId: string;
+  productSlug: string;
+  productTitle: string;
+  orderId: string;
+  orderNumber: string;
+  licenseKey: string;
+  licenseType: string;
+  version: string;
+  deliveryUrl: string;
+  accessInstructions: string;
+  downloadCount: number;
+  status: 'active' | 'revoked';
+  grantedBy: string;
+  grantedAt?: any;
+  lastDownloadedAt?: any;
+  updatedAt?: any;
+}
+
+export interface MaintenancePlan {
+  id?: string;
+  slug: string;
+  name: string;
+  tier: 'basic' | 'standard' | 'premium';
+  tagline: string;
+  monthlyPriceInr: number;
+  annualPriceInr: number;
+  responseSlaHours: number;
+  monthlySupportHours: number;
+  features: string[];
+  exclusions: string[];
+  recommended?: boolean;
+  status: 'active' | 'archived';
+  updatedAt?: any;
+}
+
+/** Optional paid skills training — strictly separated from FREE internships. */
+export interface TrainingProgram {
+  id?: string;
+  slug: string;
+  title: string;
+  tagline: string;
+  category:
+    | 'Full-Stack Engineering'
+    | 'Backend & Firebase'
+    | 'Mobile Development'
+    | 'UI/UX & Frontend'
+    | 'Embedded & AI';
+  level: 'Beginner' | 'Intermediate' | 'Advanced';
+  durationWeeks: number;
+  scheduleFormat: string;
+  priceInr: number;
+  description: string;
+  syllabus: Array<{ week: string; topic: string; outcome: string }>;
+  deliverables: string[];
+  prerequisites: string;
+  seatsTotal?: number;
+  isPaidTrainingOnly: true; // Explicit student-protection marker: never an internship
+  status: 'active' | 'upcoming' | 'archived';
+  featured?: boolean;
+  createdAt?: any;
+  updatedAt?: any;
+}
+
+export interface TrainingEnrolment {
+  id?: string;
+  userId: string;
+  userName: string;
+  userEmail: string;
+  programId: string;
+  programSlug: string;
+  programTitle: string;
+  orderId: string;
+  orderNumber: string;
+  status: 'active' | 'completed' | 'revoked';
+  completedModules: string[];
+  progressPercent: number;
+  certificateCode?: string;
+  certificateIssuedAt?: any;
+  accessNotes?: string;
+  grantedBy: string;
+  createdAt?: any;
+  updatedAt?: any;
+}
+
+export interface ConsultationService {
+  id?: string;
+  slug: string;
+  title: string;
+  tagline: string;
+  durationMinutes: number;
+  priceInr: number;
+  description: string;
+  deliverables: string[];
+  idealFor: string;
+  availableSlots: string[];
+  status: 'active' | 'archived';
+}
+
+export interface ConsultationBooking {
+  id?: string;
+  bookingNumber: string;
+  userId: string;
+  userName: string;
+  userEmail: string;
+  serviceId: string;
+  serviceTitle: string;
+  orderId?: string;
+  orderNumber?: string;
+  preferredDate: string;
+  preferredSlot: string;
+  topicSummary: string;
+  preparationNotes?: string;
+  amountInr: number;
+  status: 'pending_payment' | 'confirmed' | 'completed' | 'cancelled' | 'rescheduled';
+  meetingLink?: string;
+  writtenSummary?: string;
+  adminNotes?: string;
+  createdAt?: any;
+  updatedAt?: any;
+}
+
+export interface ProductOrder {
+  id?: string;
+  orderNumber: string; // e.g. SCS-ORD-2026-0001
+  userId: string;
+  userName: string;
+  userEmail: string;
+  orderType: ProductOrderType;
+  itemId: string;
+  itemSlug?: string;
+  itemName: string;
+  billingCycle?: 'one_time' | 'monthly' | 'quarterly' | 'annual';
+  amount: number;
+  currency: string;
+  status: ProductOrderStatus;
+  paymentMethod: 'UPI_QR' | 'BANK_TRANSFER';
+  transactionRef?: string;
+  proofUrl?: string;
+  payerNotes?: string;
+  referralCode?: string;
+  linkedPaymentId?: string;
+  linkedEntitlementId?: string;
+  linkedSubscriptionId?: string;
+  linkedEnrolmentId?: string;
+  linkedBookingId?: string;
+  linkedProjectId?: string;
+  linkedInvoiceId?: string;
+  metadata?: Record<string, string>;
+  verifiedBy?: string;
+  verifiedAt?: any;
+  rejectionReason?: string;
+  refundReason?: string;
+  submittedAt?: any;
+  createdAt?: any;
+  updatedAt?: any;
+}
+
+export interface ReferralPartner {
+  id?: string;
+  userId: string;
+  partnerName: string;
+  partnerEmail: string;
+  organization?: string;
+  referralCode: string; // e.g. SCS-PARTNER-AB12
+  commissionRatePercent: number; // default 10%
+  upiOrPayoutDetails?: string;
+  promotionChannels?: string;
+  status: 'pending' | 'approved' | 'suspended';
+  totalReferrals: number;
+  verifiedSalesAmount: number;
+  totalCommissionEarned: number;
+  totalCommissionPaid: number;
+  approvedBy?: string;
+  approvedAt?: any;
+  createdAt?: any;
+  updatedAt?: any;
+}
+
+export interface ReferralTransaction {
+  id?: string;
+  partnerId: string;
+  partnerUserId: string;
+  referralCode: string;
+  orderId: string;
+  orderNumber: string;
+  buyerUserId: string;
+  buyerName: string;
+  orderType: ProductOrderType;
+  orderAmount: number;
+  commissionRatePercent: number;
+  commissionAmount: number;
+  status: 'eligible' | 'approved' | 'paid' | 'voided';
+  createdBy: string;
+  createdAt?: any;
+  updatedAt?: any;
+}
+
+export interface CommissionRecord {
+  id?: string;
+  partnerId: string;
+  partnerUserId: string;
+  partnerName: string;
+  amount: number;
+  currency: string;
+  transactionIds: string[];
+  payoutMethod: 'UPI' | 'BANK_TRANSFER';
+  payoutReference?: string;
+  status: 'pending' | 'paid' | 'cancelled';
+  notes?: string;
+  processedBy: string;
+  paidAt?: any;
+  createdAt?: any;
+  updatedAt?: any;
+}
+
+
 

@@ -1,4 +1,10 @@
-import { isRouteEligibleForAds, STRICTLY_EXCLUDED_PATTERNS, ELIGIBLE_CONTENT_ROUTES } from '../src/lib/adEligibility';
+import {
+  isRouteEligibleForAds,
+  isPublicAdPage,
+  isDashboardOrPrivateRoute,
+  STRICTLY_EXCLUDED_PATTERNS,
+  ELIGIBLE_CONTENT_ROUTES,
+} from '../src/lib/adEligibility';
 import * as fs from 'fs';
 import * as path from 'path';
 
@@ -59,11 +65,38 @@ for (const route of eligibleRoutes) {
   assert(eligible, `Substantive content route '${route}' must be ELIGIBLE for Google Ads`);
 }
 
+const dashboardRoutes = [
+  '/dashboard',
+  '/dashboard/client',
+  '/dashboard/employee',
+  '/dashboard/mentor',
+  '/dashboard/student',
+  '/dashboard/intern',
+  '/dashboard/my-projects',
+  '/admin',
+  '/admin/permissions',
+  '/admin/settings',
+  '/admin/users',
+  '/login',
+  '/register',
+];
+
+for (const route of dashboardRoutes) {
+  assert(isDashboardOrPrivateRoute(route), `Route '${route}' must be classified as dashboard/private`);
+  assert(!isPublicAdPage(route), `Dashboard/private route '${route}' must NEVER load public ads`);
+}
+
+for (const route of ['/', '/about', '/projects', '/projects/quality-inspection', '/services', '/careers', '/internships']) {
+  assert(isPublicAdPage(route), `Public page '${route}' must be eligible for public-page ads`);
+}
+
 console.log('\n=== [2] TESTING INDEX.HTML CLEANLINESS & ADSENSE TAGS ===');
 const indexHtml = fs.readFileSync(path.join(process.cwd(), 'index.html'), 'utf8');
 
 assert(!indexHtml.includes('monetag'), 'index.html must NOT contain Monetag meta or scripts');
 assert(!indexHtml.includes('quge5.com'), 'index.html must NOT contain intrusive 3rd-party ad scripts');
+assert(!indexHtml.includes('afders.org'), 'index.html must NOT globally load afders.org on dashboard routes');
+assert(!indexHtml.includes('bicea.org'), 'index.html must NOT globally load bicea.org on dashboard routes');
 assert(indexHtml.includes('ca-pub-5684687588450520'), 'index.html must contain Google AdSense account ID');
 assert(indexHtml.includes('adsbygoogle.js'), 'index.html must include official Google AdSense script');
 

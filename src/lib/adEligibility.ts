@@ -67,7 +67,7 @@ export const ELIGIBLE_CONTENT_ROUTES: AdPolicyRouteConfig[] = [
 // Absolute exclusions: screens without publisher content, private dashboards, or transactional screens
 export const STRICTLY_EXCLUDED_PATTERNS: RegExp[] = [
   /^\/admin(\/.*)?$/,            // All admin panels
-  /^\/dashboard(\/.*)?$/,        // All private user/client/intern dashboards
+  /^\/dashboard(\/.*)?$/,        // All private user/client/intern/employee/mentor dashboards
   /^\/login\/?$/,                // Authentication screens
   /^\/register\/?$/,
   /^\/verify-email\/?$/,
@@ -84,14 +84,68 @@ export const STRICTLY_EXCLUDED_PATTERNS: RegExp[] = [
   /^\/profile(\/.*)?$/
 ];
 
+// Private dashboard, admin, and authentication routes where ZERO ads or third-party ad scripts may ever run
+export const DASHBOARD_OR_PRIVATE_PATTERNS: RegExp[] = [
+  /^\/admin(\/.*)?$/,
+  /^\/dashboard(\/.*)?$/,
+  /^\/login\/?$/,
+  /^\/register\/?$/,
+  /^\/verify-email\/?$/,
+  /^\/setup\/?$/,
+  /^\/forgot-password\/?$/,
+  /^\/unauthorized\/?$/,
+  /^\/notifications\/?$/,
+  /^\/profile(\/.*)?$/,
+];
+
+// Public marketing & content pages allowed to load public-page ad scripts
+export const PUBLIC_AD_PAGE_PATTERNS: RegExp[] = [
+  /^\/$/,
+  /^\/about\/?$/,
+  /^\/services\/?$/,
+  /^\/services\/research\/?$/,
+  /^\/solutions\/software\/?$/,
+  /^\/solutions\/hardware\/?$/,
+  /^\/solutions\/ai-ml\/?$/,
+  /^\/internships\/?$/,
+  /^\/projects\/?$/,
+  /^\/projects\/[a-zA-Z0-9_-]+$/,
+  /^\/careers?\/?$/,
+];
+
+function normalizeAdPathname(pathname: string): string {
+  if (!pathname) return '';
+  return pathname.length > 1 && pathname.endsWith('/') ? pathname.slice(0, -1) : pathname;
+}
+
+/**
+ * Returns true if the path belongs to ANY user dashboard, admin console, profile, or auth flow.
+ */
+export function isDashboardOrPrivateRoute(pathname: string): boolean {
+  const normalized = normalizeAdPathname(pathname);
+  if (!normalized) return false;
+  return DASHBOARD_OR_PRIVATE_PATTERNS.some((pattern) => pattern.test(normalized));
+}
+
+/**
+ * Checks whether the current path is a public website page eligible for public-page ads.
+ * Strictly returns false on ALL user dashboards, admin pages, auth pages, forms, and legal pages.
+ */
+export function isPublicAdPage(pathname: string): boolean {
+  const normalized = normalizeAdPathname(pathname);
+  if (!normalized) return false;
+  if (STRICTLY_EXCLUDED_PATTERNS.some((pattern) => pattern.test(normalized))) {
+    return false;
+  }
+  return PUBLIC_AD_PAGE_PATTERNS.some((pattern) => pattern.test(normalized));
+}
+
 /**
  * Checks whether the current path is allowed to request or render Google AdSense ad units.
  */
 export function isRouteEligibleForAds(pathname: string): boolean {
-  if (!pathname) return false;
-  
-  // Normalize pathname: remove trailing slash except for root
-  const normalized = pathname.length > 1 && pathname.endsWith('/') ? pathname.slice(0, -1) : pathname;
+  const normalized = normalizeAdPathname(pathname);
+  if (!normalized) return false;
 
   // 1. Immediately reject if matched by any exclusion pattern
   for (const pattern of STRICTLY_EXCLUDED_PATTERNS) {
