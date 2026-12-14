@@ -6,7 +6,11 @@ import {
 } from 'firebase/auth';
 import { doc, getDoc, serverTimestamp, setDoc } from 'firebase/firestore';
 import { auth, db, googleProvider } from './firebase';
-import { computeVerificationExpiresAt } from './verificationService';
+import {
+  completeInactivityVerification,
+  computeVerificationExpiresAt,
+  consumePendingInactivityReauth,
+} from './verificationService';
 
 const PENDING_GOOGLE_SIGNUP_ROLE_KEY = 'sricore_pending_google_role';
 
@@ -53,7 +57,11 @@ export async function ensureGoogleUserDocument(
           status: isVerified ? 'active' : 'pending_verification',
           emailVerified: isVerified,
           ...(isVerified
-            ? { verifiedAt: serverTimestamp() }
+            ? {
+                verifiedAt: serverTimestamp(),
+                lastLoginAt: serverTimestamp(),
+                lastReverifiedAt: serverTimestamp(),
+              }
             : { verificationExpiresAt: computeVerificationExpiresAt() }),
         },
         { merge: true }
@@ -185,7 +193,12 @@ export async function resolveGoogleRedirectResult(): Promise<UserCredential | nu
   try {
     const result = await getRedirectResult(auth);
     if (result?.user) {
-      await ensureGoogleUserDocument(result.user);
+      const pendingInactivity = consumePendingInactivityReauth();
+      if (pendingInactivity === 'google') {
+        await completeInactivityVerification(result.user, 'google_reauth');
+      } else {
+        await ensureGoogleUserDocument(result.user);
+      }
       return result;
     }
   } catch (err) {

@@ -14,7 +14,10 @@ import { logActivity } from '../lib/activityLogger';
 import {
   computeVerificationExpiresAt,
   deleteExpiredUnverifiedCurrentUser,
+  getInactivityDaysElapsed,
+  getLastLoginTimestampMs,
   getVerificationExpiresAtMs,
+  isInactivityVerificationRequired,
   isUnverifiedAccountExpired,
   verifyAndActivateAccount,
 } from '../lib/verificationService';
@@ -32,6 +35,9 @@ export interface UserProfile {
   emailVerified?: boolean;
   verificationExpiresAt?: any;
   verifiedAt?: any;
+  lastLoginAt?: any;
+  lastReverifiedAt?: any;
+  inactivityVerificationMethod?: string;
   permissionOverrides?: Record<string, boolean>;
   limitOverrides?: Record<string, any>;
   [key: string]: any;
@@ -45,6 +51,9 @@ interface AuthContextType {
   isAdmin: boolean;
   isEmailVerified: boolean;
   isAccountActivated: boolean;
+  requiresInactivityVerification: boolean;
+  inactivityDaysElapsed: number;
+  lastLoginAtMs: number | null;
   refreshProfile: () => Promise<void>;
 }
 
@@ -56,6 +65,9 @@ const AuthContext = createContext<AuthContextType>({
   isAdmin: false,
   isEmailVerified: false,
   isAccountActivated: false,
+  requiresInactivityVerification: false,
+  inactivityDaysElapsed: 0,
+  lastLoginAtMs: null,
   refreshProfile: async () => {},
 });
 
@@ -280,7 +292,9 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
       if (rawData) {
         const profileData = hydrateProfile(user, rawData);
-        syncSessionSideEffects(user, profileData);
+        if (!isInactivityVerificationRequired(rawData, user)) {
+          syncSessionSideEffects(user, profileData);
+        }
         return;
       }
 
@@ -313,7 +327,13 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
             ...fallbackRaw,
             createdAt: serverTimestamp(),
             updatedAt: serverTimestamp(),
-            ...(isTrustedVerified ? { verifiedAt: serverTimestamp() } : {}),
+            ...(isTrustedVerified
+              ? {
+                  verifiedAt: serverTimestamp(),
+                  lastLoginAt: serverTimestamp(),
+                  lastReverifiedAt: serverTimestamp(),
+                }
+              : {}),
           },
           { merge: true }
         );
@@ -332,8 +352,15 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     try {
       const snap = await getDoc(doc(db, 'users', user.uid));
       if (snap.exists()) {
-        const profileData = hydrateProfile(user, snap.data());
-        syncSessionSideEffects(user, profileData);
+        const raw = snap.data();
+        const profileData = hydrateProfile(user, raw);
+        if (
+          profileData.isActive !== false &&
+          profileData.status !== 'pending_verification' &&
+          !isInactivityVerificationRequired(raw, user)
+        ) {
+          syncSessionSideEffects(user, profileData);
+        }
       } else {
         await resolveMissingProfile(user);
       }
@@ -420,10 +447,12 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         }
 
         const profileData = hydrateProfile(user, rawData);
+        const needsInactivityVerify = isInactivityVerificationRequired(rawData, user);
         settled = true;
         clearSafetyTimer();
         if (
           !initialized &&
+          !needsInactivityVerify &&
           profileData.isActive !== false &&
           profileData.status !== 'pending_verification'
         ) {
@@ -540,6 +569,21 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     );
   }, [currentUser, userProfile?.status, userProfile?.isActive, userProfile?.emailVerified]);
 
+  const lastLoginAtMs = useMemo(
+    () => getLastLoginTimestampMs(userProfile, currentUser),
+    [userProfile, currentUser]
+  );
+
+  const requiresInactivityVerification = useMemo(() => {
+    if (!currentUser || !userProfile) return false;
+    return isInactivityVerificationRequired(userProfile, currentUser);
+  }, [currentUser, userProfile]);
+
+  const inactivityDaysElapsed = useMemo(() => {
+    if (!currentUser || !userProfile) return 0;
+    return getInactivityDaysElapsed(userProfile, currentUser);
+  }, [currentUser, userProfile]);
+
   const isAccountActivated = useMemo(
     () =>
       Boolean(
@@ -548,9 +592,10 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
           userProfile.isActive !== false &&
           userProfile.status !== 'pending_verification' &&
           userProfile.status !== 'suspended' &&
-          isEmailVerified
+          isEmailVerified &&
+          !requiresInactivityVerification
       ),
-    [currentUser, userProfile, isEmailVerified]
+    [currentUser, userProfile, isEmailVerified, requiresInactivityVerification]
   );
 
   const isAdmin = useMemo(
@@ -564,7 +609,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   // Schedule automatic deletion at the exact 12-hour deadline if an unverified user remains signed in
   useEffect(() => {
-    if (!currentUser || isAccountActivated) return;
+    if (!currentUser || isAccountActivated || requiresInactivityVerification) return;
     if (
       userProfile?.status !== 'pending_verification' &&
       userProfile?.emailVerified !== false
@@ -590,7 +635,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     }, remainingMs);
 
     return () => window.clearTimeout(timer);
-  }, [currentUser, userProfile, isAccountActivated]);
+  }, [currentUser, userProfile, isAccountActivated, requiresInactivityVerification]);
 
   const value = useMemo<AuthContextType>(
     () => ({
@@ -601,6 +646,9 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       isAdmin,
       isEmailVerified,
       isAccountActivated,
+      requiresInactivityVerification,
+      inactivityDaysElapsed,
+      lastLoginAtMs,
       refreshProfile,
     }),
     [
@@ -611,6 +659,9 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       isAdmin,
       isEmailVerified,
       isAccountActivated,
+      requiresInactivityVerification,
+      inactivityDaysElapsed,
+      lastLoginAtMs,
       refreshProfile,
     ]
   );

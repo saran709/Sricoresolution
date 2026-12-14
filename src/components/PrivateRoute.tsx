@@ -28,6 +28,7 @@ export const PrivateRoute: React.FC<PrivateRouteProps> = ({
     profileLoading,
     isEmailVerified,
     isAccountActivated,
+    requiresInactivityVerification,
   } = useAuth();
   const { suspended, expired, limits } = useRBAC();
   const location = useLocation();
@@ -73,9 +74,10 @@ export const PrivateRoute: React.FC<PrivateRouteProps> = ({
     return <Navigate to={redirectTo} state={{ from: location }} replace />;
   }
 
-  // Block all workspace features until email verification completes and account is active
+  // Block all workspace features until email verification & 5-day inactivity check complete
   if (
     !isEmailVerified ||
+    requiresInactivityVerification ||
     userProfile?.status === 'pending_verification' ||
     (userProfile?.emailVerified === false && !currentUser.emailVerified)
   ) {

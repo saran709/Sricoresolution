@@ -33,6 +33,21 @@
           "format": "date-time",
           "description": "Timestamp when email verification succeeded and account became active"
         },
+        "lastLoginAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of the user's most recent verified login session"
+        },
+        "lastReverifiedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the user last completed 5-day inactivity identity verification"
+        },
+        "inactivityVerificationMethod": {
+          "type": "string",
+          "enum": ["google_reauth", "password_reauth"],
+          "description": "Provider method used to satisfy the 5-day inactivity verification check"
+        },
         "status": {
           "type": "string",
           "enum": ["active", "pending_verification", "suspended", "inactive"]

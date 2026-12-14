@@ -464,10 +464,22 @@ async function resolveAuthoritativeUserContext(
     (userDoc?.emailVerified === false && !emailVerified) ||
     (!userDoc && !emailVerified);
 
+  const lastLoginRaw = userDoc?.lastLoginAt;
+  const lastLoginMs =
+    typeof lastLoginRaw === 'string'
+      ? Date.parse(lastLoginRaw)
+      : typeof lastLoginRaw === 'number'
+        ? lastLoginRaw
+        : NaN;
+  const FIVE_DAYS_MS = 5 * 24 * 60 * 60 * 1000;
+  const isInactiveOverFiveDays =
+    Number.isFinite(lastLoginMs) && Date.now() - lastLoginMs > FIVE_DAYS_MS;
+
   const isActive =
     userDoc?.isActive !== false &&
     String(userDoc?.status || 'active').toLowerCase() !== 'suspended' &&
-    !isPendingVerification;
+    !isPendingVerification &&
+    !isInactiveOverFiveDays;
 
   const configRolePerms = (
     (rbacConfigDoc?.rolePermissions as Record<string, Record<string, boolean>> | undefined)?.[

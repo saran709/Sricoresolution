@@ -119,7 +119,7 @@ export function preloadPublicRoute(href: string) {
 export const Navbar = React.memo(function Navbar() {
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const location = useLocation();
-  const { currentUser, userProfile, isAdmin, isAccountActivated } = useAuth();
+  const { currentUser, userProfile, isAdmin, isAccountActivated, requiresInactivityVerification } = useAuth();
   const { settings } = useWebsiteSettings();
 
   // Hide public Navbar on Admin and User Dashboard Portal routes where workspace layouts manage their own header
@@ -345,7 +345,7 @@ export const Navbar = React.memo(function Navbar() {
                     to="/verify-email"
                     className="inline-flex items-center justify-center gap-2 px-4 py-2 text-xs font-bold uppercase tracking-wider rounded-md bg-[var(--accent-yellow)] hover:bg-[var(--accent-hover)] text-[var(--accent-text)] shadow-xs transition-colors whitespace-nowrap"
                   >
-                    Verify Email
+                    {requiresInactivityVerification ? 'Verify Account' : 'Verify Email'}
                   </Link>
                 )
               ) : (
@@ -462,7 +462,9 @@ export const Navbar = React.memo(function Navbar() {
                       onClick={closeMobileMenu}
                       className="block w-full text-center px-4 py-2.5 rounded-md bg-[var(--accent-yellow)] hover:bg-[var(--accent-hover)] text-[var(--accent-text)] text-sm font-bold uppercase tracking-wider"
                     >
-                      Verify Email to Activate
+                      {requiresInactivityVerification
+                        ? 'Verify Account to Continue'
+                        : 'Verify Email to Activate'}
                     </Link>
                   )
                 ) : (

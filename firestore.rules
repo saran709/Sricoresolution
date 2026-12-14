@@ -59,14 +59,36 @@ service cloud.firestore {
       return get(/databases/$(database)/documents/users/$(request.auth.uid)).data;
     }
 
-    // Verify account is active, verified (for new pending accounts), and not suspended
+    // 5-day inactivity check: any user (Google or Email/Password) whose lastLoginAt
+    // is more than 5 days old must complete fresh Firebase Auth re-authentication.
+    function isInactivityVerificationRequiredForData(userData) {
+      return ('lastLoginAt' in userData) &&
+        userData.lastLoginAt is timestamp &&
+        request.time > userData.lastLoginAt + duration.value(5, 'd');
+    }
+
+    function isUserInactiveOverFiveDays() {
+      return hasUserDoc() && isInactivityVerificationRequiredForData(getUserData());
+    }
+
+    // Cryptographically verifies that the user actively re-authenticated within the last 10 minutes
+    function hasRecentReauth() {
+      return isAuthenticated() &&
+        ('auth_time' in request.auth.token) &&
+        request.auth.token.auth_time is int &&
+        (request.time.toMillis() - (request.auth.token.auth_time * 1000)) <= 600000;
+    }
+
+    // Verify account is active, verified (for new pending accounts), not suspended,
+    // and not past the 5-day inactivity re-verification threshold
     function isAccountActive() {
       return isAuthenticated() && (
         !hasUserDoc() || (
           getUserData().get('isActive', true) != false &&
           getUserData().get('status', 'active') != 'suspended' &&
           getUserData().get('status', 'active') != 'pending_verification' &&
-          (getUserData().get('emailVerified', true) != false || isVerifiedEmail())
+          (getUserData().get('emailVerified', true) != false || isVerifiedEmail()) &&
+          !isInactivityVerificationRequiredForData(getUserData())
         )
       );
     }
@@ -98,14 +120,15 @@ service cloud.firestore {
         request.auth.token.email.lower() == 'saranramesh709@gmail.com';
     }
 
-    // 1. ADMIN Role Validator (requires verified email for bootstrap admin)
+    // 1. ADMIN Role Validator (requires verified email for bootstrap admin and active 5-day login window)
     function isAdmin() {
-      return isAuthenticated() && (
-        request.auth.token.get('admin', false) == true ||
-        hasTokenRole(['ADMIN', 'ADMINISTRATOR', 'admin', 'administrator']) ||
-        isVerifiedBootstrapAdmin() ||
-        hasProfileRole(['ADMIN', 'ADMINISTRATOR', 'admin', 'administrator'])
-      );
+      return isAuthenticated() &&
+        !isUserInactiveOverFiveDays() && (
+          request.auth.token.get('admin', false) == true ||
+          hasTokenRole(['ADMIN', 'ADMINISTRATOR', 'admin', 'administrator']) ||
+          isVerifiedBootstrapAdmin() ||
+          hasProfileRole(['ADMIN', 'ADMINISTRATOR', 'admin', 'administrator'])
+        );
     }
 
     // 2. CLIENT Role Validator
@@ -236,8 +259,10 @@ service cloud.firestore {
         !('stipend' in incoming())
       );
 
-      // Owners may activate their own pending_verification account ONLY after verifying their email
-      // before the 12-hour verificationExpiresAt deadline; active verified owners may edit safe metadata.
+      // Owners may:
+      // 1) Activate their own pending_verification account ONLY after verifying email before the 12-hour deadline;
+      // 2) Complete 5-day inactivity re-verification ONLY after a fresh Firebase Auth re-authentication (auth_time <= 10m);
+      // 3) Edit safe profile metadata while their account is active and within the 5-day window.
       allow update: if isAdmin() || (
         isValidId(userId) &&
         isOwner(userId) &&
@@ -246,7 +271,8 @@ service cloud.firestore {
         existing().get('isActive', false) == false &&
         (!('verificationExpiresAt' in existing()) || existing().verificationExpiresAt > request.time) &&
         incoming().diff(existing()).affectedKeys().hasOnly([
-          'isActive', 'status', 'emailVerified', 'verifiedAt', 'updatedAt', 'verificationExpiresAt'
+          'isActive', 'status', 'emailVerified', 'verifiedAt', 'updatedAt',
+          'verificationExpiresAt', 'lastLoginAt', 'lastReverifiedAt'
         ]) &&
         !('verificationExpiresAt' in incoming()) &&
         incoming().get('isActive', false) == true &&
@@ -255,14 +281,31 @@ service cloud.firestore {
       ) || (
         isValidId(userId) &&
         isOwner(userId) &&
+        isInactivityVerificationRequiredForData(existing()) &&
+        hasRecentReauth() &&
+        existing().get('isActive', true) != false &&
+        existing().get('status', 'active') != 'suspended' &&
+        existing().get('status', 'active') != 'pending_verification' &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'lastLoginAt', 'lastReverifiedAt', 'inactivityVerificationMethod', 'updatedAt'
+        ]) &&
+        incoming().lastLoginAt == request.time &&
+        incoming().lastReverifiedAt == request.time &&
+        incoming().updatedAt == request.time &&
+        incoming().get('inactivityVerificationMethod', '') in ['google_reauth', 'password_reauth']
+      ) || (
+        isValidId(userId) &&
+        isOwner(userId) &&
         isAccountActive() &&
         incoming().diff(existing()).affectedKeys().hasOnly([
           'firstName', 'lastName', 'phone', 'photoUrl', 'bannerUrl',
-          'lastLoginAt', 'updatedAt', 'bio', 'skills',
+          'lastLoginAt', 'lastReverifiedAt', 'inactivityVerificationMethod', 'updatedAt', 'bio', 'skills',
           'designation', 'organization', 'department', 'industry', 'companyName',
           'publicProfileSlug', 'publicProfileEnabled',
           'githubUrl', 'linkedinUrl', 'portfolioUrl', 'company', 'address'
-        ])
+        ]) &&
+        (!('inactivityVerificationMethod' in incoming()) ||
+          incoming().inactivityVerificationMethod in ['google_reauth', 'password_reauth'])
       );
 
       // ADMIN can delete any user; an unverified pending_verification owner can clean up their expired/unverified record.

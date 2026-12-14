@@ -11,6 +11,7 @@ import {
 import { useAuth } from '../../contexts/AuthContext';
 import {
   deleteExpiredUnverifiedCurrentUser,
+  isInactivityVerificationRequired,
   isProfilePendingVerification,
   isUnverifiedAccountExpired,
   verifyAndActivateAccount,
@@ -36,7 +37,7 @@ export default function Login() {
   useEffect(() => {
     if (!authLoading && !profileLoading && currentUser) {
       if (!isAccountActivated) {
-        navigate('/verify-email', { replace: true });
+        navigate('/verify-email', { state: { from: location.state?.from }, replace: true });
         return;
       }
       const target = location.state?.from?.pathname || (isAdmin ? '/admin' : '/dashboard');
@@ -83,8 +84,20 @@ export default function Login() {
       setError('');
       setShowRedirectFallback(false);
       setLoading(true);
-      const { redirecting } = await signInPromise;
+      const { credential, redirecting } = await signInPromise;
       if (!redirecting) {
+        if (credential?.user) {
+          try {
+            const snap = await getDoc(doc(db, 'users', credential.user.uid));
+            const profileData = snap.exists() ? snap.data() : null;
+            if (isInactivityVerificationRequired(profileData, credential.user)) {
+              navigate('/verify-email', { state: { from: location.state?.from }, replace: true });
+              return;
+            }
+          } catch {
+            // Fall through and let AuthContext / PrivateRoute enforce verification
+          }
+        }
         navigate(from, { replace: true });
       }
     } catch (err: any) {
@@ -173,6 +186,11 @@ export default function Login() {
         } catch {
           // Allow AuthContext to retry activation in the background
         }
+      }
+
+      if (isInactivityVerificationRequired(profileData, user)) {
+        navigate('/verify-email', { state: { from: location.state?.from }, replace: true });
+        return;
       }
 
       navigate(from, { replace: true });

@@ -1,7 +1,12 @@
 import {
+  EmailAuthProvider,
+  GoogleAuthProvider,
   User as FirebaseUser,
   applyActionCode,
   deleteUser,
+  reauthenticateWithCredential,
+  reauthenticateWithPopup,
+  reauthenticateWithRedirect,
   sendEmailVerification,
   signOut,
 } from 'firebase/auth';
@@ -26,6 +31,14 @@ import { logActivity } from './activityLogger';
 
 export const VERIFICATION_WINDOW_HOURS = 12;
 export const VERIFICATION_WINDOW_MS = VERIFICATION_WINDOW_HOURS * 60 * 60 * 1000;
+
+export const INACTIVITY_VERIFICATION_DAYS = 5;
+export const INACTIVITY_VERIFICATION_MS =
+  INACTIVITY_VERIFICATION_DAYS * 24 * 60 * 60 * 1000;
+
+export const PENDING_INACTIVITY_REAUTH_KEY = 'sricore_pending_inactivity_reauth';
+
+export type InactivityVerificationMethod = 'google_reauth' | 'password_reauth';
 
 export function computeVerificationExpiresAt(fromMs = Date.now()): Timestamp {
   return Timestamp.fromMillis(fromMs + VERIFICATION_WINDOW_MS);
@@ -180,6 +193,8 @@ export async function verifyAndActivateAccount(
           status: 'active',
           emailVerified: true,
           verifiedAt: serverTimestamp(),
+          lastLoginAt: serverTimestamp(),
+          lastReverifiedAt: serverTimestamp(),
           updatedAt: serverTimestamp(),
           verificationExpiresAt: deleteField(),
         });
@@ -283,3 +298,236 @@ export function formatRemainingVerificationTime(expiresAtMs: number | null, nowM
   const seconds = totalSeconds % 60;
   return `${String(hours).padStart(2, '0')}h ${String(minutes).padStart(2, '0')}m ${String(seconds).padStart(2, '0')}s`;
 }
+
+/**
+ * Resolves the authoritative last-login timestamp (ms) used to evaluate the
+ * 5-day inactivity verification policy across both Google and Email/Password users.
+ * Prioritizes Firestore `lastLoginAt` so returning users who just signed back in
+ * after >5 days are still detected and prompted to verify before unlocking access.
+ */
+export function getLastLoginTimestampMs(
+  profileData: Record<string, any> | null | undefined,
+  authUser?: FirebaseUser | null
+): number | null {
+  const fromProfile =
+    parseTimestampMs(profileData?.lastLoginAt) ??
+    parseTimestampMs(profileData?.lastReverifiedAt) ??
+    parseTimestampMs(profileData?.verifiedAt) ??
+    parseTimestampMs(profileData?.createdAt);
+
+  if (fromProfile !== null) {
+    return fromProfile;
+  }
+
+  // Fallback for offline/transient sessions before a Firestore profile snapshot exists
+  const authLastSignIn = authUser?.metadata?.lastSignInTime
+    ? Date.parse(authUser.metadata.lastSignInTime)
+    : NaN;
+  if (!Number.isNaN(authLastSignIn)) {
+    return authLastSignIn;
+  }
+
+  return null;
+}
+
+/**
+ * Returns true when an active user (Google or Email/Password) has not logged in
+ * for strictly more than 5 days and must complete identity re-verification.
+ */
+export function isInactivityVerificationRequired(
+  profileData: Record<string, any> | null | undefined,
+  authUser?: FirebaseUser | null,
+  nowMs = Date.now()
+): boolean {
+  if (!profileData && !authUser) return false;
+
+  // Initial 12-hour email verification and suspended/disabled accounts use their own flows
+  if (isProfilePendingVerification(profileData, authUser)) {
+    return false;
+  }
+  if (profileData?.status === 'suspended' || profileData?.isActive === false) {
+    return false;
+  }
+
+  const lastLoginMs = getLastLoginTimestampMs(profileData, authUser);
+  if (lastLoginMs === null) {
+    return false;
+  }
+
+  return nowMs - lastLoginMs > INACTIVITY_VERIFICATION_MS;
+}
+
+export function getInactivityDaysElapsed(
+  profileData: Record<string, any> | null | undefined,
+  authUser?: FirebaseUser | null,
+  nowMs = Date.now()
+): number {
+  const lastLoginMs = getLastLoginTimestampMs(profileData, authUser);
+  if (lastLoginMs === null) return 0;
+  return Math.max(0, Math.floor((nowMs - lastLoginMs) / (24 * 60 * 60 * 1000)));
+}
+
+export function getLinkedAuthProviders(user: FirebaseUser | null | undefined): {
+  hasGoogle: boolean;
+  hasPassword: boolean;
+  providerIds: string[];
+} {
+  const providerIds = (user?.providerData || [])
+    .map((p) => p?.providerId)
+    .filter((id): id is string => typeof id === 'string' && id.length > 0);
+
+  return {
+    hasGoogle: providerIds.includes('google.com'),
+    hasPassword: providerIds.includes('password'),
+    providerIds,
+  };
+}
+
+function isEmbeddedInIframeSafe(): boolean {
+  if (typeof window === 'undefined') return false;
+  try {
+    return window.self !== window.top;
+  } catch {
+    return true;
+  }
+}
+
+function createGoogleReauthProvider(email?: string | null): GoogleAuthProvider {
+  const provider = new GoogleAuthProvider();
+  const params: Record<string, string> = { prompt: 'select_account' };
+  if (email) {
+    params.login_hint = email;
+  }
+  provider.setCustomParameters(params);
+  return provider;
+}
+
+export function markPendingInactivityReauth(method: 'google') {
+  try {
+    sessionStorage.setItem(PENDING_INACTIVITY_REAUTH_KEY, method);
+  } catch {
+    // Ignore storage restrictions
+  }
+}
+
+export function consumePendingInactivityReauth(): string | null {
+  try {
+    const val = sessionStorage.getItem(PENDING_INACTIVITY_REAUTH_KEY);
+    if (val) {
+      sessionStorage.removeItem(PENDING_INACTIVITY_REAUTH_KEY);
+    }
+    return val;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Persists successful 5-day inactivity verification after Firebase Auth has
+ * freshly re-authenticated the user (updating server-signed `auth_time`).
+ */
+export async function completeInactivityVerification(
+  user: FirebaseUser,
+  method: InactivityVerificationMethod,
+  daysInactive?: number
+): Promise<void> {
+  // Force refresh the ID token so Firestore Security Rules observe the fresh `auth_time`
+  await user.getIdToken(true);
+
+  const userRef = doc(db, 'users', user.uid);
+  try {
+    await updateDoc(userRef, {
+      lastLoginAt: serverTimestamp(),
+      lastReverifiedAt: serverTimestamp(),
+      inactivityVerificationMethod: method,
+      updatedAt: serverTimestamp(),
+    });
+  } catch (err) {
+    handleFirestoreError(err, OperationType.UPDATE, `users/${user.uid}`, auth);
+  }
+
+  const methodLabel = method === 'google_reauth' ? 'Google sign-in' : 'email & password';
+  const daysDetail =
+    typeof daysInactive === 'number' && daysInactive >= INACTIVITY_VERIFICATION_DAYS
+      ? ` after ${daysInactive} day(s) of inactivity`
+      : ' after >5 days of inactivity';
+
+  void logActivity(
+    'USER_INACTIVITY_REVERIFIED',
+    user.uid,
+    user.uid,
+    'user',
+    `Completed 5-day inactivity verification via ${methodLabel}${daysDetail}`
+  );
+}
+
+/**
+ * Re-authenticates an Email & Password user with their password and unlocks
+ * their workspace after >5 days of inactivity.
+ */
+export async function reauthenticateUserWithPassword(
+  user: FirebaseUser,
+  password: string,
+  daysInactive?: number
+): Promise<void> {
+  if (!user.email) {
+    throw new Error('This account does not have an associated email address.');
+  }
+  if (!password) {
+    throw new Error('Please enter your password to verify your identity.');
+  }
+
+  const credential = EmailAuthProvider.credential(user.email, password);
+  await reauthenticateWithCredential(user, credential);
+  await completeInactivityVerification(user, 'password_reauth', daysInactive);
+}
+
+/**
+ * Re-authenticates a Google user with Google OAuth (popup with automatic redirect
+ * fallback if blocked by browser extensions) and unlocks their workspace.
+ */
+export async function reauthenticateUserWithGoogle(
+  user: FirebaseUser,
+  daysInactive?: number
+): Promise<{ redirecting: boolean }> {
+  const provider = createGoogleReauthProvider(user.email);
+  const popupStartedAt = Date.now();
+
+  try {
+    const result = await reauthenticateWithPopup(user, provider);
+    if (result.user.uid !== user.uid) {
+      throw new Error('Selected Google account does not match your signed-in account.');
+    }
+    await completeInactivityVerification(result.user, 'google_reauth', daysInactive);
+    return { redirecting: false };
+  } catch (err: any) {
+    const code = String(err?.code || '');
+    const elapsedMs = Date.now() - popupStartedAt;
+    const isInstantBlockerClose = code === 'auth/popup-closed-by-user' && elapsedMs < 350;
+
+    if (
+      code === 'auth/popup-blocked' ||
+      code === 'auth/operation-not-supported-in-this-environment' ||
+      code === 'auth/internal-error' ||
+      isInstantBlockerClose
+    ) {
+      if (!isEmbeddedInIframeSafe()) {
+        markPendingInactivityReauth('google');
+        await reauthenticateWithRedirect(user, provider);
+        return { redirecting: true };
+      }
+    }
+    throw err;
+  }
+}
+
+/**
+ * Explicit full-page redirect re-authentication for Google users when popup
+ * blockers interfere with popup verification.
+ */
+export async function reauthenticateUserWithGoogleRedirect(user: FirebaseUser): Promise<void> {
+  const provider = createGoogleReauthProvider(user.email);
+  markPendingInactivityReauth('google');
+  await reauthenticateWithRedirect(user, provider);
+}
+

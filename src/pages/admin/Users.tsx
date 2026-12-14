@@ -46,7 +46,9 @@ import { useSearchParams } from 'react-router-dom';
 import { ShimmerBlock, ShimmerTableRows } from '../../components/ui/DashboardSuspense';
 import {
   formatRemainingVerificationTime,
+  getInactivityDaysElapsed,
   getVerificationExpiresAtMs,
+  isInactivityVerificationRequired,
   purgeExpiredUnverifiedUsers,
 } from '../../lib/verificationService';
 
@@ -1053,19 +1055,26 @@ GreenAgro,Enterprises,contact@greenagrotech.sample.in,+91 94440 88990,CLIENT,Cli
                           </span>
                         </div>
                       ) : (
-                        <button
-                          type="button"
-                          onClick={() => handleToggleStatus(u)}
-                          title="Click to toggle Active / Inactive status"
-                          className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium cursor-pointer transition-colors ${
-                            (u.isActive ?? true)
-                              ? 'bg-emerald-50 text-emerald-700 hover:bg-emerald-100 border border-emerald-200' 
-                              : 'bg-red-50 text-red-700 hover:bg-red-100 border border-red-200'
-                          }`}
-                        >
-                          <span className={`w-1.5 h-1.5 rounded-full ${(u.isActive ?? true) ? 'bg-emerald-500' : 'bg-red-500'}`}></span>
-                          {(u.isActive ?? true) ? 'Active' : 'Inactive'}
-                        </button>
+                        <div className="flex flex-col items-start gap-1">
+                          <button
+                            type="button"
+                            onClick={() => handleToggleStatus(u)}
+                            title="Click to toggle Active / Inactive status"
+                            className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium cursor-pointer transition-colors ${
+                              (u.isActive ?? true)
+                                ? 'bg-emerald-50 text-emerald-700 hover:bg-emerald-100 border border-emerald-200' 
+                                : 'bg-red-50 text-red-700 hover:bg-red-100 border border-red-200'
+                            }`}
+                          >
+                            <span className={`w-1.5 h-1.5 rounded-full ${(u.isActive ?? true) ? 'bg-emerald-500' : 'bg-red-500'}`}></span>
+                            {(u.isActive ?? true) ? 'Active' : 'Inactive'}
+                          </button>
+                          {isInactivityVerificationRequired(u) && (
+                            <span className="text-[10px] font-medium text-amber-700">
+                              Re-verify due ({getInactivityDaysElapsed(u)}d inactive)
+                            </span>
+                          )}
+                        </div>
                       )}
                     </td>
                     <td className="p-4 text-right">
