@@ -82,14 +82,26 @@ export function OrderCheckoutModal({
     setPayerNotes('');
     setError(null);
 
+    if (!currentUser) {
+      setQrDataUrl('');
+      setLoadingQr(false);
+      return;
+    }
+
     let active = true;
     const loadBilling = async () => {
       setLoadingQr(true);
+      let loaded: CompanySettings | null = null;
       try {
         const snap = await getDoc(doc(db, 'settings', 'company_billing'));
-        const loaded = snap.exists() ? (snap.data() as CompanySettings) : null;
+        loaded = snap.exists() ? (snap.data() as CompanySettings) : null;
         if (active) setSettings(loaded);
+      } catch {
+        // Fall back to default UPI details if company_billing is not configured yet
+        if (active) setSettings(null);
+      }
 
+      try {
         const upiId = loaded?.upiId || 'sricoresolutions@upi';
         const payeeName = loaded?.upiName || loaded?.companyName || 'Sri Core Solutions';
         const uri = buildUpiPaymentUri({
@@ -101,7 +113,7 @@ export function OrderCheckoutModal({
         const generated = loaded?.qrCodeUrl || (await generateUpiQrDataUrl(uri));
         if (active) setQrDataUrl(generated);
       } catch (err) {
-        console.error('Failed to prepare manual checkout QR:', err);
+        console.warn('Unable to render local UPI QR preview:', err);
       } finally {
         if (active) setLoadingQr(false);
       }
@@ -110,7 +122,7 @@ export function OrderCheckoutModal({
     return () => {
       active = false;
     };
-  }, [isOpen, item]);
+  }, [isOpen, item, currentUser]);
 
   if (!isOpen || !item) return null;
 

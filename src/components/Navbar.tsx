@@ -33,18 +33,22 @@ export const PRIMARY_NAV_LINKS: NavItem[] = [
     ],
   },
   {
+    name: 'Resources',
+    href: '/blog',
+    children: [
+      { name: 'Technical Consultations', href: '/consultations' },
+      { name: 'Engineering Blog & Projects', href: '/blog' },
+      { name: 'FAQ', href: '/faq' },
+    ],
+  },
+  {
     name: 'Academy',
     href: '/training',
     children: [
       { name: 'Paid Training Academy', href: '/training' },
-      { name: 'Technical Consultations', href: '/consultations' },
-      { name: 'Free Internships', href: '/internships' },
-      { name: 'Engineering Blog', href: '/blog' },
-      { name: 'FAQ', href: '/faq' },
-      { name: 'Careers', href: '/careers' },
+      { name: 'Careers & Internships', href: '/careers' },
     ],
   },
-  { name: 'Projects', href: '/projects' },
   { name: 'Partners', href: '/partners' },
   { name: 'Contact', href: '/contact' },
 ];
@@ -77,9 +81,9 @@ export function preloadPublicRoute(href: string) {
     case '/services/research':
       return warm(() => import('../pages/services/Research'));
     case '/projects':
-      return warm(() => import('../pages/Projects'));
+      return warm(() => import('../pages/Blog'));
     case '/internships':
-      return warm(() => import('../pages/Internships'));
+      return warm(() => import('../pages/Careers'));
     case '/internships/apply':
       return warm(() => import('../pages/InternshipRegistration'));
     case '/careers':

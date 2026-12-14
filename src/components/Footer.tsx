@@ -83,8 +83,8 @@ export function Footer() {
                 </Link>
               </li>
               <li>
-                <Link to="/projects" className="text-slate-400 hover:text-white transition-colors">
-                  Case Studies
+                <Link to="/blog?tab=projects" className="text-slate-400 hover:text-white transition-colors">
+                  Engineering Projects
                 </Link>
               </li>
               <li>
@@ -93,13 +93,8 @@ export function Footer() {
                 </Link>
               </li>
               <li>
-                <Link to="/internships" className="text-slate-400 hover:text-white transition-colors">
-                  Free Internships
-                </Link>
-              </li>
-              <li>
                 <Link to="/careers" className="text-slate-400 hover:text-white transition-colors">
-                  Careers
+                  Careers &amp; Internships
                 </Link>
               </li>
               <li>

@@ -1,5 +1,5 @@
 import React, { Suspense, useEffect } from 'react';
-import { Routes, Route, useLocation } from 'react-router-dom';
+import { Routes, Route, Navigate, useLocation } from 'react-router-dom';
 import { captureReferralCodeFromUrl } from './lib/revenueOrderEngine';
 import { MainLayout } from './components/layout/MainLayout';
 import {
@@ -62,8 +62,6 @@ const ResearchServices = lazyWithRetry(() => import('./pages/services/Research')
 const SoftwareSolutions = lazyWithRetry(() => import('./pages/solutions/Software'));
 const HardwareSolutions = lazyWithRetry(() => import('./pages/solutions/Hardware'));
 const AISolutions = lazyWithRetry(() => import('./pages/solutions/AI'));
-const Internships = lazyWithRetry(() => import('./pages/Internships'));
-const Projects = lazyWithRetry(() => import('./pages/Projects'));
 const ProjectDetail = lazyWithRetry(() => import('./pages/ProjectDetail'));
 const Careers = lazyWithRetry(() => import('./pages/Careers'));
 const ServiceDetail = lazyWithRetry(() => import('./pages/ServiceDetail'));
@@ -264,10 +262,10 @@ export function AppRouter() {
             <Route path="solutions/software" element={<SoftwareSolutions />} />
             <Route path="solutions/hardware" element={<HardwareSolutions />} />
             <Route path="solutions/ai-ml" element={<AISolutions />} />
-            <Route path="internships" element={<Internships />} />
+            <Route path="internships" element={<Careers defaultType="internship" />} />
             <Route path="internships/apply" element={<InternshipRegistration />} />
-            <Route path="projects" element={<Projects />} />
-            <Route path="portfolio" element={<Projects />} />
+            <Route path="projects" element={<Navigate to="/blog?tab=projects" replace />} />
+            <Route path="portfolio" element={<Navigate to="/blog?tab=projects" replace />} />
             <Route path="projects/:slug" element={<ProjectDetail />} />
             <Route path="careers" element={<Careers />} />
             <Route path="career" element={<Careers />} />

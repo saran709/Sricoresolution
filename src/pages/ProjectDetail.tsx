@@ -298,7 +298,7 @@ export default function ProjectDetail() {
 
             <div className="flex flex-col sm:flex-row gap-3 justify-center">
               <Link 
-                to="/projects"
+                to="/blog?tab=projects"
                 className="inline-flex items-center justify-center px-5 py-2.5 rounded-lg text-xs font-bold text-[#101828] transition-opacity hover:opacity-90 shadow-xs"
                 style={{ backgroundColor: primaryColor }}
               >
@@ -335,7 +335,7 @@ export default function ProjectDetail() {
           <nav className="flex items-center gap-2 text-xs text-slate-400 mb-6">
             <Link to="/" className="hover:text-white transition-colors">Home</Link>
             <ChevronRight className="w-3 h-3 text-slate-600" />
-            <Link to="/projects" className="hover:text-white transition-colors">Projects & Works</Link>
+            <Link to="/blog?tab=projects" className="hover:text-white transition-colors">Projects & Works</Link>
             <ChevronRight className="w-3 h-3 text-slate-600" />
             <span className="text-slate-200 truncate max-w-xs">{project.title}</span>
           </nav>
@@ -450,7 +450,7 @@ export default function ProjectDetail() {
                   Inquire Architecture Deployment <ArrowRight className="w-3.5 h-3.5" />
                 </Link>
                 <Link
-                  to="/projects"
+                  to="/blog?tab=projects"
                   className="w-full inline-flex items-center justify-center gap-1.5 px-4 py-2 text-xs font-semibold rounded-lg bg-slate-700/80 hover:bg-slate-700 text-slate-200 transition-colors"
                 >
                   <ArrowLeft className="w-3.5 h-3.5" /> Back to Project Catalog
@@ -1194,7 +1194,7 @@ export default function ProjectDetail() {
                 <h3 className="text-xl font-bold text-slate-900">Explore Other Selected Projects</h3>
               </div>
               <Link 
-                to="/projects"
+                to="/blog?tab=projects"
                 className="inline-flex items-center text-xs font-semibold hover:underline"
                 style={{ color: primaryColor }}
               >

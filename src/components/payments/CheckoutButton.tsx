@@ -29,7 +29,7 @@ export function CheckoutButton({
   className,
   label = "Pay via QR Code" 
 }: CheckoutButtonProps) {
-  const { userProfile } = useAuth();
+  const { currentUser, userProfile } = useAuth();
   const [isOpen, setIsOpen] = useState(false);
   const [settings, setSettings] = useState<CompanySettings | null>(null);
   const [loadingSettings, setLoadingSettings] = useState(false);
@@ -47,17 +47,23 @@ export function CheckoutButton({
 
   // Fetch company billing / UPI settings when modal opens
   useEffect(() => {
-    if (!isOpen) return;
+    if (!isOpen || !currentUser) return;
     let active = true;
 
     const fetchBillingSettings = async () => {
       setLoadingSettings(true);
+      let loaded: CompanySettings | null = null;
       try {
         const snap = await getDoc(doc(db, 'settings', 'company_billing'));
-        const loaded = snap.exists() ? (snap.data() as CompanySettings) : null;
+        loaded = snap.exists() ? (snap.data() as CompanySettings) : null;
         if (active && loaded) {
           setSettings(loaded);
         }
+      } catch {
+        if (active) setSettings(null);
+      }
+
+      try {
         const resolvedUpiId = loaded?.upiId || 'sricoresolutions@upi';
         const resolvedPayee = loaded?.upiName || loaded?.companyName || 'Sri Core Solutions';
         const uri = buildUpiPaymentUri({
@@ -69,17 +75,17 @@ export function CheckoutButton({
         const qr = loaded?.qrCodeUrl || (await generateUpiQrDataUrl(uri));
         if (active) setLocalQrSrc(qr);
       } catch (err) {
-        console.error("Failed to load billing settings:", err);
+        console.warn('Unable to render local UPI QR preview:', err);
       } finally {
         if (active) setLoadingSettings(false);
       }
     };
 
-    fetchBillingSettings();
+    void fetchBillingSettings();
     return () => {
       active = false;
     };
-  }, [isOpen, amount, purpose]);
+  }, [isOpen, amount, purpose, currentUser]);
 
   const fallbackUpiId = "sricoresolutions@upi";
   const upiId = settings?.upiId || fallbackUpiId;

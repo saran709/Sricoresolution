@@ -1,9 +1,10 @@
 import React, { useMemo, useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
-import { ArrowLeft, ArrowRight, BookOpen, Calendar, Clock, Search, Tag } from 'lucide-react';
+import { Link, useParams, useSearchParams } from 'react-router-dom';
+import { ArrowLeft, ArrowRight, BookOpen, Calendar, Clock, Layers, Search, Tag } from 'lucide-react';
 import { Container } from '../components/ui/Container';
 import { Button } from '../components/ui/Button';
 import { PageMeta } from '../components/seo/PageMeta';
+import { EngineeringProjectsSection } from '../components/blog/EngineeringProjectsSection';
 
 export interface TechnicalArticle {
   slug: string;
@@ -155,8 +156,19 @@ export const TECHNICAL_ARTICLES: TechnicalArticle[] = [
 
 export default function Blog() {
   const { slug } = useParams<{ slug?: string }>();
+  const [searchParams, setSearchParams] = useSearchParams();
   const [search, setSearch] = useState('');
   const [selectedCategory, setSelectedCategory] = useState<string>('All');
+  const rawTab = (searchParams.get('tab') || 'all').toLowerCase();
+  const activeTab: 'all' | 'articles' | 'projects' =
+    rawTab === 'projects' ? 'projects' : rawTab === 'articles' ? 'articles' : 'all';
+
+  const setActiveTab = (tab: 'all' | 'articles' | 'projects') => {
+    const next = new URLSearchParams(searchParams);
+    if (tab === 'all') next.delete('tab');
+    else next.set('tab', tab);
+    setSearchParams(next, { replace: true });
+  };
 
   const activeArticle = useMemo(
     () => (slug ? TECHNICAL_ARTICLES.find((a) => a.slug === slug) || null : null),
@@ -293,95 +305,137 @@ export default function Blog() {
         canonicalPath="/blog"
       />
 
-      <Container className="space-y-10">
-        <div className="max-w-3xl space-y-3">
-          <div className="inline-flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-amber-600 dark:text-amber-400">
-            <BookOpen className="w-4 h-4" />
-            Engineering Knowledge Base
+      <Container className="space-y-12">
+        <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-6">
+          <div className="max-w-3xl space-y-3">
+            <div className="inline-flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-amber-600 dark:text-amber-400">
+              <BookOpen className="w-4 h-4" />
+              Engineering Knowledge Base &amp; Verified Projects
+            </div>
+            <h1 className="text-3xl sm:text-5xl font-bold tracking-tight text-slate-900 dark:text-white">
+              Engineering Blog &amp; Projects
+            </h1>
+            <p className="text-base text-slate-600 dark:text-slate-400 leading-relaxed">
+              Practical architecture playbooks and verified production case studies across Software, Embedded IoT Hardware, Applied AI/ML, and Research.
+            </p>
           </div>
-          <h1 className="text-3xl sm:text-5xl font-bold tracking-tight text-slate-900 dark:text-white">
-            Technical Guides &amp; Architecture Notes
-          </h1>
-          <p className="text-base text-slate-600 dark:text-slate-400 leading-relaxed">
-            Practical playbooks written from real production builds — covering zero-cost cloud engineering, Firestore security rules, UPI payment verification, and SME software ROI.
-          </p>
-        </div>
 
-        <div className="flex flex-col sm:flex-row gap-3 items-stretch sm:items-center justify-between">
-          <div className="relative flex-1 max-w-md">
-            <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
-            <input
-              type="search"
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              placeholder="Search articles by topic..."
-              className="w-full pl-9 pr-3 py-2 text-sm border border-slate-300 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-900 text-slate-900 dark:text-white"
-            />
-          </div>
-          <div className="flex flex-wrap gap-1.5">
-            {categories.map((cat) => (
+          <div
+            role="tablist"
+            aria-label="Filter Engineering Blog view"
+            className="inline-flex flex-wrap gap-1.5 p-1 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl shrink-0 self-start lg:self-end"
+          >
+            {(
+              [
+                { id: 'all', label: 'All (Articles & Projects)', icon: Layers },
+                { id: 'articles', label: `Technical Articles (${TECHNICAL_ARTICLES.length})`, icon: BookOpen },
+                { id: 'projects', label: 'Engineering Projects', icon: Tag },
+              ] as const
+            ).map((t) => (
               <button
-                key={cat}
+                key={t.id}
                 type="button"
-                onClick={() => setSelectedCategory(cat)}
-                className={`px-3 py-1.5 rounded-lg text-xs font-semibold border transition-colors ${
-                  selectedCategory === cat
-                    ? 'bg-slate-900 text-white border-slate-900 dark:bg-amber-500 dark:text-slate-950 dark:border-amber-500'
-                    : 'bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-800 hover:border-amber-500'
+                role="tab"
+                aria-selected={activeTab === t.id}
+                onClick={() => setActiveTab(t.id)}
+                className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-bold transition-colors cursor-pointer ${
+                  activeTab === t.id
+                    ? 'bg-slate-900 text-white dark:bg-amber-500 dark:text-slate-950'
+                    : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
                 }`}
               >
-                {cat}
+                <t.icon className="w-3.5 h-3.5" />
+                {t.label}
               </button>
             ))}
           </div>
         </div>
 
-        <div className="grid md:grid-cols-2 gap-6">
-          {filteredArticles.map((article) => (
-            <article
-              key={article.slug}
-              className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-6 flex flex-col justify-between gap-5 hover:border-amber-500/70 transition-colors"
-            >
-              <div className="space-y-3">
-                <div className="flex items-center justify-between text-xs text-slate-500 dark:text-slate-400">
-                  <span className="font-semibold text-amber-700 dark:text-amber-400">
-                    {article.category}
-                  </span>
-                  <span>
-                    {article.publishedDate} · {article.readTime}
-                  </span>
-                </div>
-                <h2 className="text-xl font-bold text-slate-900 dark:text-white leading-snug">
-                  <Link to={`/blog/${article.slug}`} className="hover:text-amber-600 dark:hover:text-amber-400">
-                    {article.title}
-                  </Link>
-                </h2>
-                <p className="text-sm text-slate-600 dark:text-slate-400 leading-relaxed">
-                  {article.summary}
-                </p>
+        {(activeTab === 'all' || activeTab === 'articles') && (
+          <section className="space-y-6">
+            <div className="flex flex-col sm:flex-row gap-3 items-stretch sm:items-center justify-between">
+              <div className="relative flex-1 max-w-md">
+                <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                <input
+                  type="search"
+                  value={search}
+                  onChange={(e) => setSearch(e.target.value)}
+                  placeholder="Search articles by topic..."
+                  className="w-full pl-9 pr-3 py-2 text-sm border border-slate-300 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-900 text-slate-900 dark:text-white"
+                />
               </div>
-              <div className="flex items-center justify-between pt-4 border-t border-slate-100 dark:border-slate-800">
-                <Link
-                  to={`/blog/${article.slug}`}
-                  className="inline-flex items-center gap-1.5 text-sm font-semibold text-slate-900 dark:text-white hover:text-amber-600 dark:hover:text-amber-400"
-                >
-                  Read Full Guide
-                  <ArrowRight className="w-4 h-4" />
-                </Link>
-                <Link
-                  to={article.ctaPath}
-                  className="text-xs font-medium text-slate-500 hover:text-slate-900 dark:hover:text-white"
-                >
-                  {article.ctaLabel} →
-                </Link>
+              <div className="flex flex-wrap gap-1.5">
+                {categories.map((cat) => (
+                  <button
+                    key={cat}
+                    type="button"
+                    onClick={() => setSelectedCategory(cat)}
+                    className={`px-3 py-1.5 rounded-lg text-xs font-semibold border transition-colors ${
+                      selectedCategory === cat
+                        ? 'bg-slate-900 text-white border-slate-900 dark:bg-amber-500 dark:text-slate-950 dark:border-amber-500'
+                        : 'bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-800 hover:border-amber-500'
+                    }`}
+                  >
+                    {cat}
+                  </button>
+                ))}
               </div>
-            </article>
-          ))}
-        </div>
+            </div>
 
-        {filteredArticles.length === 0 && (
-          <div className="text-center py-12 bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 text-sm text-slate-500">
-            No articles matched your filter. Try clearing the search query.
+            <div className="grid md:grid-cols-2 gap-6">
+              {filteredArticles.map((article) => (
+                <article
+                  key={article.slug}
+                  className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-6 flex flex-col justify-between gap-5 hover:border-amber-500/70 transition-colors"
+                >
+                  <div className="space-y-3">
+                    <div className="flex items-center justify-between text-xs text-slate-500 dark:text-slate-400">
+                      <span className="font-semibold text-amber-700 dark:text-amber-400">
+                        {article.category}
+                      </span>
+                      <span>
+                        {article.publishedDate} · {article.readTime}
+                      </span>
+                    </div>
+                    <h2 className="text-xl font-bold text-slate-900 dark:text-white leading-snug">
+                      <Link to={`/blog/${article.slug}`} className="hover:text-amber-600 dark:hover:text-amber-400">
+                        {article.title}
+                      </Link>
+                    </h2>
+                    <p className="text-sm text-slate-600 dark:text-slate-400 leading-relaxed">
+                      {article.summary}
+                    </p>
+                  </div>
+                  <div className="flex items-center justify-between pt-4 border-t border-slate-100 dark:border-slate-800">
+                    <Link
+                      to={`/blog/${article.slug}`}
+                      className="inline-flex items-center gap-1.5 text-sm font-semibold text-slate-900 dark:text-white hover:text-amber-600 dark:hover:text-amber-400"
+                    >
+                      Read Full Guide
+                      <ArrowRight className="w-4 h-4" />
+                    </Link>
+                    <Link
+                      to={article.ctaPath}
+                      className="text-xs font-medium text-slate-500 hover:text-slate-900 dark:hover:text-white"
+                    >
+                      {article.ctaLabel} →
+                    </Link>
+                  </div>
+                </article>
+              ))}
+            </div>
+
+            {filteredArticles.length === 0 && (
+              <div className="text-center py-12 bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 text-sm text-slate-500">
+                No articles matched your filter. Try clearing the search query.
+              </div>
+            )}
+          </section>
+        )}
+
+        {(activeTab === 'all' || activeTab === 'projects') && (
+          <div className={activeTab === 'all' ? 'pt-6 border-t border-slate-200 dark:border-slate-800' : ''}>
+            <EngineeringProjectsSection />
           </div>
         )}
       </Container>

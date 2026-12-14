@@ -338,11 +338,11 @@ export const FeaturedProjects = React.memo(function FeaturedProjects() {
             Explore full architecture schematics, interactive telemetry demos, and benchmark specifications in our complete project archive.
           </p>
           <Link
-            to="/projects"
+            to="/blog?tab=projects"
             className="inline-flex items-center gap-2 text-xs md:text-sm font-bold hover:underline shrink-0"
             style={{ color: primaryColor }}
           >
-            <span>View Complete Project Portfolio</span>
+            <span>View Projects in Engineering Blog</span>
             <ArrowRight className="w-4 h-4" />
           </Link>
         </div>

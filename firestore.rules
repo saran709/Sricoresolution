@@ -461,7 +461,9 @@ service cloud.firestore {
     }
 
     match /settings/{docId} {
-      allow read: if (docId in ['website_cms', 'website_content']) || hasValidRole();
+      allow read: if (docId in ['website_cms', 'website_content']) ||
+        (docId == 'company_billing' && isAuthenticated()) ||
+        hasValidRole();
       allow write: if (
         (docId in ['website_cms', 'website_content']) && isVerifiedBootstrapAdmin()
       ) || (

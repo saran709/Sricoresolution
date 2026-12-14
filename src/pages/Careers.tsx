@@ -580,7 +580,7 @@ export function Careers({ defaultType }: CareersProps = {}) {
             </div>
 
             <h1 className="text-3xl sm:text-5xl font-extrabold tracking-tight leading-[1.12] mb-5 text-white">
-              Careers
+              Careers &amp; Internships
             </h1>
 
             <p className="text-base sm:text-lg text-slate-300 leading-relaxed mb-8 max-w-2xl mx-auto">
