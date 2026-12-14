@@ -18,6 +18,7 @@ import { TopProgressBar } from './components/ui/TopProgressBar';
 import { Footer } from './components/Footer';
 import { ThemeToggle } from './components/ThemeToggle';
 import { QuickContactFAB } from './components/forms/QuickContactFAB';
+import { ReleaseUpdatePopup } from './components/ui/ReleaseUpdatePopup';
 import { useAdPolicyGuard } from './hooks/useAdPolicyGuard';
 
 function RouteAdIsolationGuard() {
@@ -44,6 +45,7 @@ export default function App() {
                     <QuickContactFAB />
                     <ThemeToggle variant="fab" />
                   </div>
+                  <ReleaseUpdatePopup />
                 </BrowserRouter>
               </ThemeProvider>
             </WebsiteSettingsProvider>

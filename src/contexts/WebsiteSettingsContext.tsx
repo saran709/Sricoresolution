@@ -86,6 +86,18 @@ export interface SocialLinks {
   youtube: string;
 }
 
+export interface LiveReleasePopupConfig {
+  id: string;
+  enabled: boolean;
+  versionLabel: string;
+  dateLabel: string;
+  title: string;
+  summary: string;
+  changes: string[];
+  ctaLabel?: string;
+  ctaUrl?: string;
+}
+
 export interface WebsiteSettings {
   brandName: string;
   brandTagline: string;
@@ -93,6 +105,7 @@ export interface WebsiteSettings {
   logoUrl?: string;
   theme: ThemeColors;
   announcement: AnnouncementSettings;
+  releasePopup?: LiveReleasePopupConfig;
   hero: HeroContent;
   metrics: MetricItem[];
   about: AboutContent;
@@ -374,6 +387,28 @@ function normalizeSettingsPayload(
       instagram: sanitizeSafeLink(mergedSocials.instagram, DEFAULT_WEBSITE_SETTINGS.socials.instagram),
       youtube: sanitizeSafeLink(mergedSocials.youtube, DEFAULT_WEBSITE_SETTINGS.socials.youtube),
     },
+    releasePopup: parsed.releasePopup
+      ? {
+          id: String(parsed.releasePopup.id || '').trim().slice(0, 80),
+          enabled: Boolean(parsed.releasePopup.enabled),
+          versionLabel: String(parsed.releasePopup.versionLabel || 'Platform Update').trim().slice(0, 40),
+          dateLabel: String(parsed.releasePopup.dateLabel || '').trim().slice(0, 32),
+          title: String(parsed.releasePopup.title || '').trim().slice(0, 120),
+          summary: String(parsed.releasePopup.summary || '').trim().slice(0, 300),
+          changes: Array.isArray(parsed.releasePopup.changes)
+            ? parsed.releasePopup.changes
+                .map((item) => String(item || '').trim())
+                .filter(Boolean)
+                .slice(0, 8)
+            : [],
+          ctaLabel: parsed.releasePopup.ctaLabel
+            ? String(parsed.releasePopup.ctaLabel).trim().slice(0, 48)
+            : undefined,
+          ctaUrl: parsed.releasePopup.ctaUrl
+            ? sanitizeSafeLink(parsed.releasePopup.ctaUrl, '')
+            : undefined,
+        }
+      : fallback.releasePopup,
   };
 }
 

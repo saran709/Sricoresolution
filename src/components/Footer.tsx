@@ -4,6 +4,7 @@ import { Mail, Phone, MapPin, ShieldCheck, Clock } from 'lucide-react';
 import { Container } from './ui/Container';
 import { useWebsiteSettings } from '../contexts/WebsiteSettingsContext';
 import { ThemeToggle } from './ui/ThemeToggle';
+import { triggerReleasePopupPreview } from '../data/platformUpdates';
 
 export function Footer() {
   const currentYear = new Date().getFullYear();
@@ -243,6 +244,16 @@ export function Footer() {
             <Link to="/contact" className="hover:text-white transition-colors font-medium">
               Contact Support
             </Link>
+            <span aria-hidden="true" className="text-slate-700">
+              ·
+            </span>
+            <button
+              type="button"
+              onClick={() => triggerReleasePopupPreview()}
+              className="hover:text-white transition-colors font-medium cursor-pointer"
+            >
+              What&apos;s New
+            </button>
           </div>
 
           <div className="flex items-center gap-4">

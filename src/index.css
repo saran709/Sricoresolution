@@ -616,6 +616,18 @@ pre {
   max-width: 100%;
 }
 
+/* Hide visible scrollbar chrome while preserving full touch/wheel scrolling */
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+  width: 0;
+  height: 0;
+}
+
 /* Collapse and hide unfilled or inactive ad elements without targeting body or structural containers */
 amp-ad:empty,
 amp-ad.amp-unfilled,

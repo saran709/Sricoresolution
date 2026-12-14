@@ -92,10 +92,27 @@ export function UnifiedSidebarLayout({ children }: AdminDashboardProps) {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const mainRef = useRef<HTMLElement | null>(null);
+  const sidebarNavRef = useRef<HTMLElement | null>(null);
   const profileDropdownRef = useRef<HTMLDivElement | null>(null);
   const mobileMenuTriggerRef = useRef<HTMLButtonElement | null>(null);
   const drawerTouchStartXRef = useRef<number | null>(null);
   const drawerTouchStartYRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    const navEl = sidebarNavRef.current;
+    if (!navEl) return;
+    try {
+      const saved = sessionStorage.getItem('sricore_sidebar_scroll_top');
+      if (saved) {
+        const top = Number(saved);
+        if (Number.isFinite(top) && top > 0) {
+          navEl.scrollTop = top;
+        }
+      }
+    } catch {
+      // Ignore storage access errors
+    }
+  }, []);
 
   const isAdminRoute = location.pathname.startsWith('/admin');
   const isAdminUser = actualRole === 'ADMIN';
@@ -377,7 +394,21 @@ export function UnifiedSidebarLayout({ children }: AdminDashboardProps) {
           </div>
 
           {/* Role-Based Categorized Navigation Links */}
-          <nav className="flex-1 overflow-y-auto overscroll-contain py-3 px-3 space-y-5">
+          <nav
+            ref={sidebarNavRef}
+            data-preserve-scroll="true"
+            onScroll={(e) => {
+              try {
+                sessionStorage.setItem(
+                  'sricore_sidebar_scroll_top',
+                  String(e.currentTarget.scrollTop)
+                );
+              } catch {
+                // Ignore storage access errors
+              }
+            }}
+            className="flex-1 overflow-y-auto overscroll-contain no-scrollbar py-3 px-3 space-y-5"
+          >
             {filteredCategories.map((category) => (
               <div key={category.title}>
                 <h3 className="px-3 text-[11px] font-bold text-slate-400 uppercase tracking-wider mb-1.5">

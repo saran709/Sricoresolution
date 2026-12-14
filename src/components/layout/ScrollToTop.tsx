@@ -34,8 +34,11 @@ export function ScrollToTop() {
       document.documentElement.scrollTop = 0;
       document.body.scrollTop = 0;
 
-      // 2. Reset any nested scroll containers (e.g. Admin layout main, modal scroll areas)
+      // 2. Reset main content scroll containers while preserving persistent sidebar navigation scroll
       scrollableElements.forEach((el) => {
+        if (el.hasAttribute('data-preserve-scroll') || el.closest('aside')) {
+          return;
+        }
         el.scrollTop = 0;
       });
     };
