@@ -18,7 +18,10 @@ service firebase.storage {
         request.auth.token.get('role', '') in ['ADMIN', 'ADMINISTRATOR', 'admin', 'administrator'] ||
         (request.auth.token.email != null &&
           request.auth.token.email_verified == true &&
-          request.auth.token.email.lower() == 'saranramesh709@gmail.com')
+          request.auth.token.email.lower() in [
+            'saranramesh709@gmail.com',
+            'sricoresolution@gmail.com'
+          ])
       );
     }
 

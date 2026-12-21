@@ -8,6 +8,7 @@ import {
   updateDoc, 
   deleteDoc, 
   setDoc, 
+  deleteField,
   serverTimestamp,
 } from 'firebase/firestore';
 import { sendPasswordResetEmail } from 'firebase/auth';
@@ -207,23 +208,37 @@ export default function Users() {
     try {
       if (editingUser && editingUser.id) {
         // Update existing user profile
+        const isCeo = cleanEmail === 'sricoresolution@gmail.com';
+        const effectiveRole = isCeo ? 'ADMINISTRATOR' : formData.role;
         const nextCanonical =
-          formData.role === 'ADMINISTRATOR'
+          effectiveRole === 'ADMINISTRATOR'
             ? 'ADMIN'
-            : formData.role === 'INTERN' || formData.role === 'CANDIDATE'
+            : effectiveRole === 'INTERN' || effectiveRole === 'CANDIDATE'
             ? 'INTERN_STUDENT'
-            : formData.role === 'EMPLOYER'
+            : effectiveRole === 'EMPLOYER'
             ? 'CLIENT'
-            : formData.role;
-        await updateDoc(doc(db, 'users', editingUser.id), {
+            : effectiveRole;
+
+        const updatePayload: Record<string, any> = {
           firstName: cleanFirst,
           lastName: cleanLast,
           phone: formData.phone.trim(),
-          role: formData.role,
+          role: effectiveRole,
           canonicalRole: nextCanonical,
-          isActive: formData.isActive,
+          isActive: formData.isActive || isCeo,
           updatedAt: serverTimestamp()
-        });
+        };
+
+        if (formData.isActive || isCeo) {
+          updatePayload.status = 'active';
+          updatePayload.emailVerified = true;
+          updatePayload.verifiedAt = serverTimestamp();
+          updatePayload.lastLoginAt = serverTimestamp();
+          updatePayload.lastReverifiedAt = serverTimestamp();
+          updatePayload.verificationExpiresAt = deleteField();
+        }
+
+        await updateDoc(doc(db, 'users', editingUser.id), updatePayload);
         
         if (currentUser?.uid) {
           await logActivity('USER_UPDATED', currentUser.uid, editingUser.id, 'user', `Updated profile for ${cleanEmail}`);
@@ -232,34 +247,47 @@ export default function Users() {
         setFeedback({ message: `User "${cleanFirst} ${cleanLast}" profile updated successfully!`, type: 'success' });
       } else {
         // Create new user record
-        const userRef = doc(collection(db, 'users'));
+        const isCeo = cleanEmail === 'sricoresolution@gmail.com';
+        const effectiveRole = isCeo ? 'ADMINISTRATOR' : formData.role;
         const nextCanonical =
-          formData.role === 'ADMINISTRATOR'
+          effectiveRole === 'ADMINISTRATOR'
             ? 'ADMIN'
-            : formData.role === 'INTERN' || formData.role === 'CANDIDATE'
+            : effectiveRole === 'INTERN' || effectiveRole === 'CANDIDATE'
             ? 'INTERN_STUDENT'
-            : formData.role === 'EMPLOYER'
+            : effectiveRole === 'EMPLOYER'
             ? 'CLIENT'
-            : formData.role;
-        await setDoc(userRef, {
+            : effectiveRole;
+
+        const userRef = doc(collection(db, 'users'));
+        const createPayload: Record<string, any> = {
           uid: userRef.id,
           id: userRef.id,
           email: cleanEmail,
           firstName: cleanFirst,
           lastName: cleanLast,
           phone: formData.phone.trim(),
-          role: formData.role,
+          role: effectiveRole,
           canonicalRole: nextCanonical,
-          isActive: formData.isActive,
+          isActive: formData.isActive || isCeo,
+          status: (formData.isActive || isCeo) ? 'active' : 'pending_verification',
+          emailVerified: (formData.isActive || isCeo),
           createdAt: serverTimestamp(),
           updatedAt: serverTimestamp()
-        });
+        };
+
+        if (formData.isActive || isCeo) {
+          createPayload.verifiedAt = serverTimestamp();
+          createPayload.lastLoginAt = serverTimestamp();
+          createPayload.lastReverifiedAt = serverTimestamp();
+        }
+
+        await setDoc(userRef, createPayload);
 
         if (currentUser?.uid) {
           await logActivity('USER_CREATED', currentUser.uid, userRef.id, 'user', `Created user record for ${cleanEmail}`);
         }
 
-        setFeedback({ message: `New user "${cleanFirst} ${cleanLast}" (${formData.role}) saved to Firestore!`, type: 'success' });
+        setFeedback({ message: `New user "${cleanFirst} ${cleanLast}" (${effectiveRole}) saved to Firestore!`, type: 'success' });
       }
       
       setIsModalOpen(false);
@@ -355,8 +383,9 @@ export default function Users() {
   // Security hardening: Never allow bulk CSV import to assign ADMINISTRATOR unless performed by the verified bootstrap Super Admin
   const normalizeRole = (roleStr: string): UserRole => {
     const clean = (roleStr || '').trim().toUpperCase();
+    const normalizedCallerEmail = (currentUser?.email || '').toLowerCase().trim();
     const isVerifiedOwner =
-      (currentUser?.email || '').toLowerCase() === 'saranramesh709@gmail.com' &&
+      ['saranramesh709@gmail.com', 'sricoresolution@gmail.com'].includes(normalizedCallerEmail) &&
       Boolean(currentUser?.emailVerified);
     if (clean === 'ADMIN' || clean === 'ADMINISTRATOR' || clean === 'SUPER_ADMIN') {
       return isVerifiedOwner ? 'ADMINISTRATOR' : 'EMPLOYEE';
@@ -598,7 +627,14 @@ GreenAgro,Enterprises,contact@greenagrotech.sample.in,+91 94440 88990,CLIENT,Cli
     const newStatus = !(user.isActive ?? true);
     const previousUsers = users;
     const nextUsers = users.map((u) =>
-      u.id === user.id ? { ...u, isActive: newStatus } : u
+      u.id === user.id
+        ? {
+            ...u,
+            isActive: newStatus,
+            status: newStatus ? 'active' : 'suspended',
+            emailVerified: newStatus ? true : u.emailVerified,
+          }
+        : u
     );
     setUsers(nextUsers);
     queryClient.setQueryData(dashboardQueryKeys.adminUsers, nextUsers);
@@ -609,12 +645,24 @@ GreenAgro,Enterprises,contact@greenagrotech.sample.in,+91 94440 88990,CLIENT,Cli
     setTimeout(() => setFeedback(null), 3500);
 
     try {
-      await updateDoc(doc(db, 'users', user.id), {
+      const updateData: Record<string, any> = {
         isActive: newStatus,
         updatedAt: serverTimestamp()
-      });
+      };
+      if (newStatus) {
+        updateData.status = 'active';
+        updateData.emailVerified = true;
+        updateData.verifiedAt = serverTimestamp();
+        updateData.lastLoginAt = serverTimestamp();
+        updateData.lastReverifiedAt = serverTimestamp();
+        updateData.verificationExpiresAt = deleteField();
+      } else {
+        updateData.status = 'suspended';
+      }
 
-      invalidateAdminCaches(['overview']);
+      await updateDoc(doc(db, 'users', user.id), updateData);
+
+      invalidateAdminCaches(['overview', 'users']);
 
       if (currentUser?.uid) {
         void logActivity(
@@ -630,6 +678,122 @@ GreenAgro,Enterprises,contact@greenagrotech.sample.in,+91 94440 88990,CLIENT,Cli
       setUsers(previousUsers);
       queryClient.setQueryData(dashboardQueryKeys.adminUsers, previousUsers);
       setFeedback({ message: `Failed to update status: ${err?.message}`, type: 'error' });
+    }
+  };
+
+  // Instant Account Activation for pending verification or inactive accounts
+  const handleActivateUser = async (user: User) => {
+    if (!user.id) return;
+    const isCeo = (user.email || '').toLowerCase().trim() === 'sricoresolution@gmail.com';
+    const previousUsers = users;
+    const nextUsers = users.map((u) =>
+      u.id === user.id
+        ? {
+            ...u,
+            isActive: true,
+            status: 'active',
+            emailVerified: true,
+            role: isCeo ? 'ADMINISTRATOR' : u.role,
+            canonicalRole: isCeo ? 'ADMIN' : (u.canonicalRole || 'INTERN_STUDENT'),
+          }
+        : u
+    );
+    setUsers(nextUsers);
+    queryClient.setQueryData(dashboardQueryKeys.adminUsers, nextUsers);
+    setFeedback({
+      message: `${isCeo ? 'CEO Account' : `User "${user.firstName} ${user.lastName}"`} (${user.email}) activated successfully as Active ${isCeo ? 'Administrator' : user.role}!`,
+      type: 'success',
+    });
+    setTimeout(() => setFeedback(null), 4000);
+
+    try {
+      const updateData: Record<string, any> = {
+        isActive: true,
+        status: 'active',
+        emailVerified: true,
+        ...(isCeo ? { role: 'ADMINISTRATOR', canonicalRole: 'ADMIN' } : {}),
+        verifiedAt: serverTimestamp(),
+        lastLoginAt: serverTimestamp(),
+        lastReverifiedAt: serverTimestamp(),
+        verificationExpiresAt: deleteField(),
+        updatedAt: serverTimestamp(),
+      };
+      await updateDoc(doc(db, 'users', user.id), updateData);
+      invalidateAdminCaches(['overview', 'users']);
+
+      if (currentUser?.uid) {
+        void logActivity(
+          'USER_ACTIVATED',
+          currentUser.uid,
+          user.id,
+          'user',
+          `Activated ${isCeo ? 'CEO ' : ''}account for ${user.email}`
+        );
+      }
+    } catch (err: any) {
+      console.error("User activation error:", err);
+      setUsers(previousUsers);
+      queryClient.setQueryData(dashboardQueryKeys.adminUsers, previousUsers);
+      setFeedback({ message: `Failed to activate user: ${err?.message}`, type: 'error' });
+    }
+  };
+
+  // One-click Provision / Activate CEO account sricoresolution@gmail.com
+  const [ceoActivating, setCeoActivating] = useState(false);
+  const handleProvisionOrActivateCeo = async () => {
+    setCeoActivating(true);
+    const ceoEmail = 'sricoresolution@gmail.com';
+    try {
+      const existingCeo = users.find(u => (u.email || '').toLowerCase().trim() === ceoEmail);
+      if (existingCeo && existingCeo.id) {
+        await updateDoc(doc(db, 'users', existingCeo.id), {
+          role: 'ADMINISTRATOR',
+          canonicalRole: 'ADMIN',
+          isActive: true,
+          status: 'active',
+          emailVerified: true,
+          verifiedAt: serverTimestamp(),
+          lastLoginAt: serverTimestamp(),
+          lastReverifiedAt: serverTimestamp(),
+          verificationExpiresAt: deleteField(),
+          updatedAt: serverTimestamp(),
+        });
+      } else {
+        const userRef = doc(collection(db, 'users'));
+        await setDoc(userRef, {
+          uid: userRef.id,
+          id: userRef.id,
+          email: ceoEmail,
+          firstName: 'CEO',
+          lastName: 'Sricore',
+          role: 'ADMINISTRATOR',
+          canonicalRole: 'ADMIN',
+          position: 'Chief Executive Officer',
+          department: 'Executive Leadership',
+          isActive: true,
+          status: 'active',
+          emailVerified: true,
+          verifiedAt: serverTimestamp(),
+          lastLoginAt: serverTimestamp(),
+          lastReverifiedAt: serverTimestamp(),
+          createdAt: serverTimestamp(),
+          updatedAt: serverTimestamp(),
+        });
+      }
+      invalidateAdminCaches(['overview', 'users']);
+      setFeedback({
+        message: `CEO Account (${ceoEmail}) successfully activated with Super Administrator privileges!`,
+        type: 'success',
+      });
+      setTimeout(() => setFeedback(null), 5000);
+    } catch (err: any) {
+      console.error("CEO activation error:", err);
+      setFeedback({
+        message: `Failed to activate CEO account: ${err?.message || 'Database error'}`,
+        type: 'error',
+      });
+    } finally {
+      setCeoActivating(false);
     }
   };
 
@@ -746,6 +910,16 @@ GreenAgro,Enterprises,contact@greenagrotech.sample.in,+91 94440 88990,CLIENT,Cli
   const invalidCount = parsedCandidates.filter(c => c.status === 'INVALID').length;
   const selectedCount = parsedCandidates.filter(c => c.selected && c.status === 'VALID').length;
 
+  const ceoUser = users.find(
+    (u) => (u.email || '').toLowerCase().trim() === 'sricoresolution@gmail.com'
+  );
+  const isCeoActive = Boolean(
+    ceoUser &&
+      (ceoUser.isActive ?? true) &&
+      ceoUser.status === 'active' &&
+      (ceoUser.role === 'ADMINISTRATOR' || (ceoUser as any).canonicalRole === 'ADMIN')
+  );
+
   return (
     <div className="space-y-6">
       {/* Top Header & Actions */}
@@ -782,6 +956,61 @@ GreenAgro,Enterprises,contact@greenagrotech.sample.in,+91 94440 88990,CLIENT,Cli
           <Button onClick={openAddModal} className="flex items-center gap-2 shadow-sm bg-blue-600 hover:bg-blue-700 text-white font-semibold">
             <UserPlus className="w-4 h-4" />
             Add User Profile
+          </Button>
+        </div>
+      </div>
+
+      {/* CEO Executive Account Status Banner */}
+      <div className={`p-4 rounded-xl border flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 shadow-xs transition-all ${
+        isCeoActive
+          ? 'bg-gradient-to-r from-amber-50 to-orange-50/70 border-amber-200 text-amber-950'
+          : 'bg-gradient-to-r from-red-50 to-amber-50/70 border-red-200 text-red-950'
+      }`}>
+        <div className="flex items-center gap-3">
+          <div className={`w-10 h-10 rounded-xl flex items-center justify-center font-bold text-sm shrink-0 shadow-xs ${
+            isCeoActive ? 'bg-amber-500 text-slate-950' : 'bg-red-500 text-white'
+          }`}>
+            CEO
+          </div>
+          <div>
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="font-extrabold text-sm text-slate-900">
+                Chief Executive Officer Account
+              </span>
+              <span className="font-mono text-xs text-slate-700 bg-white/80 px-2 py-0.5 rounded border border-amber-300">
+                sricoresolution@gmail.com
+              </span>
+              {isCeoActive ? (
+                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-800 border border-emerald-300">
+                  <CheckCircle2 className="w-3 h-3 text-emerald-600" />
+                  Active & Super Admin Verified
+                </span>
+              ) : (
+                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-800 border border-amber-300">
+                  <AlertTriangle className="w-3 h-3 text-amber-600" />
+                  {ceoUser ? 'Pending Activation' : 'Not Yet Provisioned'}
+                </span>
+              )}
+            </div>
+            <p className="text-xs text-slate-600 mt-0.5">
+              Configured as Chief Executive Officer · Excluded from 5-day inactivity verification requirement · Full Administrator access
+            </p>
+          </div>
+        </div>
+
+        <div className="flex items-center gap-2 shrink-0">
+          <Button
+            size="sm"
+            onClick={handleProvisionOrActivateCeo}
+            isLoading={ceoActivating}
+            className={`text-xs font-bold shadow-xs ${
+              isCeoActive
+                ? 'bg-amber-500 hover:bg-amber-600 text-slate-950 border border-amber-600/30'
+                : 'bg-emerald-600 hover:bg-emerald-700 text-white'
+            }`}
+          >
+            <UserCheck className="w-3.5 h-3.5 mr-1.5" />
+            {isCeoActive ? 'Re-Sync CEO Account' : 'Activate CEO Account Now'}
           </Button>
         </div>
       </div>
@@ -1025,7 +1254,14 @@ GreenAgro,Enterprises,contact@greenagrotech.sample.in,+91 94440 88990,CLIENT,Cli
                 filteredUsers.map(u => (
                   <tr key={u.id} className="hover:bg-slate-50/80 transition-colors">
                     <td className="p-4">
-                      <div className="font-semibold text-slate-900">{u.firstName} {u.lastName}</div>
+                      <div className="flex items-center gap-1.5 flex-wrap">
+                        <span className="font-semibold text-slate-900">{u.firstName} {u.lastName}</span>
+                        {(u.email || '').toLowerCase().trim() === 'sricoresolution@gmail.com' && (
+                          <span className="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-extrabold uppercase bg-amber-500 text-slate-950 shadow-2xs">
+                            CEO
+                          </span>
+                        )}
+                      </div>
                       {(u as any).position && (
                         <div className="text-xs text-slate-400">{(u as any).position}</div>
                       )}
@@ -1045,30 +1281,52 @@ GreenAgro,Enterprises,contact@greenagrotech.sample.in,+91 94440 88990,CLIENT,Cli
                     </td>
                     <td className="p-4">
                       {u.status === 'pending_verification' ? (
-                        <div className="flex flex-col items-start gap-1">
+                        <div className="flex flex-col items-start gap-1.5">
                           <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-amber-50 text-amber-800 border border-amber-200">
                             <span className="w-1.5 h-1.5 rounded-full bg-amber-500"></span>
                             Pending Verification
                           </span>
+                          <button
+                            type="button"
+                            onClick={() => handleActivateUser(u)}
+                            className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded text-[11px] font-semibold bg-emerald-600 hover:bg-emerald-700 text-white shadow-2xs cursor-pointer transition-colors"
+                            title="Activate this account immediately"
+                          >
+                            <UserCheck className="w-3 h-3" />
+                            Activate Now
+                          </button>
                           <span className="text-[10px] font-mono text-slate-500">
                             Expires in {formatRemainingVerificationTime(getVerificationExpiresAtMs(u))}
                           </span>
                         </div>
                       ) : (
-                        <div className="flex flex-col items-start gap-1">
-                          <button
-                            type="button"
-                            onClick={() => handleToggleStatus(u)}
-                            title="Click to toggle Active / Inactive status"
-                            className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium cursor-pointer transition-colors ${
-                              (u.isActive ?? true)
-                                ? 'bg-emerald-50 text-emerald-700 hover:bg-emerald-100 border border-emerald-200' 
-                                : 'bg-red-50 text-red-700 hover:bg-red-100 border border-red-200'
-                            }`}
-                          >
-                            <span className={`w-1.5 h-1.5 rounded-full ${(u.isActive ?? true) ? 'bg-emerald-500' : 'bg-red-500'}`}></span>
-                            {(u.isActive ?? true) ? 'Active' : 'Inactive'}
-                          </button>
+                        <div className="flex flex-col items-start gap-1.5">
+                          <div className="flex items-center gap-1.5">
+                            <button
+                              type="button"
+                              onClick={() => handleToggleStatus(u)}
+                              title="Click to toggle Active / Inactive status"
+                              className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium cursor-pointer transition-colors ${
+                                (u.isActive ?? true)
+                                  ? 'bg-emerald-50 text-emerald-700 hover:bg-emerald-100 border border-emerald-200' 
+                                  : 'bg-red-50 text-red-700 hover:bg-red-100 border border-red-200'
+                              }`}
+                            >
+                              <span className={`w-1.5 h-1.5 rounded-full ${(u.isActive ?? true) ? 'bg-emerald-500' : 'bg-red-500'}`}></span>
+                              {(u.isActive ?? true) ? 'Active' : 'Inactive'}
+                            </button>
+                            {!(u.isActive ?? true) && (
+                              <button
+                                type="button"
+                                onClick={() => handleActivateUser(u)}
+                                className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-semibold bg-emerald-600 hover:bg-emerald-700 text-white shadow-2xs cursor-pointer transition-colors"
+                                title="Instantly activate account and enable workspace access"
+                              >
+                                <UserCheck className="w-3 h-3" />
+                                Activate
+                              </button>
+                            )}
+                          </div>
                           {isInactivityVerificationRequired(u) && (
                             <span className="text-[10px] font-medium text-amber-700">
                               Re-verify due ({getInactivityDaysElapsed(u)}d inactive)

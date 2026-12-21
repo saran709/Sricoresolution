@@ -40,7 +40,7 @@ export default function Setup() {
     setError('');
 
     // The bootstrap screen must not let an arbitrary first registrant become an administrator.
-    if (email.trim().toLowerCase() !== 'saranramesh709@gmail.com') {
+    if (!['saranramesh709@gmail.com', 'sricoresolution@gmail.com'].includes(email.trim().toLowerCase())) {
       setError('Initial administrator setup is restricted to the configured administrator account.');
       return;
     }

@@ -126,7 +126,10 @@ service cloud.firestore {
 
     function isVerifiedBootstrapAdmin() {
       return isVerifiedEmail() &&
-        request.auth.token.email.lower() == 'saranramesh709@gmail.com';
+        request.auth.token.email.lower() in [
+          'saranramesh709@gmail.com',
+          'sricoresolution@gmail.com'
+        ];
     }
 
     // 1. ADMIN Role Validator (requires verified email for bootstrap admin and active 5-day login window)

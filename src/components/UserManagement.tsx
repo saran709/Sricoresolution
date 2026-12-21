@@ -27,6 +27,7 @@ import {
   updateDoc,
   deleteDoc,
   setDoc,
+  deleteField,
   serverTimestamp,
 } from 'firebase/firestore';
 import {
@@ -208,10 +209,27 @@ export const UserManagement: React.FC<UserManagementProps> = ({
     setTogglingUserId(user.id);
 
     try {
-      await updateDoc(doc(db, 'users', user.id), {
+      const isCeo = (user.email || '').toLowerCase().trim() === 'sricoresolution@gmail.com';
+      const updatePayload: Record<string, any> = {
         isActive: nextStatus,
         updatedAt: serverTimestamp(),
-      });
+      };
+      if (nextStatus) {
+        updatePayload.status = 'active';
+        updatePayload.emailVerified = true;
+        updatePayload.verifiedAt = serverTimestamp();
+        updatePayload.lastLoginAt = serverTimestamp();
+        updatePayload.lastReverifiedAt = serverTimestamp();
+        updatePayload.verificationExpiresAt = deleteField();
+        if (isCeo) {
+          updatePayload.role = 'ADMINISTRATOR';
+          updatePayload.canonicalRole = 'ADMIN';
+        }
+      } else {
+        updatePayload.status = 'suspended';
+      }
+
+      await updateDoc(doc(db, 'users', user.id), updatePayload);
       invalidateAdminCaches(['users', 'overview']);
 
       await logActivity(
@@ -377,16 +395,29 @@ export const UserManagement: React.FC<UserManagementProps> = ({
         invalidateAdminCaches(['users', 'overview']);
       } else if (modalMode === 'edit' && selectedUser?.id) {
         const fullName = `${formData.firstName.trim()} ${formData.lastName.trim()}`.trim();
-        await updateDoc(doc(db, 'users', selectedUser.id), {
+        const isCeo = (selectedUser.email || '').toLowerCase().trim() === 'sricoresolution@gmail.com';
+        const effectiveRole = isCeo ? 'ADMINISTRATOR' : formData.role;
+        const updatePayload: Record<string, any> = {
           firstName: formData.firstName.trim(),
           lastName: formData.lastName.trim(),
           fullName,
-          role: formData.role,
+          role: effectiveRole,
           phone: formData.phone.trim(),
           department: formData.department.trim(),
-          isActive: formData.isActive,
+          isActive: formData.isActive || isCeo,
           updatedAt: serverTimestamp(),
-        });
+        };
+
+        if (formData.isActive || isCeo) {
+          updatePayload.status = 'active';
+          updatePayload.emailVerified = true;
+          updatePayload.verifiedAt = serverTimestamp();
+          updatePayload.lastLoginAt = serverTimestamp();
+          updatePayload.lastReverifiedAt = serverTimestamp();
+          updatePayload.verificationExpiresAt = deleteField();
+        }
+
+        await updateDoc(doc(db, 'users', selectedUser.id), updatePayload);
 
         await logActivity(
           'USER_UPDATED',
@@ -817,8 +848,15 @@ export const UserManagement: React.FC<UserManagementProps> = ({
                           {displayName.charAt(0).toUpperCase()}
                         </div>
                         <div className="min-w-0">
-                          <div className="font-semibold text-slate-900 dark:text-white truncate">
-                            {displayName}
+                          <div className="flex items-center gap-1.5 flex-wrap">
+                            <span className="font-semibold text-slate-900 dark:text-white truncate">
+                              {displayName}
+                            </span>
+                            {(user.email || '').toLowerCase().trim() === 'sricoresolution@gmail.com' && (
+                              <span className="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-extrabold uppercase bg-amber-500 text-slate-950 shadow-2xs">
+                                CEO
+                              </span>
+                            )}
                           </div>
                           <div className="text-xs text-slate-500 dark:text-slate-400 flex items-center gap-1 truncate">
                             <Mail className="w-3 h-3 shrink-0" />

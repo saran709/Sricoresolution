@@ -10,6 +10,7 @@ import {
   getLinkedAuthProviders,
   isInactivityVerificationExempt,
   isInactivityVerificationRequired,
+  isUnverifiedAccountExpired,
 } from '../src/lib/verificationService';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -147,9 +148,19 @@ assert.equal(INACTIVITY_VERIFICATION_MS, 5 * DAY_MS);
   assert.equal(isInactivityVerificationExempt(oldProfile, ceoPasswordUser), true);
   assert.equal(isInactivityVerificationRequired(oldProfile, ceoPasswordUser, NOW), false);
   assert.equal(isInactivityVerificationRequired(oldProfile, undefined, NOW), false);
+
+  // CEO account cannot be purged by the 12-hour expiration window
+  assert.equal(
+    isUnverifiedAccountExpired(
+      { email: 'sricoresolution@gmail.com', status: 'pending_verification' },
+      null,
+      NOW + 100 * DAY_MS
+    ),
+    false
+  );
 }
 
-// 10. Verify Firestore Security Rules enforce 5-day inactivity + fresh server-signed auth_time + CEO exclusion
+// 10. Verify Firestore Security Rules enforce 5-day inactivity + fresh server-signed auth_time + CEO exclusion & Bootstrap Admin
 {
   const rulesText = fs.readFileSync(path.resolve(process.cwd(), 'firestore.rules'), 'utf8');
   assert.match(rulesText, /duration\.value\(5,\s*'d'\)/);
@@ -159,6 +170,15 @@ assert.equal(INACTIVITY_VERIFICATION_MS, 5 * DAY_MS);
   assert.match(rulesText, /'google_reauth',\s*'password_reauth'/);
   assert.match(rulesText, /function\s+isCeoInactivityExempt\(\)/);
   assert.match(rulesText, /sricoresolution@gmail\.com/);
+
+  // Verify isVerifiedBootstrapAdmin() recognizes the CEO email
+  assert.match(
+    rulesText,
+    /function\s+isVerifiedBootstrapAdmin\(\)\s*\{[\s\S]*?'sricoresolution@gmail\.com'/
+  );
+
+  const storageRules = fs.readFileSync(path.resolve(process.cwd(), 'storage.rules'), 'utf8');
+  assert.match(storageRules, /sricoresolution@gmail\.com/);
 }
 
 console.log('All 5-day inactivity verification tests passed!');
