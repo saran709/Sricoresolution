@@ -4,6 +4,7 @@ import { captureReferralCodeFromUrl } from './lib/revenueOrderEngine';
 import { MainLayout } from './components/layout/MainLayout';
 import {
   PrivateRoute,
+  PrivateRoute as ProtectedRoute,
   AdminPrivateRoute,
   RoleWorkspaceGuard,
 } from './components/PrivateRoute';
@@ -41,6 +42,25 @@ const CookieBanner = React.lazy(() =>
     .then((m) => ({ default: m.CookieBanner }))
     .catch(() => ({ default: (() => null) as React.ComponentType }))
 );
+
+// Python Coding Assessment Platform Pages
+const CodingHome = lazyWithRetry(() => import('./pages/coding/CodingHome'));
+const StudentCodingDashboard = lazyWithRetry(() => import('./pages/coding/StudentCodingDashboard'));
+const PracticeQuestionsPage = lazyWithRetry(() => import('./pages/coding/PracticeQuestionsPage'));
+const ExamsListPage = lazyWithRetry(() => import('./pages/coding/ExamsListPage'));
+const ExamTakePage = lazyWithRetry(() => import('./pages/coding/ExamTakePage'));
+const PythonEditorPage = lazyWithRetry(() => import('./pages/coding/PythonEditorPage'));
+const ResultsHistoryPage = lazyWithRetry(() => import('./pages/coding/ResultsHistoryPage'));
+const ResultDetailPage = lazyWithRetry(() => import('./pages/coding/ResultDetailPage'));
+const CertificatesPage = lazyWithRetry(() => import('./pages/coding/CertificatesPage'));
+const VerifyCertificatePage = lazyWithRetry(() => import('./pages/coding/VerifyCertificatePage'));
+const LeaderboardPage = lazyWithRetry(() => import('./pages/coding/LeaderboardPage'));
+const EvaluatorLayout = lazyWithRetry(() => import('./pages/coding/EvaluatorLayout'));
+const AdminCodingOverview = lazyWithRetry(() => import('./pages/admin/coding/AdminCodingOverview'));
+const QuestionBankManager = lazyWithRetry(() => import('./pages/admin/coding/QuestionBankManager'));
+const AssessmentManager = lazyWithRetry(() => import('./pages/admin/coding/AssessmentManager'));
+const SubmissionsManager = lazyWithRetry(() => import('./pages/admin/coding/SubmissionsManager'));
+const GroupsAndCertificatesManager = lazyWithRetry(() => import('./pages/admin/coding/GroupsAndCertificatesManager'));
 
 // Lazy-loaded Unified Workspace Layouts
 const AdminDashboardLayout = lazyWithRetry(() =>
@@ -181,6 +201,14 @@ export function AppRouter() {
             
             <Route path="announcements" element={<AdminAnnouncements />} />
             <Route path="notifications" element={<AdminNotifications />} />
+
+            <Route path="coding-assessments" element={<AdminCodingOverview />} />
+            <Route path="coding-assessments/questions" element={<QuestionBankManager />} />
+            <Route path="coding-assessments/assessments" element={<AssessmentManager />} />
+            <Route path="coding-assessments/submissions" element={<SubmissionsManager />} />
+            <Route path="coding-assessments/groups" element={<GroupsAndCertificatesManager />} />
+            <Route path="coding-assessments/certificates" element={<GroupsAndCertificatesManager />} />
+            <Route path="coding-assessments/audit-logs" element={<GroupsAndCertificatesManager />} />
             
             <Route path="automation" element={<AdminAutomation />} />
             <Route path="resources" element={<AdminResourceControl />} />
@@ -241,6 +269,25 @@ export function AppRouter() {
             <Route path="*" element={<Dashboard />} />
           </Route>
 
+          {/* Evaluator / Mentor Coding Assessment Studio */}
+          <Route path="/evaluator/coding-assessments" element={
+            <ProtectedRoute allowedRoles={['MENTOR', 'ADMINISTRATOR']}>
+              <EvaluatorLayout />
+            </ProtectedRoute>
+          }>
+            <Route index element={<AdminCodingOverview />} />
+            <Route path="questions" element={<QuestionBankManager />} />
+            <Route path="assessments" element={<AssessmentManager />} />
+            <Route path="submissions" element={<SubmissionsManager />} />
+            <Route path="groups" element={<GroupsAndCertificatesManager />} />
+          </Route>
+
+          {/* Fullscreen Exam Taking Route (outside MainLayout chrome) */}
+          <Route path="/coding-assessment/exams/:examId" element={
+            <ProtectedRoute>
+              <ExamTakePage />
+            </ProtectedRoute>
+          } />
           {/* Main Application Routes */}
           <Route path="/" element={<MainLayout />}>
             <Route index element={<Home />} />
@@ -287,6 +334,45 @@ export function AppRouter() {
             <Route path="setup" element={<Setup />} />
             <Route path="forgot-password" element={<ForgotPassword />} />
             <Route path="unauthorized" element={<Unauthorized />} />
+            
+            {/* Python Coding Assessment Platform Routes */}
+            <Route path="coding-assessment" element={<CodingHome />} />
+            <Route path="coding-assessment/editor" element={<PythonEditorPage />} />
+            <Route path="coding-assessment/practice" element={<PracticeQuestionsPage />} />
+            <Route path="coding-assessment/dashboard" element={
+              <ProtectedRoute>
+                <StudentCodingDashboard />
+              </ProtectedRoute>
+            } />
+            <Route path="coding-assessment/exams" element={
+              <ProtectedRoute>
+                <ExamsListPage />
+              </ProtectedRoute>
+            } />
+            <Route path="coding-assessment/results" element={
+              <ProtectedRoute>
+                <ResultsHistoryPage />
+              </ProtectedRoute>
+            } />
+            <Route path="coding-assessment/results/:resultId" element={
+              <ProtectedRoute>
+                <ResultDetailPage />
+              </ProtectedRoute>
+            } />
+            <Route path="coding-assessment/certificates" element={
+              <ProtectedRoute>
+                <CertificatesPage />
+              </ProtectedRoute>
+            } />
+            <Route path="coding-assessment/leaderboard" element={
+              <ProtectedRoute>
+                <LeaderboardPage />
+              </ProtectedRoute>
+            } />
+
+            {/* Public Certificate Verification */}
+            <Route path="verify-certificate" element={<VerifyCertificatePage />} />
+            <Route path="verify-certificate/:certificateId" element={<VerifyCertificatePage />} />
             
             <Route path="*" element={<PagePlaceholder title="Page Not Found" />} />
           </Route>

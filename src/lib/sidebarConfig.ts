@@ -40,6 +40,7 @@ import {
   Zap,
   Gauge,
   ShoppingBag,
+  Code2,
 } from 'lucide-react';
 import {
   CanonicalRole,
@@ -109,6 +110,16 @@ export const ADMIN_NAV_CATEGORIES: SidebarCategory[] = [
       { name: 'Programs', path: '/admin/internships', icon: GraduationCap, requiredPermission: 'view', requiredResource: { resourceKey: 'internships', action: 'read' } },
       { name: 'Candidates', path: '/admin/candidates', icon: UserCheck, requiredPermission: 'review', requiredResource: { resourceKey: 'internships', action: 'read' } },
       { name: 'Interns', path: '/admin/interns', icon: BookOpenCheck, requiredPermission: 'assign', requiredResource: { resourceKey: 'internships', action: 'read' } },
+    ],
+  },
+  {
+    title: 'Coding Assessments',
+    items: [
+      { name: 'Assessment Overview', path: '/admin/coding-assessments', icon: Code2, requiredPermission: 'view' },
+      { name: 'Question Bank', path: '/admin/coding-assessments/questions', icon: ListChecks, requiredPermission: 'manage' },
+      { name: 'Manage Exams', path: '/admin/coding-assessments/assessments', icon: ClipboardCheck, requiredPermission: 'manage' },
+      { name: 'Submissions', path: '/admin/coding-assessments/submissions', icon: FileCheck2, requiredPermission: 'review' },
+      { name: 'Groups & Certs', path: '/admin/coding-assessments/groups', icon: ShieldAlert, requiredPermission: 'manage' },
     ],
   },
   {

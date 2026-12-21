@@ -185,6 +185,16 @@ service cloud.firestore {
       );
     }
 
+    // 6. Evaluator / Mentor / Admin Validator (Python Coding Assessment Platform)
+    function isEvaluator() {
+      return isAdmin() || isMentor() || (
+        isAccountActive() && (
+          hasTokenRole(['EVALUATOR', 'evaluator']) ||
+          hasProfileRole(['EVALUATOR', 'evaluator'])
+        )
+      );
+    }
+
     // Verify caller holds one of the 5 defined roles
     function hasValidRole() {
       return isAdmin() || isClient() || isEmployee() || isMentor() || isInternStudent();
@@ -1638,5 +1648,117 @@ service cloud.firestore {
       allow get: if true;
       allow list, write: if false;
     }
+
+    // =========================================================================
+    // Python Coding Assessment Platform
+    // =========================================================================
+
+    // Public question definitions (NO hidden test cases, NO answer keys, NO solutions)
+    match /codingQuestions/{questionId} {
+      allow read: if isEvaluator() || (
+        isAuthenticated() && resource.data.isPublished == true
+      );
+      allow create, update, delete: if isEvaluator();
+    }
+
+    // Private question secrets (hidden test cases, answer keys, reference solutions)
+    // Strictly inaccessible to students, interns, candidates, and unauthenticated users.
+    match /codingQuestionSecrets/{questionId} {
+      allow read, write: if isEvaluator();
+    }
+
+    // Assessments metadata
+    match /codingAssessments/{assessmentId} {
+      allow read: if isEvaluator() || (
+        isAuthenticated() && resource.data.status in ['scheduled', 'active', 'completed']
+      );
+      allow create, update, delete: if isEvaluator();
+    }
+
+    // Groups / batches for assignment targeting
+    match /assessmentGroups/{groupId} {
+      allow read: if isEvaluator() || (
+        isAuthenticated() && request.auth.uid in resource.data.memberIds
+      );
+      allow create, update, delete: if isEvaluator();
+    }
+
+    // Assessment assignments
+    match /assessmentAssignments/{assignmentId} {
+      allow read: if isEvaluator() || (
+        isAuthenticated() && (
+          resource.data.targetType == 'all' ||
+          resource.data.userId == request.auth.uid
+        )
+      );
+      allow create, update, delete: if isEvaluator();
+    }
+
+    // Timed attempts: students can only autosave draft answers while in_progress.
+    // Students cannot alter scores, timestamps, attempt limits, or submitted status.
+    match /assessmentAttempts/{attemptId} {
+      allow read: if isEvaluator() || (
+        isAuthenticated() && resource.data.userId == request.auth.uid
+      );
+      allow create: if isEvaluator() || (
+        isAuthenticated()
+        && request.resource.data.userId == request.auth.uid
+        && request.resource.data.status == 'in_progress'
+        && !request.resource.data.keys().hasAny(['scoreObtained', 'percentage', 'passed'])
+      );
+      allow update: if isEvaluator() || (
+        isAuthenticated()
+        && resource.data.userId == request.auth.uid
+        && resource.data.status == 'in_progress'
+        && request.resource.data.status == 'in_progress'
+        && request.resource.data.userId == resource.data.userId
+        && request.resource.data.assessmentId == resource.data.assessmentId
+        && request.resource.data.attemptNumber == resource.data.attemptNumber
+        && request.resource.data.startedAt == resource.data.startedAt
+        && request.resource.data.expiresAt == resource.data.expiresAt
+        && !request.resource.data.diff(resource.data).affectedKeys().hasAny([
+          'scoreObtained', 'totalMarks', 'percentage', 'passed', 'serverVerified', 'submittedAt'
+        ])
+      );
+      allow delete: if isAdmin();
+    }
+
+    // Server-authoritative submissions (written by Admin SDK or reviewed by evaluators)
+    match /assessmentSubmissions/{submissionId} {
+      allow read: if isEvaluator() || (
+        isAuthenticated() && resource.data.userId == request.auth.uid
+      );
+      allow create, update, delete: if isEvaluator();
+    }
+
+    // Results (students can ONLY read their own released results)
+    match /assessmentResults/{resultId} {
+      allow read: if isEvaluator() || (
+        isAuthenticated()
+        && resource.data.userId == request.auth.uid
+        && resource.data.released == true
+      );
+      allow create, update, delete: if isEvaluator();
+    }
+
+    // Certificates (publicly verifiable by certificate ID; non-sensitive metadata only)
+    match /assessmentCertificates/{certificateId} {
+      allow read: if true;
+      allow create, update, delete: if isEvaluator();
+    }
+
+    // Immutable assessment audit logs
+    match /assessmentAuditLogs/{logId} {
+      allow read: if isEvaluator();
+      allow create: if isAuthenticated();
+      allow update, delete: if false;
+    }
+
+    // Assessment platform config (readable by authenticated users, writable by admins)
+    match /assessmentConfig/{docId} {
+      allow read: if isAuthenticated();
+      allow write: if isAdmin();
+    }
+
   }
 }

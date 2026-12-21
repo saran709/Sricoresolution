@@ -81,7 +81,10 @@ export const STRICTLY_EXCLUDED_PATTERNS: RegExp[] = [
   /^\/terms\/?$/,
   /^\/editorial-policy\/?$/,
   /^\/notifications\/?$/,
-  /^\/profile(\/.*)?$/
+  /^\/profile(\/.*)?$/,
+  /^\/coding-assessment(\/.*)?$/, // Coding assessment IDE, exams, results & dashboards
+  /^\/evaluator(\/.*)?$/,         // Evaluator/mentor assessment workspace
+  /^\/verify-certificate(\/.*)?$/ // Public certificate verification screen
 ];
 
 // Private dashboard, admin, and authentication routes where ZERO ads or third-party ad scripts may ever run

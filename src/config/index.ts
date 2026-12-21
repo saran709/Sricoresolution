@@ -27,6 +27,7 @@ export const APP_CONFIG = {
           { name: 'Research Services', href: '/services/research' },
       ]},
       { name: 'Projects', href: '/projects' },
+      { name: 'Coding Lab', href: '/coding-assessment' },
       { name: 'Internships', href: '/internships' },
       { name: 'Careers', href: '/careers' },
       { name: 'Contact', href: '/contact' },
