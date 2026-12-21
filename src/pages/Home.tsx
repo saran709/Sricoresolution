@@ -6,6 +6,7 @@ import { HeroBanner } from '../components/HeroBanner';
 import { ServicesSection } from '../components/ServicesSection';
 import { TechStackMatrix } from '../components/TechStackMatrix';
 import { FeaturedProjects } from '../components/FeaturedProjects';
+import { ClientTestimonialsCarousel } from '../components/ClientTestimonialsCarousel';
 import { FAQ } from '../components/FAQ';
 import { ArrowRight, CheckCircle2 } from 'lucide-react';
 import { Link } from 'react-router-dom';
@@ -218,6 +219,9 @@ export default function Home() {
 
       {/* Featured Projects Carousel & Case Study Grid */}
       <FeaturedProjects />
+
+      {/* Interactive Enterprise Client Testimonials Carousel */}
+      <ClientTestimonialsCarousel />
 
       {/* Why Choose Us Section */}
       <section className="content-visibility-auto py-10 md:py-14 bg-white dark:bg-slate-950 border-b border-[var(--border-color)] transition-colors">

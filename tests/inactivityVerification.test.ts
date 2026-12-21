@@ -2,11 +2,13 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import {
+  INACTIVITY_EXEMPT_EMAILS,
   INACTIVITY_VERIFICATION_DAYS,
   INACTIVITY_VERIFICATION_MS,
   getInactivityDaysElapsed,
   getLastLoginTimestampMs,
   getLinkedAuthProviders,
+  isInactivityVerificationExempt,
   isInactivityVerificationRequired,
 } from '../src/lib/verificationService';
 
@@ -128,7 +130,26 @@ assert.equal(INACTIVITY_VERIFICATION_MS, 5 * DAY_MS);
   assert.equal(dualLinked.hasPassword, true);
 }
 
-// 9. Verify Firestore Security Rules enforce 5-day inactivity + fresh server-signed auth_time
+// 9. CEO email (sricoresolution@gmail.com) is excluded from 5-day inactivity verification (Google & Email/Password)
+{
+  assert.ok(INACTIVITY_EXEMPT_EMAILS.includes('sricoresolution@gmail.com'));
+  const ceoGoogleUser = makeAuthUser({ email: 'sricoresolution@gmail.com', providerIds: ['google.com'] });
+  const ceoPasswordUser = makeAuthUser({ email: 'SricoreSolution@gmail.com', providerIds: ['password'], emailVerified: true });
+  const oldProfile = {
+    email: 'sricoresolution@gmail.com',
+    status: 'active',
+    isActive: true,
+    emailVerified: true,
+    lastLoginAt: NOW - 30 * DAY_MS,
+  };
+  assert.equal(isInactivityVerificationExempt(oldProfile, ceoGoogleUser), true);
+  assert.equal(isInactivityVerificationRequired(oldProfile, ceoGoogleUser, NOW), false);
+  assert.equal(isInactivityVerificationExempt(oldProfile, ceoPasswordUser), true);
+  assert.equal(isInactivityVerificationRequired(oldProfile, ceoPasswordUser, NOW), false);
+  assert.equal(isInactivityVerificationRequired(oldProfile, undefined, NOW), false);
+}
+
+// 10. Verify Firestore Security Rules enforce 5-day inactivity + fresh server-signed auth_time + CEO exclusion
 {
   const rulesText = fs.readFileSync(path.resolve(process.cwd(), 'firestore.rules'), 'utf8');
   assert.match(rulesText, /duration\.value\(5,\s*'d'\)/);
@@ -136,6 +157,8 @@ assert.equal(INACTIVITY_VERIFICATION_MS, 5 * DAY_MS);
   assert.match(rulesText, /request\.auth\.token\.auth_time/);
   assert.match(rulesText, /inactivityVerificationMethod/);
   assert.match(rulesText, /'google_reauth',\s*'password_reauth'/);
+  assert.match(rulesText, /function\s+isCeoInactivityExempt\(\)/);
+  assert.match(rulesText, /sricoresolution@gmail\.com/);
 }
 
 console.log('All 5-day inactivity verification tests passed!');

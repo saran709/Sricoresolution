@@ -36,6 +36,8 @@ export const INACTIVITY_VERIFICATION_DAYS = 5;
 export const INACTIVITY_VERIFICATION_MS =
   INACTIVITY_VERIFICATION_DAYS * 24 * 60 * 60 * 1000;
 
+export const INACTIVITY_EXEMPT_EMAILS = ['sricoresolution@gmail.com'] as const;
+
 export const PENDING_INACTIVITY_REAUTH_KEY = 'sricore_pending_inactivity_reauth';
 
 export type InactivityVerificationMethod = 'google_reauth' | 'password_reauth';
@@ -330,6 +332,30 @@ export function getLastLoginTimestampMs(
   return null;
 }
 
+export function isInactivityVerificationExempt(
+  profileData: Record<string, any> | null | undefined,
+  authUser?: FirebaseUser | null
+): boolean {
+  if (authUser) {
+    const tokenEmail = (authUser.email || '').trim().toLowerCase();
+    const isVerifiedProvider =
+      Boolean(authUser.emailVerified) ||
+      Boolean(authUser.providerData?.some((p) => p?.providerId === 'google.com'));
+    return Boolean(
+      tokenEmail &&
+        isVerifiedProvider &&
+        INACTIVITY_EXEMPT_EMAILS.includes(tokenEmail as (typeof INACTIVITY_EXEMPT_EMAILS)[number])
+    );
+  }
+
+  const profileEmail =
+    typeof profileData?.email === 'string' ? profileData.email.trim().toLowerCase() : '';
+  return Boolean(
+    profileEmail &&
+      INACTIVITY_EXEMPT_EMAILS.includes(profileEmail as (typeof INACTIVITY_EXEMPT_EMAILS)[number])
+  );
+}
+
 /**
  * Returns true when an active user (Google or Email/Password) has not logged in
  * for strictly more than 5 days and must complete identity re-verification.
@@ -340,6 +366,10 @@ export function isInactivityVerificationRequired(
   nowMs = Date.now()
 ): boolean {
   if (!profileData && !authUser) return false;
+
+  if (isInactivityVerificationExempt(profileData, authUser)) {
+    return false;
+  }
 
   // Initial 12-hour email verification and suspended/disabled accounts use their own flows
   if (isProfilePendingVerification(profileData, authUser)) {

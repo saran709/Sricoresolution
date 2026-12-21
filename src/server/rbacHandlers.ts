@@ -472,8 +472,13 @@ async function resolveAuthoritativeUserContext(
         ? lastLoginRaw
         : NaN;
   const FIVE_DAYS_MS = 5 * 24 * 60 * 60 * 1000;
+  const isInactivityExempt = Boolean(
+    email && emailVerified && email.toLowerCase() === 'sricoresolution@gmail.com'
+  );
   const isInactiveOverFiveDays =
-    Number.isFinite(lastLoginMs) && Date.now() - lastLoginMs > FIVE_DAYS_MS;
+    !isInactivityExempt &&
+    Number.isFinite(lastLoginMs) &&
+    Date.now() - lastLoginMs > FIVE_DAYS_MS;
 
   const isActive =
     userDoc?.isActive !== false &&

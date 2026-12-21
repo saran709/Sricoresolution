@@ -59,16 +59,25 @@ service cloud.firestore {
       return get(/databases/$(database)/documents/users/$(request.auth.uid)).data;
     }
 
-    // 5-day inactivity check: any user (Google or Email/Password) whose lastLoginAt
-    // is more than 5 days old must complete fresh Firebase Auth re-authentication.
+    // CEO email explicitly excluded from the 5-day inactivity re-verification requirement
+    function isCeoInactivityExempt() {
+      return isVerifiedEmail() &&
+        request.auth.token.email.lower() == 'sricoresolution@gmail.com';
+    }
+
+    // 5-day inactivity check: any user (Google or Email/Password) except the exempt CEO email
+    // whose lastLoginAt is more than 5 days old must complete fresh Firebase Auth re-authentication.
     function isInactivityVerificationRequiredForData(userData) {
-      return ('lastLoginAt' in userData) &&
+      return !isCeoInactivityExempt() &&
+        ('lastLoginAt' in userData) &&
         userData.lastLoginAt is timestamp &&
         request.time > userData.lastLoginAt + duration.value(5, 'd');
     }
 
     function isUserInactiveOverFiveDays() {
-      return hasUserDoc() && isInactivityVerificationRequiredForData(getUserData());
+      return !isCeoInactivityExempt() &&
+        hasUserDoc() &&
+        isInactivityVerificationRequiredForData(getUserData());
     }
 
     // Cryptographically verifies that the user actively re-authenticated within the last 10 minutes
