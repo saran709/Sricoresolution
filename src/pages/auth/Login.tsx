@@ -18,7 +18,7 @@ import {
 } from '../../lib/verificationService';
 import { Input } from '../../components/ui/Input';
 import { Button } from '../../components/ui/Button';
-import { Eye, EyeOff, AlertCircle, ArrowRight, Info } from 'lucide-react';
+import { Eye, EyeOff, AlertCircle, ArrowRight, Info, ShieldCheck } from 'lucide-react';
 
 export default function Login() {
   const { currentUser, isAdmin, isAccountActivated, loading: authLoading, profileLoading } = useAuth();
@@ -239,7 +239,14 @@ export default function Login() {
           <div className="space-y-2.5 bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-800/60 text-red-700 dark:text-red-300 px-4 py-3 rounded-lg text-sm">
             <div className="flex items-start gap-2">
               <AlertCircle className="w-5 h-5 flex-shrink-0 mt-0.5" />
-              <span>{error}</span>
+              <div>
+                <span>{error}</span>
+                {email.toLowerCase().trim() === 'sricoresolution@gmail.com' && (
+                  <div className="mt-2 text-xs font-semibold text-amber-900 dark:text-amber-200 bg-amber-100/80 dark:bg-amber-900/40 p-2 rounded">
+                    Tip: sricoresolution@gmail.com is a Google-authenticated CEO account. Please use the &quot;Sign in with Google&quot; button above.
+                  </div>
+                )}
+              </div>
             </div>
             {showRedirectFallback && (
               <button
@@ -251,6 +258,23 @@ export default function Login() {
                 Continue with full-page Google sign-in instead
               </button>
             )}
+          </div>
+        )}
+
+        {/* CEO Quick Notice Banner */}
+        {email.toLowerCase().trim() === 'sricoresolution@gmail.com' && !error && (
+          <div className="p-3.5 rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800/60 text-xs text-amber-900 dark:text-amber-200 flex items-center justify-between gap-3">
+            <div className="flex items-center gap-2">
+              <ShieldCheck className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0" />
+              <span>CEO Account detected. Click Google Sign-In above for instant Super Admin access.</span>
+            </div>
+            <button
+              type="button"
+              onClick={handleGoogleSignIn}
+              className="px-2.5 py-1 rounded bg-amber-600 hover:bg-amber-700 text-white font-bold shrink-0 cursor-pointer"
+            >
+              Sign in with Google
+            </button>
           </div>
         )}
 
